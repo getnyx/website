@@ -63,7 +63,7 @@ const marketing = siteUrl("marketing", import.meta.env);
         <h2 class="font-semibold text-fg">What happens</h2>
         <ol class="mt-2 list-decimal space-y-1 pl-5">
           <li>The API checks the repository is public and under the size limit, and pins the commit.</li>
-          <li>A job in <a class="nx-link" href={`${GITHUB.benchmarks}/blob/main/.github/workflows/demo-scan.yml`}>getnyx/benchmarks</a> downloads that commit and runs Nyx on it.</li>
+          <li>A job in <a class="nx-link" href={`${GITHUB.benchmarks}/blob/main/.github/workflows/demo-scan.yml`}>getnyx/benchmarks</a> downloads that commit and runs a deep Nyx scan on it, with dynamic verification off.</li>
           <li>Nyx's state from that run is loaded into a fresh <code>nyx serve</code>, which you browse here.</li>
         </ol>
       </div>
@@ -187,17 +187,48 @@ nyx serve path/to/repo</pre>
     );
   }
 
+  type Turnstile = {
+    render: (el: HTMLElement, o: Record<string, unknown>) => string;
+    reset: (id?: string) => void;
+  };
+  let widgetId: string | undefined;
+  // Scan pressed before the check finished: start the scan as soon as it does.
+  let pendingSubmit = false;
+
+  function turnstileApi(): Turnstile | undefined {
+    return (window as unknown as { turnstile?: Turnstile }).turnstile;
+  }
+
+  // A token is good for one scan. Get a fresh one after each try, so the next
+  // press of Scan works without reloading the page.
+  function resetTurnstile() {
+    turnstileToken = undefined;
+    if (widgetId !== undefined) turnstileApi()?.reset(widgetId);
+  }
+
   function mountTurnstile(siteKey: string) {
     const slot = $("[data-turnstile]");
     const s = document.createElement("script");
     s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
     s.async = true;
     s.onload = () => {
-      const ts = (window as unknown as { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => void } }).turnstile;
-      ts?.render(slot, {
+      widgetId = turnstileApi()?.render(slot, {
         sitekey: siteKey,
-        callback: (t: string) => (turnstileToken = t),
+        callback: (t: string) => {
+          turnstileToken = t;
+          if (pendingSubmit) {
+            pendingSubmit = false;
+            form.requestSubmit();
+          }
+        },
         "expired-callback": () => (turnstileToken = undefined),
+        "error-callback": () => {
+          turnstileToken = undefined;
+          if (pendingSubmit) {
+            pendingSubmit = false;
+            say("The check above could not finish. Reload the page and try again.");
+          }
+        },
       });
     };
     document.head.append(s);
@@ -234,7 +265,8 @@ nyx serve path/to/repo</pre>
       return;
     }
     if (config?.live_scans === "public" && config.turnstile_site_key && !turnstileToken) {
-      say("Wait for the check above to finish, then press Scan again.");
+      pendingSubmit = true;
+      say("Checking you're not a bot. The scan starts as soon as the check above finishes.");
       return;
     }
     submit.disabled = true;
@@ -262,7 +294,16 @@ nyx serve path/to/repo</pre>
       say(e instanceof ScanApiError ? e.message : "Something went wrong starting the scan.");
     } finally {
       submit.disabled = config?.live_scans !== "public";
-      turnstileToken = undefined;
+      resetTurnstile();
+    }
+  });
+
+  // Coming back from Nyx with the Back button restores this page as it was,
+  // with a used token. Get a fresh one.
+  window.addEventListener("pageshow", (ev) => {
+    if (ev.persisted) {
+      say(null);
+      resetTurnstile();
     }
   });
 

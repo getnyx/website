@@ -13,7 +13,7 @@ import Page from "../layouts/Page.astro";
 </Page>
 
 <script>
-  type Ready = { ready: boolean; error?: string; local?: boolean; job?: { repository: string; commit: string } };
+  type Ready = { ready: boolean; error?: string; step?: string; local?: boolean; job?: { repository: string; commit: string } };
   const root = document.querySelector<HTMLElement>("[data-starting]")!;
   const title = root.querySelector<HTMLElement>("[data-title]")!;
   const line = root.querySelector<HTMLElement>("[data-line]")!;
@@ -36,6 +36,11 @@ import Page from "../layouts/Page.astro";
       }
       // 4xx means the scan itself is the problem; waiting will not fix it.
       if (res.status >= 400 && res.status < 500) return fail(body.error ?? "This scan cannot be opened.");
+      // Local development: the dev scanner says what it is doing, and keeps the page waiting while it makes progress.
+      if (body.step) {
+        line.textContent = body.step;
+        deadline = Math.max(deadline, Date.now() + 120_000);
+      }
     } catch {
       body = { ready: false };
     }

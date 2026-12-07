@@ -13,7 +13,10 @@
  *   only GET and HEAD reach Nyx.
  *
  * In local development there are no containers: NYX_SERVE_ORIGIN points at a
- * `nyx serve` running on the developer's machine, and the page says so.
+ * `nyx serve` running on the developer's machine. With DEV_SCANNER_URL set
+ * (apps/demo/scripts/dev-scanner.mjs, `pnpm dev:scanner`) that `nyx serve` is
+ * restarted on the picked repository and commit and runs a deep scan of it;
+ * without it, the page says it shows whatever that `nyx serve` scanned.
  */
 import { Container, ContainerProxy } from "@cloudflare/containers";
 import { checkoutName, JOB_ID_RE, scanJob, type ScanJob } from "@getnyx/schemas";
@@ -29,7 +32,11 @@ export interface Env {
   NYX_SERVE?: DurableObjectNamespace<NyxServe>;
   /** Development only: the `nyx serve` to show instead of a container. */
   NYX_SERVE_ORIGIN?: string;
+  /** Development only: scripts/dev-scanner.mjs, which points that `nyx serve` at the picked scan. */
+  DEV_SCANNER_URL?: string;
 }
+
+type Readiness = { ready: boolean; error?: string; step?: string; failed?: boolean };
 
 const COOKIE = "nyx_demo_scan";
 const OWNED = /^\/(?:new|s\/[^/]+|_astro\/.*|_demo\/.*|robots\.txt|404)$/;
@@ -120,9 +127,25 @@ function asset(env: Env, req: Request, path: string): Promise<Response> {
   return env.ASSETS.fetch(new Request(url, { method: "GET", headers: req.headers }));
 }
 
+/** Development: have the dev scanner serve and deep-scan this job's repository and commit. */
+async function devScanner(env: Env, job: ScanJob): Promise<Readiness> {
+  try {
+    const r = await fetch(new URL("/prepare", env.DEV_SCANNER_URL), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ repository: job.repository, commit: job.commit }),
+    });
+    if (!r.ok) return { ready: false, failed: true, error: `the dev scanner answered HTTP ${r.status}` };
+    return (await r.json()) as Readiness;
+  } catch {
+    return { ready: false, failed: true, error: `nothing is listening at ${env.DEV_SCANNER_URL}; start it with pnpm dev:scanner` };
+  }
+}
+
 /** Is this scan's Nyx up? Starts its container if needed. */
-async function ready(env: Env, job: ScanJob): Promise<{ ready: boolean; error?: string }> {
+async function ready(env: Env, job: ScanJob): Promise<Readiness> {
   if (env.NYX_SERVE_ORIGIN) {
+    if (env.DEV_SCANNER_URL) return devScanner(env, job);
     try {
       const r = await fetch(new URL("/api/health", env.NYX_SERVE_ORIGIN));
       return r.ok ? { ready: true } : { ready: false, error: `the local nyx serve answered HTTP ${r.status}` };
@@ -164,14 +187,17 @@ async function proxy(env: Env, req: Request, job: string): Promise<Response> {
     return new Response("No Nyx to show.", { status: 503 });
   }
   if (!(res.headers.get("content-type") ?? "").includes("text/html")) return res;
-  return demoBar(res, await fetchJob(env, job), !!env.NYX_SERVE_ORIGIN);
+  const local = !env.NYX_SERVE_ORIGIN ? null : env.DEV_SCANNER_URL ? "scanned" : "any";
+  return demoBar(res, await fetchJob(env, job), local);
 }
 
 /** A small strip on Nyx's own pages saying what this is and how to get out. */
-function demoBar(res: Response, job: ScanJob | null, local: boolean): Response {
+function demoBar(res: Response, job: ScanJob | null, local: "scanned" | "any" | null): Response {
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const what = local
-    ? "Local development: this is whatever the nyx serve on port 9750 scanned, not this scan."
+  const what = local === "any"
+    ? "Local development: this is whatever the nyx serve on port 9750 scanned, not this scan. Run pnpm dev:scanner to scan the repository you picked."
+    : local === "scanned" && job
+      ? `Local development: a deep scan of ${esc(job.repository)} at <code>${job.commit.slice(0, 7)}</code> on your machine. Read-only here.`
     : job
       ? `${esc(job.repository)} at <code>${job.commit.slice(0, 7)}</code>, scanned by Nyx ${esc(job.scanner_version)}. Read-only.`
       : "Read-only demo.";
@@ -212,7 +238,9 @@ export default {
       const about = { repository: job.repository, commit: job.commit, summary: job.summary, status: job.status };
       if (job.status !== "succeeded" || !job.open_url) return json({ ready: false, job: about, error: job.error ?? "That scan has not finished." }, 409);
       try {
-        return json({ ...(await ready(env, job)), job: about, local: !!env.NYX_SERVE_ORIGIN });
+        const r = await ready(env, job);
+        // 424: the dev scanner gave up on this scan, so the page stops waiting and offers "Try again".
+        return json({ ...r, job: about, local: !!env.NYX_SERVE_ORIGIN }, r.failed ? 424 : 200);
       } catch (e) {
         console.error("container start failed", id, e instanceof Error ? e.message : "unknown");
         return json({ ready: false, job: about, error: "Nyx did not start. Try again in a minute." }, 503);

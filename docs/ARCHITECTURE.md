@@ -56,8 +56,8 @@ switches scanning off, or limits it to maintainers.
    per-IP, daily and concurrency limits apply, and the API dispatches
    `demo-scan.yml` in getnyx/benchmarks.
 3. The workflow checks the inputs again, downloads that commit as a tarball (no
-   git, no submodules, symlinks removed) and runs `nyx serve` on it with dynamic
-   verification off, so the code is read and never run. The scan job holds no
+   git, no submodules, symlinks removed) and runs a deep scan through `nyx serve`
+   with dynamic verification off, so the code is read and never run. The scan job holds no
    secrets and `contents: read` only.
 4. A separate job in the `demo-callback` environment uploads Nyx's packed state
    (`PUT /internal/jobs/:id/bundle`, stored in R2) and then calls

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "PUBLIC_API_URL=http://localhost:8787 PUBLIC_DEMO_URL=http://localhost:4323 PUBLIC_MARKETING_URL=http://localhost:4321 PUBLIC_BENCHMARK_URL=http://localhost:4322 astro build && wrangler dev --env dev --port 4323",
+    "dev:scanner": "node scripts/dev-scanner.mjs",
     "build": "astro build",
     "preview": "wrangler dev --env dev",
     "typecheck": "astro check && tsc -p worker"

@@ -10,6 +10,7 @@
     "dev:marketing": "pnpm --filter @getnyx/marketing dev",
     "dev:benchmark": "pnpm --filter @getnyx/benchmark dev",
     "dev:demo": "pnpm --filter @getnyx/demo dev",
+    "dev:scanner": "pnpm --filter @getnyx/demo dev:scanner",
     "dev:api": "pnpm --filter @getnyx/api dev",
     "build": "pnpm -r --filter './apps/*' build",
     "test": "pnpm -r --if-present test",

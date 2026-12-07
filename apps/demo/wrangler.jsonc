@@ -3,7 +3,8 @@
 // scan is picked, that scan's Nyx: one Cloudflare Container per scan running
 // the real `nyx serve` (container/). Containers need the Workers Paid plan.
 // Local development has no containers: `--env dev` shows the nyx serve on
-// NYX_SERVE_ORIGIN instead (see docs/DEVELOPMENT.md).
+// NYX_SERVE_ORIGIN instead, which the dev scanner on DEV_SCANNER_URL points at
+// the picked scan (see docs/DEVELOPMENT.md).
 {
   "name": "getnyx-demo",
   "main": "worker/index.ts",
@@ -24,7 +25,8 @@
       "workers_dev": true,
       "vars": {
         "API_URL": "http://localhost:8787",
-        "NYX_SERVE_ORIGIN": "http://127.0.0.1:9750"
+        "NYX_SERVE_ORIGIN": "http://127.0.0.1:9750",
+        "DEV_SCANNER_URL": "http://127.0.0.1:8790"
       }
     },
 
