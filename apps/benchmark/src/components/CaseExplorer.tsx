@@ -6,8 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { filterCases, parseCases, OUTCOME_LABEL, type BenchmarkCases, type CaseFilter } from "@getnyx/benchmark-client";
 
 type Props = { runId: string; casesUrl: string; scanners: { id: string; name: string }[] };
-type Outcome = "TP" | "FP" | "TN" | "FN" | "ERROR";
-const OUTCOMES: Outcome[] = ["TP", "FN", "FP", "TN", "ERROR"];
+type Outcome = "TP" | "FP" | "TN" | "FN" | "ERROR" | "SKIP";
+const OUTCOMES: Outcome[] = ["TP", "FN", "FP", "TN", "ERROR", "SKIP"];
 const PAGE = 50;
 
 function fromHash(): CaseFilter & { page?: number } {
@@ -25,7 +25,7 @@ function fromHash(): CaseFilter & { page?: number } {
   };
 }
 
-const tone: Record<string, string> = { TP: "text-accent", TN: "text-muted", FP: "text-medium", FN: "text-high", ERROR: "text-high" };
+const tone: Record<string, string> = { TP: "text-accent", TN: "text-muted", FP: "text-medium", FN: "text-high", ERROR: "text-high", SKIP: "text-muted" };
 
 export default function CaseExplorer({ runId, casesUrl, scanners }: Props) {
   const [data, setData] = useState<BenchmarkCases | null>(null);
@@ -186,6 +186,12 @@ export default function CaseExplorer({ runId, casesUrl, scanners }: Props) {
                       const r = c.results[id];
                       if (!r) return <td key={id}>n/a</td>;
                       const [outcome, fileOutcome, rules] = r;
+                      if (outcome === "SKIP")
+                        return (
+                          <td key={id} className="text-sm text-muted" title={OUTCOME_LABEL.SKIP}>
+                            not covered
+                          </td>
+                        );
                       return (
                         <td key={id} className="text-sm">
                           <span className={`font-semibold ${tone[outcome] ?? ""}`} title={OUTCOME_LABEL[outcome]}>

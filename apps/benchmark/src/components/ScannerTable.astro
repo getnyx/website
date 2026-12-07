@@ -2,6 +2,7 @@
 /** Every scanner in one run, as a real table: the canonical, crawlable view of a result. */
 import type { BenchmarkRun } from "@getnyx/benchmark-client";
 import { fmtRate, fmtSeconds, fmtBytes, fmtInt } from "@getnyx/ui/react";
+import { coverageNote } from "@getnyx/benchmark-client";
 interface Props { run: BenchmarkRun; caption?: string }
 const { run, caption } = Astro.props;
 const rows = [...run.scanners].sort((a, b) => (b.metrics.overall.f1 ?? -1) - (a.metrics.overall.f1 ?? -1));
@@ -33,6 +34,7 @@ const rows = [...run.scanners].sort((a, b) => (b.metrics.overall.f1 ?? -1) - (a.
             <th scope="row">
               <a class="nx-link" href={`#scanner-${s.id}`}>{s.name}</a> <span class="text-muted font-normal">{s.version}</span>
               {s.status !== "ok" && <span class="nx-badge ml-2">{s.status}</span>}
+              {coverageNote(s.coverage, run.dataset.languages) && <span class="block text-xs font-normal text-muted">{coverageNote(s.coverage, run.dataset.languages)}</span>}
             </th>
             <td class="num">{fmtRate(m.precision)}</td>
             <td class="num">{fmtRate(m.recall)}</td>

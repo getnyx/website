@@ -1,8 +1,7 @@
 ---
 import Page from "../layouts/Page.astro";
 import CodeSnippet from "../components/CodeSnippet.astro";
-import { Image } from "astro:assets";
-import serve from "../assets/screens/serve-finding-detail.png";
+import Screen from "../components/Screen.astro";
 import { latestStableRuns } from "../lib/data";
 import { NYX, NYCTOS, GITHUB, siteUrl } from "@getnyx/config";
 import { fmtRate } from "@getnyx/ui/react";
@@ -51,8 +50,8 @@ const jsonLd = {
       </div>
     </div>
     <figure class="mt-10">
-      <Image
-        src={serve}
+      <Screen
+        name="serve-finding-detail"
         alt="A high-severity finding in nyx serve: a path from the request body reaches readFile, shown as a two-step flow from source to sink."
         widths={[800, 1200, 1800]}
         sizes="(min-width: 1152px) 1088px, 100vw"

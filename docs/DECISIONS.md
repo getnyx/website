@@ -71,8 +71,8 @@ Newest last. "Open" means it needs the owner's call.
 
 ## Open
 
-22. **Contact address.** Copy uses the existing `contact@nyxsec.dev`. Switch
-    when a getnyx.io mailbox exists (one constant in `packages/config`).
+22. **Contact address.** `contact@getnyx.io` (one constant in
+    `packages/config`). The mailbox has to exist before launch.
 23. **Demo hosting cost.** Containers need the Workers Paid plan and are billed
     while a scan's Nyx is running. `max_instances` caps how many run at once.
 24. **Site code licence.** None chosen; MIT is the usual choice for a website.
@@ -92,7 +92,22 @@ Newest last. "Open" means it needs the owner's call.
     github.com/getnyx/*.
 30. **Light theme, system fonts.** The sites follow Nyx's own UI: the same
     off-white background, dark green accent and system font stack, with no
-    serif display face and no theme toggle.
+    serif display face. Dark mode follows the system and can be switched from
+    the header; Nyx UI screenshots have a dark twin when one is captured
+    (`<name>-dark.png` next to the light file).
 31. **Nightly next to stable.** The leaderboard shows Nyx built from `master`
     beside the latest release, so changes on `master` are visible before a
     release. Nightly rows carry the commit they were built from.
+32. **One header for every site.** The Nyx mark and name, the section links,
+    and two icon buttons (GitHub and the theme). No product label or per-site
+    subtitle, and Nyctos lives in the docs and footer rather than the top bar.
+33. **More scanners, scored on what they read.** Sighthound, SpotBugs with Find
+    Security Bugs, Bandit, gosec and njsscan run beside Nyx, OpenGrep and
+    Semgrep CE. Single-language tools are scored only on cases in their
+    languages, and their rows say how many cases that was.
+34. **More datasets.** BenchProctor Go, Rust and Python stand in for the Go and
+    Rust SAST benchmarks (BenchProctor grew out of TheAuditorTool's
+    sast-benchmark). Python also has OWASP BenchmarkPython 0.1. Juliet C/C++
+    comes from a GitHub mirror because NIST's download has no commit to pin.
+    Snyk VulnBench uses its 2.0 flows and is recall-only, since it has no safe
+    cases.

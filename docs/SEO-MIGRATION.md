@@ -50,7 +50,7 @@ serving yet throws away rankings.
 9. **Update links you control**: the Nyx and Nyctos READMEs, `Cargo.toml`
    `homepage` and `documentation` fields, GitHub repository "website" fields,
    package registry pages, social profiles, and the `install.sh` URL if it is
-   hosted on nyxsec.dev. Keep `contact@nyxsec.dev` working (DECISIONS.md).
+   hosted on nyxsec.dev. Forward `contact@nyxsec.dev` to `contact@getnyx.io` (DECISIONS.md).
 
 ## Keep for at least a year
 

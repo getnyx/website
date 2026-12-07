@@ -89,13 +89,26 @@ function firstHeading(md) {
   return m ? m[1].replace(/`/g, "").trim() : null;
 }
 
+function darkSibling(src, target) {
+  const dark = target.replace(/(\.[a-z]+)$/i, "-dark$1");
+  if (dark === target) return null;
+  const abs = path.resolve(process.env[src.repoEnv] ?? "", src.docsDir, dark);
+  return fs.existsSync(abs) ? dark : null;
+}
+
 function rewriteLinks(md, src, rel, images, known = new Map()) {
   const dir = path.posix.dirname(rel);
-  md = md.replace(/(<img\b[^>]*\bsrc=")([^"]+)(")/g, (all, a, href, b) => {
-    if (/^(https?:|data:|\/)/.test(href)) return all;
-    const target = path.posix.normalize(path.posix.join(dir, href));
+  md = md.replace(/<img\b[^>]*>/g, (tag) => {
+    const m = tag.match(/\bsrc="([^"]+)"/);
+    if (!m || /^(https?:|data:|\/)/.test(m[1])) return tag;
+    const target = path.posix.normalize(path.posix.join(dir, m[1]));
     images.add(target);
-    return `${a}/docs/${src.id}/${target}${b}`;
+    const light = tag.replace(m[0], `src="/docs/${src.id}/${target}"`);
+    const dark = darkSibling(src, target);
+    if (!dark) return light;
+    images.add(dark);
+    const themed = (t, cls) => (/\bclass="/.test(t) ? t.replace(/\bclass="/, `class="${cls} `) : t.replace(/^<img\b/, `<img class="${cls}"`));
+    return themed(light, "nx-only-light") + themed(tag.replace(m[0], `src="/docs/${src.id}/${dark}"`), "nx-only-dark");
   });
   return md.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)(\s+"[^"]*")?\)/g, (all, bang, text, href, title = "") => {
     if (/^(https?:|mailto:|#)/.test(href)) return all;
@@ -103,6 +116,16 @@ function rewriteLinks(md, src, rel, images, known = new Map()) {
     const target = path.posix.normalize(path.posix.join(dir, p));
     if (bang || /\.(png|jpe?g|gif|svg|webp)$/i.test(p)) {
       images.add(target);
+      // A "<name>-dark.<ext>" capture beside the image is shown in dark mode.
+      const dark = darkSibling(src, target);
+      if (bang && dark) {
+        images.add(dark);
+        const alt = text.replace(/"/g, "&quot;");
+        return (
+          `<img src="/docs/${src.id}/${target}" alt="${alt}" class="nx-only-light" loading="lazy">` +
+          `<img src="/docs/${src.id}/${dark}" alt="${alt}" class="nx-only-dark" loading="lazy">`
+        );
+      }
       return `${bang}[${text}](/docs/${src.id}/${target}${hash ? "#" + hash : ""}${title})`;
     }
     if (p.endsWith(".md")) {

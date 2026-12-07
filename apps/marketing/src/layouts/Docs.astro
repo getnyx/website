@@ -85,7 +85,7 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
     </div>
     {toc.length > 2 && (
       <aside class="hidden xl:block">
-        <nav aria-label="On this page" class="sticky top-20 text-sm">
+        <nav aria-label="On this page" class="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-1 text-sm">
           <ul class="space-y-1">
             {toc.map((h) => <li class:list={[h.depth === 3 && "pl-3"]}><a class="text-fg-2 no-underline hover:text-fg" href={`#${h.slug}`}>{h.text}</a></li>)}
           </ul>
@@ -142,29 +142,40 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
     }
   </script>
   <script>
-    // Mermaid diagrams render client-side, only on pages that contain one. The source stays in the page as text.
-    const blocks = document.querySelectorAll<HTMLElement>('pre[data-language="mermaid"]');
+    // Mermaid diagrams render client-side, only on pages that contain one, and
+    // re-render when the theme changes. The source stays in the page as text.
+    const blocks = [...document.querySelectorAll<HTMLElement>("pre > code.language-mermaid")].map((c) => c.parentElement!);
     if (blocks.length) {
       import("mermaid").then(({ default: mermaid }) => {
-        const dark = document.documentElement.dataset.theme !== "light";
-        mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "neutral" });
-        blocks.forEach(async (pre, i) => {
-          const src = pre.textContent ?? "";
-          try {
-            const { svg } = await mermaid.render(`mmd-${i}`, src);
-            const fig = document.createElement("figure");
-            fig.className = "nx-mermaid overflow-x-auto";
-            fig.innerHTML = svg; // produced by mermaid with securityLevel "strict" from first-party docs
-            const details = document.createElement("details");
-            const sum = document.createElement("summary");
-            sum.textContent = "Diagram source";
-            details.append(sum, pre.cloneNode(true));
-            fig.append(details);
-            pre.replaceWith(fig);
-          } catch {
-            /* leave the text source in place */
-          }
+        const figs = blocks.map((pre) => {
+          const fig = document.createElement("figure");
+          fig.className = "nx-mermaid overflow-x-auto";
+          const canvas = document.createElement("div");
+          const details = document.createElement("details");
+          const sum = document.createElement("summary");
+          sum.textContent = "Diagram source";
+          details.append(sum, pre.cloneNode(true));
+          fig.append(canvas, details);
+          return { pre, fig, canvas, src: pre.textContent ?? "" };
         });
+        let run = 0;
+        const draw = async () => {
+          const n = ++run;
+          const dark = document.documentElement.dataset.theme === "dark";
+          mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "neutral" });
+          for (const [i, f] of figs.entries()) {
+            try {
+              const { svg } = await mermaid.render(`mmd-${n}-${i}`, f.src);
+              if (n !== run) return;
+              f.canvas.innerHTML = svg; // produced by mermaid with securityLevel "strict" from first-party docs
+              if (f.pre.isConnected) f.pre.replaceWith(f.fig);
+            } catch {
+              /* leave the text source in place */
+            }
+          }
+        };
+        draw();
+        new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
       });
     }
   </script>

@@ -38,7 +38,7 @@ export type Board = { dataset: IndexRun["dataset"]; stable: IndexRun | null; nig
 
 /**
  * One table per dataset: every scanner from the newest stable run, plus Nyx from
- * the newest nightly run. OpenGrep and Semgrep are pinned to releases on both
+ * the newest nightly run. The other scanners are pinned to releases on both
  * channels, so their nightly rows would repeat the stable ones and are left out.
  * A dataset with only nightly runs shows the whole nightly run.
  */
@@ -116,7 +116,7 @@ export function history(index: BenchmarkIndex, datasetId: string, channel: Chann
 
 export type CaseFilter = {
   scanner?: string;
-  outcome?: "TP" | "FP" | "TN" | "FN" | "ERROR";
+  outcome?: "TP" | "FP" | "TN" | "FN" | "ERROR" | "SKIP";
   category?: string;
   language?: string;
   suite?: string;
@@ -132,7 +132,8 @@ export function filterCases(cases: BenchmarkCases["cases"], f: CaseFilter) {
     if (f.suite && c.suite !== f.suite) return false;
     if (f.scanner && f.outcome && c.results[f.scanner]?.[0] !== f.outcome) return false;
     if (f.disagreement) {
-      const outs = new Set(Object.values(c.results).map((r) => r[0]));
+      // A scanner that does not read the case's language has no opinion on it.
+      const outs = new Set(Object.values(c.results).map((r) => r[0]).filter((o) => o !== "SKIP"));
       if (outs.size < 2) return false;
     }
     if (q && !c.id.toLowerCase().includes(q) && !c.path.toLowerCase().includes(q)) return false;
@@ -147,7 +148,26 @@ export const OUTCOME_LABEL: Record<string, string> = {
   FP: "False alarm (false positive)",
   TN: "Correctly quiet (true negative)",
   ERROR: "Scan failed",
+  SKIP: "Not covered (language not supported)",
 };
+
+const LANGUAGE_NAME: Record<string, string> = {
+  c: "C", cpp: "C++", csharp: "C#", go: "Go", java: "Java", javascript: "JavaScript", typescript: "TypeScript",
+  php: "PHP", python: "Python", ruby: "Ruby", rust: "Rust",
+};
+export const languageName = (id: string) => LANGUAGE_NAME[id] ?? id;
+
+/**
+ * A short note for a scanner that was scored on only part of a dataset, such as
+ * "Python only, 23 of 146 cases". Null when it covered every case.
+ */
+export function coverageNote(c: { languages: string[] | null; cases: number; of: number } | undefined, datasetLanguages?: string[]): string | null {
+  if (!c || c.cases >= c.of) return null;
+  const langs = (c.languages ?? []).filter((l) => !datasetLanguages || datasetLanguages.includes(l));
+  const n = `${c.cases.toLocaleString("en-US")} of ${c.of.toLocaleString("en-US")} cases`;
+  if (langs.length === 0 || langs.length > 2) return n;
+  return `${langs.map(languageName).join(" and ")} only, ${n}`;
+}
 
 export function githubRunUrl(run: BenchmarkRun): string | null {
   const u = run.environment.github_run_url;

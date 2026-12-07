@@ -4,7 +4,7 @@
  * shows the newest stable run with Nyx's newest nightly build alongside.
  */
 import { useEffect, useMemo, useState } from "react";
-import { boards, rank, METRICS, type BenchmarkIndex, type BoardRow, type MetricKey } from "@getnyx/benchmark-client";
+import { boards, coverageNote, rank, METRICS, type BenchmarkIndex, type BoardRow, type MetricKey } from "@getnyx/benchmark-client";
 import { fmtRate, fmtSeconds, fmtBytes, fmtInt, fmtDate } from "@getnyx/ui/react";
 
 type Props = { index: BenchmarkIndex };
@@ -89,7 +89,10 @@ export default function Leaderboard({ index }: Props) {
 
       <div className="grid gap-10">
         {shown.map((b) => {
-          const rows = rank(b.rows, metric);
+          // A dataset with no safe cases has no precision, F1 or FPR to rank by.
+          const recallOnly = b.dataset.safe === 0;
+          const key: MetricKey = recallOnly ? "recall" : metric;
+          const rows = rank(b.rows, key);
           const stableNyx = b.rows.find((r) => r.id === "nyx" && !r.nightly);
           const nightlyNyx = b.rows.find((r) => r.id === "nyx" && r.nightly);
           return (
@@ -120,14 +123,14 @@ export default function Leaderboard({ index }: Props) {
               <div className="nx-table-wrap">
                 <table className="nx-table">
                   <caption className="sr-only">
-                    {b.dataset.title}, ranked by {meta.label}
+                    {b.dataset.title}, ranked by {recallOnly ? "Recall" : meta.label}
                   </caption>
                   <thead>
                     <tr>
                       <th scope="col">Scanner</th>
                       <th scope="col">Version</th>
                       {SHOWN.map((m) => (
-                        <th key={m.key} scope="col" className="num" aria-sort={m.key === metric ? (m.better === "higher" ? "descending" : "ascending") : undefined}>
+                        <th key={m.key} scope="col" className="num" aria-sort={m.key === key ? (m.better === "higher" ? "descending" : "ascending") : undefined}>
                           {m.label}
                         </th>
                       ))}
@@ -138,19 +141,20 @@ export default function Leaderboard({ index }: Props) {
                   </thead>
                   <tbody>
                     {rows.map((s) => {
-                      const d = s.nightly && s.id === "nyx" && b.stable ? delta(s, stableNyx, metric) : null;
+                      const d = s.nightly && s.id === "nyx" && b.stable ? delta(s, stableNyx, key) : null;
                       return (
                         <tr key={s.key} className={s.nightly && b.stable ? "bg-bg-2" : undefined}>
                           <th scope="row" className="whitespace-nowrap font-semibold">
                             {s.name}
                             {s.nightly && <span className="nx-badge ml-2">nightly</span>}
                             {s.status !== "ok" && <span className="nx-badge nx-sev-high ml-2">{s.status}</span>}
+                            {coverageNote(s.coverage) && <span className="block text-xs font-normal text-muted">{coverageNote(s.coverage)}</span>}
                           </th>
                           <td className="whitespace-nowrap font-mono text-xs text-muted">{versionLabel(s)}</td>
                           {SHOWN.map((m) => (
-                            <td key={m.key} className={`num${m.key === metric ? " font-semibold" : ""}`}>
+                            <td key={m.key} className={`num${m.key === key ? " font-semibold" : ""}`}>
                               {fmtRate(s.metrics[m.key])}
-                              {m.key === metric && d && <span className="block text-xs font-normal text-muted">{d}</span>}
+                              {m.key === key && d && <span className="block text-xs font-normal text-muted">{d}</span>}
                             </td>
                           ))}
                           <td className="num text-fg-2">
@@ -164,6 +168,12 @@ export default function Leaderboard({ index }: Props) {
                   </tbody>
                 </table>
               </div>
+              {recallOnly && (
+                <p className="nx-hint mt-2">Every case here is a real vulnerable flow and there are no safe cases, so only recall is measured and the table is ranked by it.</p>
+              )}
+              {rows.some((r) => coverageNote(r.coverage)) && (
+                <p className="nx-hint mt-2">Scanners that read only some languages are scored on cases in those languages, so compare their rates with that in mind.</p>
+              )}
               {!nightlyNyx && <p className="nx-hint mt-2">No nightly run on this dataset yet.</p>}
             </section>
           );

@@ -2,7 +2,7 @@
 
 Report vulnerabilities in this website, the demo or the API privately through
 [GitHub Security Advisories](https://github.com/getnyx/website/security/advisories/new),
-not in a public issue. If you cannot use GitHub, email contact@nyxsec.dev.
+not in a public issue. If you cannot use GitHub, email contact@getnyx.io.
 
 Vulnerabilities in the scanners themselves go to
 [getnyx/nyx](https://github.com/getnyx/nyx/security/advisories/new) or

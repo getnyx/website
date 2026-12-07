@@ -18,7 +18,7 @@ const actions = githubRunUrl(run);
 const ds = run.dataset;
 const base = siteUrl("benchmark", import.meta.env);
 const cmd = reproduceCommands(run);
-const languages = Object.keys(run.scanners[0]?.metrics.by_language ?? {});
+const languages = [...new Set(run.scanners.flatMap((s) => Object.keys(s.metrics.by_language)))];
 const suites = Object.keys(run.scanners[0]?.metrics.by_suite ?? {});
 const env = run.environment as Record<string, unknown>;
 const envRows: [string, unknown][] = [

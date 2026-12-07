@@ -53,8 +53,7 @@ export const NYCTOS = {
 } as const;
 
 export const CONTACT = {
-  /** The existing published address. Switch when a getnyx.io mailbox exists. */
-  email: "contact@nyxsec.dev",
+  email: "contact@getnyx.io",
   /** Private vulnerability reports go through GitHub Security Advisories. */
   nyxAdvisories: "https://github.com/getnyx/nyx/security/advisories/new",
   nyctosAdvisories: "https://github.com/getnyx/nyctos/security/advisories/new",
@@ -68,7 +67,6 @@ export function primaryNav(env?: Record<string, string | undefined>): NavItem[] 
     { label: "Docs", href: `${siteUrl("marketing", env)}/docs` },
     { label: "Benchmarks", href: siteUrl("benchmark", env) },
     { label: "Demo", href: siteUrl("demo", env) },
-    { label: "Nyctos", href: `${siteUrl("marketing", env)}/nyctos` },
     { label: "Blog", href: `${siteUrl("marketing", env)}/blog` },
   ];
 }

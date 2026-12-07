@@ -1,0 +1,25 @@
+---
+/**
+ * A product screenshot from src/assets/screens. When a "<name>-dark.png"
+ * capture sits beside it, dark mode shows that one instead; until then both
+ * themes show the light capture.
+ */
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+interface Props {
+  name: string;
+  alt: string;
+  widths: number[];
+  sizes: string;
+  class?: string;
+  loading?: "eager" | "lazy";
+}
+const { name, alt, widths, sizes, class: cls, loading = "lazy" } = Astro.props;
+const all = import.meta.glob<{ default: ImageMetadata }>("../assets/screens/*.png", { eager: true });
+const light = all[`../assets/screens/${name}.png`]?.default;
+const dark = all[`../assets/screens/${name}-dark.png`]?.default;
+if (!light) throw new Error(`missing screenshot ${name}.png`);
+---
+<Image src={light} alt={alt} widths={widths} sizes={sizes} loading={loading} class:list={[cls, dark && "nx-only-light"]} />
+{dark && <Image src={dark} alt={alt} widths={widths} sizes={sizes} loading={loading} class:list={[cls, "nx-only-dark"]} />}

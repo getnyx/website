@@ -1,8 +1,7 @@
 ---
 import Page from "../layouts/Page.astro";
 import CodeSnippet from "../components/CodeSnippet.astro";
-import { Image } from "astro:assets";
-import ws from "../assets/screens/nyctos-workspace.png";
+import Screen from "../components/Screen.astro";
 import { NYCTOS, GITHUB } from "@getnyx/config";
 const stages = [
   ["Scope", "Loads the project's repositories, target URLs, launch profile and earlier findings."],
@@ -29,7 +28,7 @@ const stages = [
       {stages.map(([t, d]) => <li><strong class="text-fg">{t}.</strong> {d}</li>)}
     </ol>
     <figure class="mt-10">
-      <Image src={ws} alt="Nyctos project workspace showing a live pentest, verified risk, target status and recent activity." widths={[700, 1100, 1600]} sizes="(min-width: 1024px) 960px, 100vw" class="rounded-lg border border-line" />
+      <Screen name="nyctos-workspace" alt="Nyctos project workspace showing a live pentest, verified risk, target status and recent activity." widths={[700, 1100, 1600]} sizes="(min-width: 1024px) 960px, 100vw" class="rounded-lg border border-line" />
     </figure>
     <h2 class="nx-h2 mt-12">Try it</h2>
     <div class="mt-4 max-w-2xl">

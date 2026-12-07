@@ -18,6 +18,8 @@ export const metrics = z
     tn: z.number().int().nonnegative(),
     fn: z.number().int().nonnegative(),
     errors: z.number().int().nonnegative(),
+    /** Cases in languages the scanner does not read; older bundles omit it. */
+    skipped: z.number().int().nonnegative().default(0),
     cases: z.number().int().nonnegative(),
     precision: rate,
     recall: rate,
@@ -27,7 +29,10 @@ export const metrics = z
   })
   .superRefine((m, ctx) => {
     if (m.tp + m.fp + m.tn + m.fn !== m.cases) ctx.addIssue({ code: "custom", message: "tp+fp+tn+fn must equal cases" });
-    if ((m.tp + m.fp === 0) !== (m.precision === null)) ctx.addIssue({ code: "custom", message: "precision must be null exactly when undefined" });
+    // Precision is undefined with no positive predictions, and (since harness
+    // 0.2.0) also when no safe case was scored; older bundles report 1.0 there.
+    if (m.tp + m.fp === 0 && m.precision !== null) ctx.addIssue({ code: "custom", message: "precision must be null with no positive predictions" });
+    if (m.tp + m.fp > 0 && m.fp + m.tn > 0 && m.precision === null) ctx.addIssue({ code: "custom", message: "precision is missing" });
     if ((m.tp + m.fn === 0) !== (m.recall === null)) ctx.addIssue({ code: "custom", message: "recall must be null exactly when undefined" });
     if ((m.fp + m.tn === 0) !== (m.fpr === null)) ctx.addIssue({ code: "custom", message: "fpr must be null exactly when undefined" });
   });
@@ -49,6 +54,10 @@ export const failure = z.object({
   stderr_tail: z.string().nullable().optional(),
 });
 
+/** Which cases a scanner was scored on: languages it reads (null: all of them). */
+export const coverage = z.object({ languages: z.array(z.string()).nullable(), cases: z.number().int().nonnegative(), of: z.number().int().positive() });
+export type Coverage = z.infer<typeof coverage>;
+
 export const scannerResult = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   name: z.string(),
@@ -57,7 +66,14 @@ export const scannerResult = z.object({
   version: z.string(),
   commit: sha.nullable(),
   channel: z.enum(["stable", "nightly"]),
-  artifact: z.object({ source: z.string(), sha256: digest.nullable(), install_seconds: z.number().nullable() }),
+  artifact: z.object({
+    source: z.string(),
+    sha256: digest.nullable(),
+    install_seconds: z.number().nullable(),
+    plugin: z.string().optional(),
+    plugin_sha256: digest.optional(),
+  }),
+  coverage: coverage.optional(),
   ruleset: z.record(z.string(), z.unknown()),
   config: z.record(z.string(), z.unknown()).nullable(),
   status: z.enum(["ok", "partial", "failed"]),
@@ -142,15 +158,15 @@ export const benchmarkRun = z
       ctx.addIssue({ code: "custom", message: "vulnerable + safe must equal case_count" });
     for (const s of run.scanners) {
       const o = s.metrics.overall;
-      if (o.cases + o.errors !== run.dataset.case_count)
-        ctx.addIssue({ code: "custom", message: `${s.id}: scored + errored cases must equal case_count` });
+      if (o.cases + o.errors + o.skipped !== run.dataset.case_count)
+        ctx.addIssue({ code: "custom", message: `${s.id}: scored + errored + skipped cases must equal case_count` });
       if (s.status !== "ok" && s.failures.length === 0)
         ctx.addIssue({ code: "custom", message: `${s.id}: non-ok status without failures` });
     }
   });
 export type BenchmarkRun = z.infer<typeof benchmarkRun>;
 
-export const caseOutcome = z.enum(["TP", "FP", "TN", "FN", "ERROR"]);
+export const caseOutcome = z.enum(["TP", "FP", "TN", "FN", "ERROR", "SKIP"]);
 export const benchmarkCases = z.object({
   schema_version: z.literal("1"),
   run_id: runId,
@@ -179,6 +195,7 @@ export const indexScanner = z.object({
   commit: sha.nullable().optional(),
   status: z.enum(["ok", "partial", "failed"]),
   metrics,
+  coverage: coverage.optional(),
   scan_seconds_median: z.number().nullable(),
   peak_rss_bytes: z.number().int().nullable(),
 });
@@ -196,6 +213,9 @@ export const indexRun = z.object({
     commit: sha,
     version: z.string().nullable(),
     case_count: z.number().int(),
+    /** Absent in older indexes. A dataset with no safe cases is recall-only. */
+    vulnerable: z.number().int().optional(),
+    safe: z.number().int().optional(),
     scoring_mode: z.enum(["class", "file"]),
   }),
   scanners: z.array(indexScanner),

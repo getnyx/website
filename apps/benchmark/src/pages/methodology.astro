@@ -6,7 +6,7 @@ const method = await getEntry("methodology", "methodology");
 if (!method) throw new Error("METHODOLOGY.md missing: run pnpm sync:benchmarks");
 const { Content } = await render(method);
 ---
-<Page title="Benchmark methodology: how Nyx, OpenGrep and Semgrep CE are scored" description="How datasets, scanner builds and rules are pinned, how findings are matched to test cases, how precision, recall and false-positive rate are computed, and known limitations." path="/methodology">
+<Page title="Benchmark methodology: how Nyx and the other scanners are scored" description="How datasets, scanner builds and rules are pinned, how findings are matched to test cases, how precision, recall and false-positive rate are computed, and known limitations." path="/methodology">
   <article class="nx-container py-10">
     <h1 class="nx-h1">Methodology</h1>
     <p class="text-muted mt-2 text-sm">From <a class="nx-link" href={`${GITHUB.benchmarks}/blob/main/METHODOLOGY.md`}>METHODOLOGY.md</a> in getnyx/benchmarks.</p>

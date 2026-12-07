@@ -201,6 +201,43 @@
   .nx-nav-link.is-current {
     background: var(--nx-bg-2);
   }
+  /* Top navigation: plain text links; the current page gets an underline that
+     sits on the header's bottom edge. */
+  .nx-top-link {
+    display: flex;
+    align-items: center;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    color: var(--nx-muted);
+    text-decoration: none;
+  }
+  .nx-top-link:hover {
+    color: var(--nx-text);
+  }
+  .nx-top-link.is-current {
+    color: var(--nx-text);
+    border-bottom-color: var(--nx-text);
+  }
+  .nx-icon-btn {
+    display: inline-flex;
+    width: 2.25rem;
+    height: 2.25rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    color: var(--nx-muted);
+    text-decoration: none;
+    background: transparent;
+  }
+  .nx-icon-btn:hover {
+    color: var(--nx-text);
+    background: var(--nx-bg-2);
+  }
+  .nx-icon-btn[data-mode="light"] [data-icon="sun"],
+  .nx-icon-btn[data-mode="dark"] [data-icon="moon"],
+  .nx-icon-btn:not([data-mode]) [data-icon="sun"] {
+    display: none;
+  }
   .nx-card {
     background: var(--nx-surface);
     border: 1px solid var(--nx-line);
@@ -478,7 +515,15 @@
     font-size: 0.875em;
   }
 
-  /* Shiki dual themes: light by default variables, swap on dark. */
+  /* Shiki dual themes (Astro emits class "astro-code"): token colours come from
+     the light theme by default and swap to the dark theme's variables. Blocks
+     sit on the site's own code background in both themes. */
+  .astro-code,
+  .shiki {
+    background-color: var(--nx-code-bg) !important;
+  }
+  [data-theme="dark"] .astro-code,
+  [data-theme="dark"] .astro-code span,
   [data-theme="dark"] .shiki,
   [data-theme="dark"] .shiki span {
     color: var(--shiki-dark) !important;
@@ -535,12 +580,33 @@
     color: var(--nx-muted);
   }
   .nx-prose pre {
+    background: var(--nx-code-bg);
     border: 1px solid var(--nx-line);
     border-radius: 8px;
     padding: 1rem 1.125rem;
     overflow-x: auto;
     font-size: 0.8125rem;
     line-height: 1.65;
+  }
+  .nx-mermaid {
+    border: 1px solid var(--nx-line);
+    border-radius: 8px;
+    padding: 1rem;
+    background: var(--nx-code-bg);
+  }
+  .nx-mermaid svg {
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    height: auto;
+  }
+  .nx-mermaid details {
+    margin-top: 0.75rem;
+    font-size: 0.8125rem;
+    color: var(--nx-muted);
+  }
+  .nx-mermaid details pre {
+    margin-top: 0.5rem;
   }
   .nx-prose table {
     width: 100%;
@@ -593,5 +659,8 @@
 /* The logo is black line art on transparency; draw it in the text colour on dark surfaces. */
 @layer components {
   .nx-logo { display: block; }
+  /* Theme-specific images: a light and a dark capture of the same screen. */
+  :root[data-theme="dark"] .nx-only-light,
+  :root:not([data-theme="dark"]) .nx-only-dark { display: none !important; }
   :root[data-theme="dark"] .nx-logo { filter: invert(1); }
 }

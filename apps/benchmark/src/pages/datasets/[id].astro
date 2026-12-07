@@ -15,7 +15,7 @@ const ds = newest.dataset;
 const channels = (["stable", "nightly"] as const).filter((c) => summary.runs.some((r) => r.channel === c));
 const histories = channels.map((c) => ({ channel: c, series: history(index(), ds.id, c, "f1") }));
 ---
-<Page title={`${ds.title}: Nyx, OpenGrep and Semgrep CE benchmark history`} description={`Results over time for ${ds.title} (${ds.case_count} cases): precision, recall, F1 and false-positive rate per scanner and release.`} path={`/datasets/${ds.id}`}>
+<Page title={`${ds.title}: Nyx and open-source SAST benchmark history`} description={`Results over time for ${ds.title} (${ds.case_count} cases): precision, recall, F1 and false-positive rate per scanner and release.`} path={`/datasets/${ds.id}`}>
   <section class="nx-container py-10">
     <nav aria-label="Breadcrumb" class="text-muted text-sm"><a class="nx-link" href="/">Leaderboard</a></nav>
     <h1 class="nx-h1 mt-3">{ds.title}</h1>

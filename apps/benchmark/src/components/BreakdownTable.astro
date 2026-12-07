@@ -5,12 +5,16 @@ import { fmtRate, fmtInt } from "@getnyx/ui/react";
 interface Props { run: BenchmarkRun; by: "by_category" | "by_language" | "by_suite"; caption: string; labels?: Record<string, string> }
 const { run, by, caption, labels = {} } = Astro.props;
 const keys = [...new Set(run.scanners.flatMap((s) => Object.keys(s.metrics[by])))].sort();
+// Case counts come from the scanner that scored the most of the slice: a
+// scanner that skipped some of it (unsupported language) would undercount.
+const fullest = (k: string) =>
+  run.scanners.map((s) => s.metrics[by][k]).filter((m) => m).sort((a, b) => b!.cases - a!.cases)[0];
 const vulnerable = (k: string) => {
-  const m = run.scanners[0]?.metrics[by][k];
+  const m = fullest(k);
   return m ? m.tp + m.fn : null;
 };
 const safe = (k: string) => {
-  const m = run.scanners[0]?.metrics[by][k];
+  const m = fullest(k);
   return m ? m.fp + m.tn : null;
 };
 ---
@@ -43,7 +47,7 @@ const safe = (k: string) => {
               const m = s.metrics[by][k];
               return (
                 <>
-                  <td class="num">{fmtRate(m?.recall ?? null)}</td>
+                  <td class="num">{m ? fmtRate(m.recall) : <span class="text-muted" title="Not covered: the scanner does not read this language">n/a</span>}</td>
                   <td class="num">{fmtRate(m?.fpr ?? null)}</td>
                   <td class="num font-semibold">{fmtRate(m?.f1 ?? null)}</td>
                 </>

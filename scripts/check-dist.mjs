@@ -33,6 +33,11 @@ for (const [app, origin] of Object.entries(APPS)) {
     continue;
   }
   const files = walk(dist);
+  // Cloudflare Pages refuses any single file over 25 MiB.
+  for (const f of files) {
+    const size = statSync(f).size;
+    if (size > 25 * 1024 * 1024) warn(app, relative(dist, f), `${(size / 1048576).toFixed(1)} MiB is over the 25 MiB file limit`);
+  }
   const html = files.filter((f) => f.endsWith(".html"));
   const titles = new Map();
   const descs = new Map();

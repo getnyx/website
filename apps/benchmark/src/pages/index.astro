@@ -13,17 +13,18 @@ const jsonLd = {
   "@context": "https://schema.org",
   "@type": "DataCatalog",
   name: "Nyx benchmark results",
-  description: "Benchmark runs comparing Nyx, OpenGrep and Semgrep CE on public and first-party datasets.",
+  description: "Benchmark runs comparing Nyx with open-source SAST scanners on public and first-party datasets.",
   url: siteUrl("benchmark", import.meta.env) + "/",
   creator: { "@type": "Organization", name: "Nyx project", url: marketing },
   dataset: datasets.map((d) => ({ "@type": "Dataset", name: d.title, url: `${siteUrl("benchmark", import.meta.env)}/datasets/${d.id}` })),
 };
 ---
-<Page title="Nyx benchmarks: Nyx, OpenGrep and Semgrep CE on the same datasets" description="Precision, recall, F1, false-positive rate, scan time and memory for Nyx (release and nightly), OpenGrep and Semgrep CE on OWASP Benchmark Java, BenchProctor and other pinned datasets." path="/" jsonLd={jsonLd}>
+<Page title="Nyx benchmarks: Nyx and other open-source SAST scanners on the same datasets" description="Precision, recall, F1, scan time and memory for Nyx and seven open-source SAST scanners on OWASP Benchmark, BenchProctor, Juliet, Snyk VulnBench and more." path="/" jsonLd={jsonLd}>
   <section class="nx-container pt-10 pb-6">
     <h1 class="nx-h1">Benchmarks</h1>
     <p class="mt-3 max-w-3xl text-fg-2">
-      Nyx, OpenGrep and Semgrep CE scan the same pinned datasets and every finding is scored against the dataset's own answer key.
+      Nyx and seven other open-source scanners run on the same pinned datasets, and every finding is scored against the dataset's own answer key.
+      Scanners that only read some languages are scored on those languages.
       Each table shows the latest Nyx release next to Nyx built from <code>master</code>.
       Every number links to the run behind it, raw findings included.
     </p>
