@@ -26,7 +26,7 @@
 | 6 | Interactive filtering and history | ✓ filters; history page works but has one run per dataset so far |
 | 7 | Exploring findings in the real Nyx UI | ✓ locally; ◐ Containers untested |
 | 8 | Authorized live scans end to end | ◐ every step tested against stubs; needs the repos, a token and Cloudflare |
-| 9 | Public execution gated by policy and config | ✓ off by default, three modes, kill switch |
+| 9 | Public execution gated by policy and config | ✓ public with rate limits, off until secrets exist, kill switch |
 | 10 | Consistent branding | ✓ shared theme and components |
 | 11 | Free tier where practical | ✓ fits free allowances (COSTS.md) |
 | 12 | Tests, builds, security checks pass | ✓ 66 TypeScript tests, typecheck, three builds, `check:dist`; benchmarks Python tests |

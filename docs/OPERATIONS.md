@@ -36,7 +36,7 @@ Cloudflare dashboard (dashboard changes are overwritten by the next deploy):
 
 | Variable | Default | Effect |
 |---|---|---|
-| `LIVE_SCANS` | `disabled` | `disabled`, `authorized-only` (maintainer token) or `public` (Turnstile) |
+| `LIVE_SCANS` | `public` | `public` (anyone, after Turnstile), `authorized-only` (admin token, API only) or `disabled`. Off anyway until `GITHUB_TOKEN` and the Turnstile keys are set |
 | `LIVE_SCANS_REASON` | text | Shown in the demo while scans are off |
 | `SCANS_PER_IP_PER_HOUR` | 3 | Per network, public mode |
 | `SCANS_PER_DAY` | 50 | All public scans, per UTC day |

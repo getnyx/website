@@ -27,11 +27,6 @@ const marketing = siteUrl("marketing", import.meta.env);
           <input class="nx-input font-mono" name="ref" placeholder="default branch" autocomplete="off" spellcheck="false" />
         </label>
       </div>
-      <label class="nx-field hidden" data-token-field>
-        <span class="nx-label">Maintainer token</span>
-        <input class="nx-input font-mono" name="token" type="password" autocomplete="off" />
-        <span class="nx-hint">Scanning is limited to maintainers right now.</span>
-      </label>
       <div data-turnstile></div>
       <div class="flex flex-wrap items-center gap-3">
         <button class="nx-btn nx-btn-primary" type="submit" data-submit>Scan</button>
@@ -221,7 +216,8 @@ nyx serve path/to/repo</pre>
       submit.disabled = true;
       say(config.reason ?? "Scanning is switched off right now.");
     } else if (config.live_scans === "authorized-only") {
-      $("[data-token-field]").classList.remove("hidden");
+      submit.disabled = true;
+      say("Scanning is limited to maintainers right now. The scans below still open.");
     } else if (config.turnstile_site_key) {
       mountTurnstile(config.turnstile_site_key);
     }
@@ -250,7 +246,6 @@ nyx serve path/to/repo</pre>
         repository: input,
         ref,
         turnstileToken,
-        adminToken: String(data.get("token") ?? "") || undefined,
         idempotencyKey: newIdempotencyKey(),
       });
       if (job.source === "cached") addEvent(job.status, `Already scanned at ${job.commit.slice(0, 7)}. Reusing that scan.`, job.updated_at);
@@ -266,7 +261,7 @@ nyx serve path/to/repo</pre>
     } catch (e) {
       say(e instanceof ScanApiError ? e.message : "Something went wrong starting the scan.");
     } finally {
-      submit.disabled = config?.live_scans === "disabled";
+      submit.disabled = config?.live_scans !== "public";
       turnstileToken = undefined;
     }
   });

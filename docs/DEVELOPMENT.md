@@ -33,11 +33,9 @@ nyx serve ../some-repo --port 9750 --no-browser
 pnpm dev:demo                           # builds, then http://localhost:4323
 ```
 
-In development the API runs with `LIVE_SCANS=authorized-only` and the
-`fixture` provider, so:
+In development the API runs in public mode with the `fixture` provider, so:
 
-- The landing page asks for a maintainer token. Use `ADMIN_TOKEN` from
-  `apps/api/.dev.vars` (`local-dev-admin` in the example file).
+- The spam check uses Cloudflare's Turnstile test keys, which always pass.
 - The API still asks GitHub's API whether the repository is public and which
   commit to scan. Without `GITHUB_TOKEN` in `.dev.vars` that is limited to 60
   requests an hour per IP address.

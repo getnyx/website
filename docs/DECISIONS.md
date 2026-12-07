@@ -61,9 +61,11 @@ Newest last. "Open" means it needs the owner's call.
 19. **No analytics.** The only cookie is the demo's `nyx_demo_scan`, which
     names the scan being viewed. Rate limiting keeps a keyed hash of the IP for
     24 hours.
-20. **Live scans ship disabled** in preview and production. Turning on public
-    scans waits for the owner and, per the spec, confirmation that this use of
-    GitHub-hosted runners fits GitHub's terms.
+20. **Public scans by default, rate limited.** Anyone can scan a public
+    repository; there is no maintainer token on the page. The API keeps
+    scanning off until the GitHub token and Turnstile keys are set. Before the
+    first public deploy, confirm that this use of GitHub-hosted runners fits
+    GitHub's terms.
 21. **Every third-party action is pinned to a commit SHA**; scan jobs hold no
     secrets; publication and callbacks run in separate jobs and environments.
 

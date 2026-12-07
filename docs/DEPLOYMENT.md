@@ -51,8 +51,10 @@ Check: `wrangler d1 execute DB --remote --env production --command "select name 
 ## 3. Turnstile
 
 Create two widgets (preview hostnames on `workers.dev`, production hostnames
-`getnyx.io` and `demo.getnyx.io`), mode "Managed". Keep the site keys for the
-GitHub environment variables and the secret keys for the worker secrets.
+`getnyx.io` and `demo.getnyx.io`), mode "Managed". Put each site key in
+`TURNSTILE_SITE_KEY` under that environment's `vars` in
+`apps/api/wrangler.jsonc` (site keys are public), and keep the secret keys for
+the worker secrets.
 
 ## 4. GitHub token for demo scans
 
@@ -136,18 +138,25 @@ Check: the same list as preview on the real domains, plus
 Follow [SEO-MIGRATION.md](SEO-MIGRATION.md). The redirect worker has its own
 workflow, `deploy-redirects`, gated by the `nyxsec-redirects` environment.
 
-## 10. Turning on demo scans (later)
+## 10. Turning on demo scans
+
+The config has `LIVE_SCANS=public`: anyone can scan a public repository, within
+the per-network, daily and concurrency limits, after the Turnstile check. The
+API still reports scanning as off until it has `GITHUB_TOKEN`, the Turnstile
+site key and `TURNSTILE_SECRET`, so a deploy without them is safe.
 
 1. In getnyx/benchmarks, fill in the `demo-callback` environment (step 6) so
    finished scans reach the API.
 2. Set `GITHUB_TOKEN` (step 4) on the production API worker.
-3. Try `LIVE_SCANS=authorized-only` first: edit `env.production.vars`, deploy
-   the API, start a scan with the `ADMIN_TOKEN`, and confirm the Actions run,
-   the callback, and that `demo.getnyx.io/s/<id>` opens Nyx on that repository.
-   The first open of a scan starts its container, which takes a little while.
-4. Only then consider `public`, and watch the Actions and Containers usage for
-   the first days.
+3. Scan one repository from demo.getnyx.io and confirm the Actions run, the
+   callback, and that `demo.getnyx.io/s/<id>` opens Nyx on it. The first open
+   of a scan starts its container, which takes a little while.
+4. Watch the Actions and Containers usage for the first days.
 
-To switch scans off at any time, set `LIVE_SCANS` back to `disabled` and deploy
+To try it with maintainers only first, set `LIVE_SCANS=authorized-only` and
+start scans with `curl -H "authorization: Bearer $ADMIN_TOKEN"` against
+`POST /api/scans`; the demo page then says scanning is limited to maintainers.
+
+To switch scans off at any time, set `LIVE_SCANS` to `disabled` and deploy
 the API (or change the variable in the Cloudflare dashboard, which takes effect
 at once). Scans that already finished still open.

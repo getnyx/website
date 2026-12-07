@@ -41,8 +41,17 @@ export type LiveMode = "disabled" | "authorized-only" | "public";
 
 export function liveMode(env: Env): LiveMode {
   const v = env.LIVE_SCANS;
-  return v === "authorized-only" || v === "public" ? v : "disabled";
+  if (v !== "authorized-only" && v !== "public") return "disabled";
+  // Without a GitHub token nothing could be scanned, so say scanning is off
+  // instead of letting every scan fail.
+  if (env.DEMO_PROVIDER !== "fixture" && !env.GITHUB_TOKEN) return "disabled";
+  // Public scans need the spam check, which needs its secret.
+  if (v === "public" && (!env.TURNSTILE_SITE_KEY || (!env.TURNSTILE_SECRET && env.ENVIRONMENT !== "development"))) return "disabled";
+  return v;
 }
+
+/** Cloudflare's Turnstile test secret that accepts every token. Development only. */
+export const TURNSTILE_TEST_SECRET = "1x0000000000000000000000000000000AA";
 
 const int = (v: string | undefined, d: number, min = 0, max = 1e9) => {
   const n = Number.parseInt(v ?? "", 10);

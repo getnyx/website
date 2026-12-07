@@ -93,6 +93,7 @@ export const BASE_ENV: Partial<Env> = {
   CALLBACK_SECRET: "callback-secret",
   INGEST_SECRET: "ingest-secret",
   TURNSTILE_SECRET: "turnstile-secret",
+  TURNSTILE_SITE_KEY: "turnstile-site-key",
   ADMIN_TOKEN: "admin-token",
   IP_HASH_KEY: "ip-key",
   ALLOWED_ORIGINS: "https://getnyx.io,https://demo.getnyx.io",

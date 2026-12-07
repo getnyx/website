@@ -43,7 +43,8 @@ time (`packages/benchmark-client`). First-party datasets, such as the Nyx corpus
 are shown but never feed a headline.
 
 **Demo.** The demo shows Nyx's own browser UI (`nyx serve`) on any public GitHub
-repository. Scans are off unless `LIVE_SCANS` is `authorized-only` or `public`.
+repository. Anyone can scan a public repository, within rate limits. `LIVE_SCANS`
+switches scanning off, or limits it to maintainers.
 
 1. The visitor enters `owner/name` or a GitHub URL on demo.getnyx.io. The page
    posts `{repository, ref?, turnstile_token}` to `POST /api/scans` with an
@@ -89,7 +90,7 @@ shows whatever `nyx serve` is running on port 9750. See DEVELOPMENT.md.
 
 | Asset | Threat | Control |
 |---|---|---|
-| GitHub Actions minutes and the benchmarks repo | Scan flood | Off by default; Turnstile; public repositories only, size cap checked by the API and again by the workflow; per-IP, daily and concurrency caps; cache and in-flight joining; idempotency keys; global kill switch (`LIVE_SCANS=disabled`) |
+| GitHub Actions minutes and the benchmarks repo | Scan flood | Turnstile; public repositories only, size cap checked by the API and again by the workflow; per-IP, daily and concurrency caps; cache and in-flight joining; idempotency keys; global kill switch (`LIVE_SCANS=disabled`) |
 | `GITHUB_TOKEN` held by the API | Token theft, then abuse of the org | Fine-grained token limited to `actions: write` on getnyx/benchmarks; it can only dispatch workflows that already exist on `main` |
 | Scan results shown as Nyx output | Forged results posted to the callback | HMAC over timestamp and body, five-minute window, single-use delivery id, job id must be open and target must match; GitHub status alone never marks success |
 | Scan runner | Malicious code in the scanned repository | Nyx only reads the code (dynamic verification off); tarball download with symlinks removed and file and size limits; the scan job has no secrets and `contents: read`; the callback job never checks out scanned code |

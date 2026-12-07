@@ -71,6 +71,16 @@ describe("kill switch", () => {
     const api = client(proxy, { LIVE_SCANS: "yes" });
     expect(((await (await api.request("/api/demo/config")).json()) as any).live_scans).toBe("disabled");
   });
+
+  it("stays off until the GitHub token and Turnstile keys exist", async () => {
+    const live = async (vars: Record<string, string | undefined>) =>
+      ((await (await client(proxy, { LIVE_SCANS: "public", ...vars }).request("/api/demo/config")).json()) as any).live_scans;
+    expect(await live({})).toBe("public");
+    expect(await live({ GITHUB_TOKEN: undefined })).toBe("disabled");
+    expect(await live({ TURNSTILE_SECRET: undefined })).toBe("disabled");
+    expect(await live({ TURNSTILE_SITE_KEY: undefined })).toBe("disabled");
+    expect(await live({ GITHUB_TOKEN: undefined, DEMO_PROVIDER: "fixture", ENVIRONMENT: "development", TURNSTILE_SECRET: undefined })).toBe("public");
+  });
 });
 
 describe("authorized-only mode", () => {

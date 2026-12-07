@@ -20,8 +20,10 @@
       "r2_buckets": [{ "binding": "ARTIFACTS", "bucket_name": "getnyx-artifacts-dev" }],
       "vars": {
         "ENVIRONMENT": "development",
-        "LIVE_SCANS": "authorized-only",
+        "LIVE_SCANS": "public",
         "DEMO_PROVIDER": "fixture",
+        // Cloudflare's Turnstile test key: the check always passes.
+        "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
         "ALLOWED_ORIGINS": "http://localhost:4321,http://localhost:4322,http://localhost:4323",
         "MARKETING_URL": "http://localhost:4321",
         "DEMO_URL": "http://localhost:4323"
@@ -38,7 +40,7 @@
       "triggers": { "crons": ["*/5 * * * *"] },
       "vars": {
         "ENVIRONMENT": "preview",
-        "LIVE_SCANS": "disabled",
+        "LIVE_SCANS": "public",
         "DEMO_PROVIDER": "github-actions",
         "GITHUB_OWNER": "getnyx",
         "GITHUB_REPO": "benchmarks",
@@ -59,8 +61,9 @@
       "triggers": { "crons": ["*/5 * * * *"] },
       "vars": {
         "ENVIRONMENT": "production",
-        // Kill switch. Stays "disabled" until the owner turns live scans on.
-        "LIVE_SCANS": "disabled",
+        // Kill switch: "public", "authorized-only" or "disabled". Scanning also
+        // stays off until GITHUB_TOKEN and TURNSTILE_SECRET are set.
+        "LIVE_SCANS": "public",
         "LIVE_SCANS_REASON": "Scanning is paused right now. Earlier scans still open.",
         "DEMO_PROVIDER": "github-actions",
         "GITHUB_OWNER": "getnyx",

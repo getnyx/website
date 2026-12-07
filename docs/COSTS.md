@@ -34,7 +34,7 @@ Not included: the getnyx.io and nyxsec.dev domain renewals at the registrar.
   getnyx/benchmarks repo, so it does not cost money, but it does use the
   organization's concurrency and could crowd out benchmark runs. The caps
   (`SCANS_PER_IP_PER_HOUR=3`, `SCANS_PER_DAY=50`, cache for 168 hours) bound it,
-  and live scans ship switched off.
+  and `LIVE_SCANS=disabled` switches scanning off at once.
 - **Benchmark runs** are also free in a public repo, but large datasets take
   hours; they are scheduled weekly (stable) and daily (nightly).
 - **A traffic spike** on the API, for example from scraping `/api/scans/*`. The
