@@ -25,7 +25,7 @@ On first launch the agent resolves the root in this order:
 `nyx-agent doctor` prints the resolved path:
 
 ```text
-state dir OK at /Users/eli/Library/Application Support/nyx-agent
+state dir OK at /Users/me/Library/Application Support/nyx-agent
 ```
 
 If `dirs::data_dir()` cannot resolve a base (no `HOME`, no

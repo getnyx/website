@@ -83,7 +83,7 @@ Newest last. "Open" means it needs the owner's call.
     reads. The cost is that the demo only shows what the snapshot kept (capped
     at 1,500 finding details and 600 files), and the debug views are not
     available.
-24. **Site code licence.** None chosen; MIT is the usual choice for a website.
+24. **Site code licence.** GPL-3.0-or-later, matching Nyx.
 25. **Privacy notice and terms** are drafts written from what the code does.
     They need review by whoever is responsible for them legally.
 26. **Semgrep rules.** The benchmark runs Semgrep CE with `semgrep/semgrep-rules`

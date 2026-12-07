@@ -180,6 +180,9 @@ for (const src of SOURCES) {
     // The page layout renders the title; drop the duplicate H1.
     md = md.replace(/^#\s+.+\n+/, "");
     md = rewriteLinks(md, src, rel, images, known);
+    // Example output copied from a developer's Mac can carry their home
+    // directory; publish a generic one instead.
+    md = md.replace(/\/Users\/(?!me\/)[A-Za-z0-9._-]+\//g, "/Users/me/");
     const descMatch = md
       .split("\n\n")
       .map((p) => p.trim())

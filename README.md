@@ -61,5 +61,5 @@ NYX_REPO=../nyx NYCTOS_REPO=../nyctos pnpm sync:docs
 
 ## Licence
 
-Not chosen yet for the site code (see [DECISIONS.md](docs/DECISIONS.md)). Docs content synced from Nyx (GPL-3.0-or-later) and Nyctos
-(AGPL-3.0-or-later) keeps its upstream licence.
+GPL-3.0-or-later, the same as Nyx. See [LICENSE](LICENSE). Docs content synced from Nyx (GPL-3.0-or-later)
+and Nyctos (AGPL-3.0-or-later) keeps its upstream licence.
