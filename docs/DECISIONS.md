@@ -41,10 +41,10 @@ Newest last. "Open" means it needs the owner's call.
 11. **Dispatch asks GitHub for the run id** (`return_run_details`) and follows
     that run directly; the run-name lookup remains as a fallback.
 12. **SSE replays recorded events only.** No percentages, no estimated progress.
-13. **The demo is Nyx's own UI.** Each scan is opened in a real `nyx serve`
-    (one Cloudflare Container per scan) instead of a copy of its screens, so
-    the demo shows exactly what a user gets. It is read-only: only `GET` and
-    `HEAD` reach Nyx, so triage and rescans are not available there.
+13. **The demo is Nyx's own UI.** It serves the UI files `nyx serve` embeds,
+    from the same release the scans use, instead of a copy of its screens, so
+    the demo shows exactly what a user gets. It is read-only: triage and
+    rescans are not available there.
 14. **Any public repository.** The allowlist of pinned training apps was
     dropped. The API resolves the repository and commit through GitHub, refuses
     private or oversized ones, and the workflow checks again.
@@ -73,8 +73,16 @@ Newest last. "Open" means it needs the owner's call.
 
 22. **Contact address.** `contact@getnyx.io` (one constant in
     `packages/config`). The mailbox has to exist before launch.
-23. **Demo hosting cost.** Containers need the Workers Paid plan and are billed
-    while a scan's Nyx is running. `max_instances` caps how many run at once.
+23. **Demo hosting on the free plan.** Nyx runs only in GitHub Actions. There
+    it answers, once, every request its UI can make about the scan, and the
+    answers are kept as a snapshot in D1; the site serves Nyx's UI and replays
+    them. That keeps the demo at $0 with no Containers. SARIF was considered and
+    dropped: it has no data flows, evidence, attack surface, explorer or rule
+    details, so the UI would show far less than Nyx does. The getnyx/nyx action
+    is not used for the same reason: it writes SARIF or JSON, not what the UI
+    reads. The cost is that the demo only shows what the snapshot kept (capped
+    at 1,500 finding details and 600 files), and the debug views are not
+    available.
 24. **Site code licence.** None chosen; MIT is the usual choice for a website.
 25. **Privacy notice and terms** are drafts written from what the code does.
     They need review by whoever is responsible for them legally.

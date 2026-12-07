@@ -24,10 +24,12 @@ thresholds; set them up after the first production deploy.
 
 ## Routine jobs
 
-The API's cron (every 5 minutes) reconciles open jobs with GitHub, marks jobs
+The API's cron (every 5 minutes) reconciles open jobs with GitHub, collects
+finished runs' snapshots, prunes snapshots past `SNAPSHOT_DAYS` (30) or 350 MB
+in total, marks jobs
 that exceed `JOB_TIMEOUT_MINUTES` as timed out, and deletes expired idempotency
 keys, delivery ids and rate-limit counters. Nothing else needs scheduled
-maintenance. Demo containers stop after 10 idle minutes.
+maintenance.
 
 ## Limits and switches
 
@@ -46,8 +48,9 @@ Cloudflare dashboard (dashboard changes are overwritten by the next deploy):
 | `MAX_REPO_MB` | 250 | Largest repository, as GitHub reports it |
 
 `demo-scan.yml` in getnyx/benchmarks checks the size again and also caps the
-file count and the scan's duration. How many demo containers can run at once is
-`max_instances` in `apps/demo/wrangler.jsonc`.
+file count and the scan's duration, and `scripts/demo_serve_scan.py` caps what
+a snapshot keeps (1,500 finding details, 600 files, 24 MB). The demo bar says
+when a scan's snapshot left something out.
 
 ## Incidents
 

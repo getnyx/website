@@ -1,0 +1,4 @@
+These are the browser UI files of Nyx (https://github.com/getnyx/nyx), copied
+unchanged from the Nyx release named by each folder with
+scripts/vendor-nyx-ui.mjs. Nyx is licensed GPL-3.0-or-later; its source,
+including this UI's (frontend/), is at https://github.com/getnyx/nyx.

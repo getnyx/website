@@ -1,7 +1,8 @@
 /** Worker bindings, variables and secrets. See wrangler.jsonc and docs/DEPLOYMENT.md. */
 export interface Env {
   DB: D1Database;
-  ARTIFACTS: R2Bucket;
+  /** Optional: only the benchmark data endpoints use it. */
+  ARTIFACTS?: R2Bucket;
 
   ENVIRONMENT: "development" | "preview" | "production";
   /** Kill switch. "disabled" (default), "authorized-only" (admin token), or "public" (Turnstile). */
@@ -26,11 +27,12 @@ export interface Env {
   SCANS_PER_DAY?: string;
   CACHE_TTL_HOURS?: string;
   JOB_TIMEOUT_MINUTES?: string;
+  /** Days a finished scan stays viewable; the oldest go sooner if snapshots near the database's size cap. */
+  SNAPSHOT_DAYS?: string;
   MAX_CONCURRENT_SCANS?: string;
 
   /** Secrets (wrangler secret put). Never logged, never returned. */
   GITHUB_TOKEN?: string;
-  CALLBACK_SECRET?: string;
   INGEST_SECRET?: string;
   TURNSTILE_SECRET?: string;
   ADMIN_TOKEN?: string;
@@ -66,6 +68,7 @@ export function limits(env: Env) {
     jobTimeoutMinutes: int(env.JOB_TIMEOUT_MINUTES, 20, 5, 120),
     maxConcurrentScans: int(env.MAX_CONCURRENT_SCANS, 2, 1, 20),
     maxRepoMb: int(env.MAX_REPO_MB, 250, 1, 2000),
+    snapshotDays: int(env.SNAPSHOT_DAYS, 30, 1, 365),
   };
 }
 

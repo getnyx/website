@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { BASE_ENV, BUNDLE, client, commitFor, reset, scanBody, sign, signBytes, startProxy, type Proxy } from "./helpers";
+import { gunzipSync } from "node:zlib";
+import { pruneSnapshots } from "../src/snapshot";
+import { BASE_ENV, client, commitFor, makeSnapshot, makeZip, reset, scanBody, sign, startProxy, type ArtifactScript, type Proxy } from "./helpers";
 
 let proxy: Proxy;
 beforeAll(async () => {
@@ -34,25 +36,29 @@ const summary = {
   findings: { total: 27, high: 9, medium: 12, low: 6 },
 };
 
-function callback(job: any, runId: number, overrides: Record<string, unknown> = {}) {
-  return JSON.stringify({
-    kind: "demo.completed",
-    job_id: job.id,
-    status: "success",
-    github: { repository: "getnyx/benchmarks", run_id: runId, run_attempt: 1 },
-    summary,
-    ...overrides,
-  });
+const enc = (v: string) => new TextEncoder().encode(v);
+
+const ENTRIES = {
+  "health": { body: '{"status":"ok"}' },
+  "findings:all": { body: JSON.stringify({ findings: [{ id: 0, path: "a.js", rule_id: "js.xss", severity: "High" }], total: 1 }) },
+  "files?path=missing.js": { status: 404, body: '{"error":"not found"}' },
+};
+
+function artifactFor(job: any, entries: Record<string, { status?: number; body: string }> = ENTRIES): ArtifactScript {
+  const snap = makeSnapshot(summary, entries);
+  return { name: `nyx-demo-${job.id}`, zip: makeZip({ "snapshot.bin": snap, "summary.json": enc(JSON.stringify(summary)) }) };
 }
 
-async function uploadBundle(api: ReturnType<typeof client>, job: any, body: Uint8Array = BUNDLE) {
-  return api.request(`/internal/jobs/${job.id}/bundle`, { method: "PUT", headers: signBytes("callback-secret", body), body });
+function finishedRun(job: any, runId: number, conclusion = "success") {
+  const run = { id: runId, html_url: `https://github.com/getnyx/benchmarks/actions/runs/${runId}`, status: "completed", conclusion, display_title: `demo-scan ${job.id} juice-shop/juice-shop`, created_at: job.created_at };
+  return { run, runs: [run] };
 }
 
-async function finish(api: ReturnType<typeof client>, job: any, runId = 4242) {
-  expect((await uploadBundle(api, job)).status).toBe(200);
-  const payload = callback(job, runId);
-  return api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers: sign("callback-secret", payload), body: payload });
+/** Let GitHub report the run as finished with the given artifacts, then poll the job once. */
+async function finish(job: any, runId = 4242, artifacts: ArtifactScript[] = [artifactFor(job)]) {
+  const api = client(proxy, { LIVE_SCANS: "authorized-only" }, { ...finishedRun(job, runId), artifacts });
+  const res = await api.request(`/api/scans/${job.id}`);
+  return { api, status: ((await res.json()) as any).job };
 }
 
 describe("kill switch", () => {
@@ -273,87 +279,107 @@ describe("idempotency and caching", () => {
   });
 });
 
-describe("bundle upload and completion", () => {
-  it("stores the bundle, completes with a summary, replays harmlessly and reuses the scan", async () => {
-    const { api, body } = await adminScan();
+describe("snapshot collection", () => {
+  it("stores the run's snapshot, succeeds with its summary and reuses the scan", async () => {
+    const { body } = await adminScan();
     const job = body.job;
-    expect((await finish(api, job)).status).toBe(200);
-    expect(await proxy.env.ARTIFACTS.head(`bundles/${job.id}.tar.gz`)).toBeTruthy();
-
-    const status = (await (await api.request(`/api/scans/${job.id}`)).json()) as any;
-    expect(status.job.status).toBe("succeeded");
-    expect(status.job.summary.findings.total).toBe(27);
-    expect(status.job.open_url).toBe(`http://localhost:4323/s/${job.id}`);
-    expect(status.job.provider_run_url).toBe("https://github.com/getnyx/benchmarks/actions/runs/4242");
-
-    const payload = callback(job, 4242);
-    const replay = await api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers: sign("callback-secret", payload), body: payload });
-    expect(((await replay.json()) as any).ignored).toBeTruthy();
+    const { api, status } = await finish(job);
+    expect(status.status).toBe("succeeded");
+    expect(status.summary.findings.total).toBe(27);
+    expect(status.open_url).toBe(`http://localhost:4323/s/${job.id}`);
+    expect(status.provider_run_url).toBe("https://github.com/getnyx/benchmarks/actions/runs/4242");
+    // The zip came from the redirect, fetched without the token.
+    const blob = api.calls.find((c) => c.url.startsWith("https://blob.example/"));
+    expect(blob).toBeTruthy();
 
     const again = (await (await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody() })).json()) as any;
     expect(again.job.source).toBe("cached");
     expect(again.job.status).toBe("succeeded");
     expect(again.job.id).not.toBe(job.id);
     expect(again.job.open_url).toBe(`http://localhost:4323/s/${again.job.id}`);
-    expect(api.calls.filter((c) => c.url.includes("/dispatches"))).toHaveLength(1);
+    expect(api.calls.filter((c) => c.url.includes("/dispatches"))).toHaveLength(0);
+
+    // The cached copy serves the original snapshot.
+    const meta = (await (await api.request(`/api/scans/${again.job.id}/snapshot`)).json()) as any;
+    expect(meta.nyx_version).toBe("0.9.0");
+    expect(meta.summary.findings.total).toBe(27);
 
     const recent = (await (await api.request("/api/demo/recent")).json()) as any;
     expect(recent.scans.map((s: any) => s.repository)).toEqual(["juice-shop/juice-shop"]);
   });
 
-  it("fails the job when the callback arrives without a bundle", async () => {
-    const { api, body } = await adminScan();
-    const payload = callback(body.job, 5);
-    const res = await api.request(`/internal/jobs/${body.job.id}/complete`, { method: "POST", headers: sign("callback-secret", payload), body: payload });
-    expect(res.status).toBe(409);
-    const status = (await (await api.request(`/api/scans/${body.job.id}`)).json()) as any;
-    expect(status.job.status).toBe("failed");
-    expect(status.job.open_url).toBeNull();
+  it("serves captured answers gzipped with Nyx's status, and 404s what was not captured", async () => {
+    const { body } = await adminScan();
+    const { api } = await finish(body.job);
+    const ok = await api.request(`/api/scans/${body.job.id}/snapshot/entry?key=health`);
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("content-encoding")).toBe("gzip");
+    expect(ok.headers.get("x-nyx-status")).toBe("200");
+    expect(gunzipSync(Buffer.from(await ok.arrayBuffer())).toString()).toBe('{"status":"ok"}');
+
+    const notFound = await api.request(`/api/scans/${body.job.id}/snapshot/entry?key=${encodeURIComponent("files?path=missing.js")}`);
+    expect(notFound.headers.get("x-nyx-status")).toBe("404");
+
+    const missing = await api.request(`/api/scans/${body.job.id}/snapshot/entry?key=nope`);
+    expect(missing.status).toBe(404);
+    expect(((await missing.json()) as any).error.code).toBe("not_captured");
   });
 
-  it("refuses unsigned, non-gzip and late bundles", async () => {
-    const { api, body } = await adminScan();
-    const job = body.job;
-    expect((await api.request(`/internal/jobs/${job.id}/bundle`, { method: "PUT", headers: { "content-type": "application/gzip" }, body: BUNDLE })).status).toBe(401);
-    expect((await api.request(`/internal/jobs/${job.id}/bundle`, { method: "PUT", headers: signBytes("other-secret", BUNDLE), body: BUNDLE })).status).toBe(401);
-    const text = new TextEncoder().encode("not a tarball");
-    expect((await uploadBundle(api, job, text)).status).toBe(422);
-    expect((await finish(api, job)).status).toBe(200);
-    expect((await uploadBundle(api, job)).status).toBe(409);
+  it("stores a snapshot larger than one D1 part and reads entries across parts", async () => {
+    const { body } = await adminScan();
+    // Random bytes do not compress, so this body spans two 1.8 MB parts.
+    const big = Buffer.from(Array.from({ length: 2_400_000 }, () => Math.floor(Math.random() * 256))).toString("base64");
+    const { api, status } = await finish(body.job, 4243, [artifactFor(body.job, { ...ENTRIES, "big": { body: big } })]);
+    expect(status.status).toBe("succeeded");
+    const res = await api.request(`/api/scans/${body.job.id}/snapshot/entry?key=big`);
+    expect(gunzipSync(Buffer.from(await res.arrayBuffer())).toString()).toBe(big);
+    const health = await api.request(`/api/scans/${body.job.id}/snapshot/entry?key=health`);
+    expect(gunzipSync(Buffer.from(await health.arrayBuffer())).toString()).toBe('{"status":"ok"}');
+  }, 30_000);
+
+  it("fails the job when the run has no snapshot artifact", async () => {
+    const { body } = await adminScan();
+    const { status } = await finish(body.job, 5, []);
+    expect(status.status).toBe("failed");
+    expect(status.error).toMatch(/never arrived/);
+    expect(status.open_url).toBeNull();
   });
 
-  it("rejects bad, stale or missing signatures on the callback", async () => {
-    const { api, body } = await adminScan();
-    const payload = callback(body.job, 1);
-    const wrongKey = sign("other-secret", payload);
-    expect((await api.request(`/internal/jobs/${body.job.id}/complete`, { method: "POST", headers: wrongKey, body: payload })).status).toBe(401);
-    const stale = sign("callback-secret", payload, Math.floor(Date.now() / 1000) - 3600);
-    expect((await api.request(`/internal/jobs/${body.job.id}/complete`, { method: "POST", headers: stale, body: payload })).status).toBe(401);
-    const tampered = sign("callback-secret", payload);
-    expect((await api.request(`/internal/jobs/${body.job.id}/complete`, { method: "POST", headers: tampered, body: payload + " " })).status).toBe(401);
-    expect((await api.request(`/internal/jobs/${body.job.id}/complete`, { method: "POST", headers: json, body: payload })).status).toBe(401);
-    const missing = client(proxy, { CALLBACK_SECRET: undefined });
-    expect((await missing.request(`/internal/jobs/${body.job.id}/complete`, { method: "POST", headers: sign("callback-secret", payload), body: payload })).status).toBe(503);
+  it("ignores another job's artifact and fails on a bad snapshot", async () => {
+    const { body } = await adminScan();
+    const other = artifactFor({ id: "00000000-0000-4000-8000-000000000000" });
+    expect((await finish(body.job, 6, [other])).status.status).toBe("failed");
+
+    const second = await adminScan({}, "OWASP/NodeGoat");
+    const bad = { name: `nyx-demo-${second.body.job.id}`, zip: makeZip({ "snapshot.bin": enc("NYXSNAP1 but not really") }) };
+    const { status } = await finish(second.body.job, 7, [bad]);
+    expect(status.status).toBe("failed");
+    expect(status.error).toMatch(/could not be read/);
   });
 
-  it("rejects callbacks from another repository or run", async () => {
-    const { api, body } = await adminScan({}, "juice-shop/juice-shop", { dispatch: [{ status: 200, body: { workflow_run_id: 31, html_url: "https://github.com/getnyx/benchmarks/actions/runs/31" } }] });
-    const job = body.job;
-    const foreign = callback(job, 31, { github: { repository: "someone/fork", run_id: 31, run_attempt: 1 } });
-    expect((await api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers: sign("callback-secret", foreign), body: foreign })).status).toBe(422);
-    const otherRun = callback(job, 32);
-    expect((await api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers: sign("callback-secret", otherRun), body: otherRun })).status).toBe(422);
+  it("records a failed run without looking for artifacts", async () => {
+    const { body } = await adminScan();
+    const api = client(proxy, {}, finishedRun(body.job, 9, "failure"));
+    const status = ((await (await api.request(`/api/scans/${body.job.id}`)).json()) as any).job;
+    expect(status.status).toBe("failed");
+    expect(api.calls.some((c) => c.url.includes("/artifacts"))).toBe(false);
   });
 
-  it("records a failed run and ignores later callbacks", async () => {
+  it("prunes old snapshots and stops offering their scans", async () => {
+    const { body } = await adminScan();
+    const { api } = await finish(body.job);
+    expect(await pruneSnapshots(proxy.env.DB, new Date(Date.now() - 60_000).toISOString())).toBe(0);
+    expect(await pruneSnapshots(proxy.env.DB, new Date(Date.now() + 60_000).toISOString())).toBe(1);
+    const status = ((await (await api.request(`/api/scans/${body.job.id}`)).json()) as any).job;
+    expect(status.open_url).toBeNull();
+    expect((await api.request(`/api/scans/${body.job.id}/snapshot`)).status).toBe(404);
+    const again = (await (await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody() })).json()) as any;
+    expect(again.job.source).not.toBe("cached");
+  });
+
+  it("answers 404 for the snapshot of a scan that has not succeeded", async () => {
     const { api, body } = await adminScan();
-    const job = body.job;
-    const failed = JSON.stringify({ kind: "demo.failed", job_id: job.id, status: "failure", github: { repository: "getnyx/benchmarks", run_id: 9, run_attempt: 1 }, summary: null });
-    expect((await api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers: sign("callback-secret", failed), body: failed })).status).toBe(200);
-    const late = callback(job, 9);
-    const res = await api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers: sign("callback-secret", late), body: late });
-    expect(((await res.json()) as any).ignored).toBeTruthy();
-    expect(((await (await api.request(`/api/scans/${job.id}`)).json()) as any).job.status).toBe("failed");
+    expect((await api.request(`/api/scans/${body.job.id}/snapshot`)).status).toBe(404);
   });
 });
 
@@ -364,6 +390,7 @@ describe("status from GitHub", () => {
     const api = client(proxy, {}, {
       runs: [{ id: 55, html_url: "https://github.com/getnyx/benchmarks/actions/runs/55", status: "completed", conclusion: "success", display_title: `demo-scan ${job.id} juice-shop/juice-shop`, created_at: job.created_at }],
     });
+    // Without an artifact listing (GitHub unreachable) it keeps waiting rather than succeeding.
     const status = (await (await api.request(`/api/scans/${job.id}`)).json()) as any;
     expect(status.job.status).toBe("running");
     expect(status.job.provider_run_url).toBe("https://github.com/getnyx/benchmarks/actions/runs/55");
@@ -380,17 +407,17 @@ describe("status from GitHub", () => {
 
 describe("server-sent events", () => {
   it("replays recorded status changes, resumes after Last-Event-ID, and ends on a final state", async () => {
-    const { api, body } = await adminScan();
+    const { body } = await adminScan();
     const job = body.job;
-    await finish(api, job, 77);
+    const { api } = await finish(job, 77);
 
     const text = await (await api.request(`/api/scans/${job.id}/events`)).text();
     const statusEvents = (t: string) => [...t.matchAll(/event: status\ndata: .*"status":"(\w+)"/g)].map((m) => m[1]);
-    expect(statusEvents(text)).toEqual(["queued", "dispatched", "succeeded"]);
+    expect(statusEvents(text)).toEqual(["queued", "dispatched", "running", "succeeded"]);
     expect(text).toContain("event: end");
 
     const ids = [...text.matchAll(/^id: (\d+)$/gm)].map((m) => m[1]!);
-    const resumed = await (await api.request(`/api/scans/${job.id}/events`, { headers: { "last-event-id": ids[1]! } })).text();
+    const resumed = await (await api.request(`/api/scans/${job.id}/events`, { headers: { "last-event-id": ids[2]! } })).text();
     expect(statusEvents(resumed)).toEqual(["succeeded"]);
   });
 });
@@ -417,7 +444,7 @@ describe("benchmarks", () => {
   const digest = createHash("sha256").update(index).digest("hex");
 
   it("serves the published index and derives scanner versions", async () => {
-    await proxy.env.ARTIFACTS.put("benchmarks/index.json", index);
+    await proxy.env.ARTIFACTS!.put("benchmarks/index.json", index);
     const api = client(proxy);
     expect((await api.request("/api/benchmarks")).status).toBe(200);
     const scanners = (await (await api.request("/api/scanners")).json()) as any;
@@ -426,13 +453,13 @@ describe("benchmarks", () => {
   });
 
   it("records a signed publication notice only when the R2 index matches", async () => {
-    await proxy.env.ARTIFACTS.put("benchmarks/index.json", index);
+    await proxy.env.ARTIFACTS!.put("benchmarks/index.json", index);
     const api = client(proxy);
     const ok = JSON.stringify({ kind: "benchmarks.published", index_sha256: digest, run_ids: ["x"] });
     expect((await api.request("/internal/benchmarks/published", { method: "POST", headers: sign("ingest-secret", ok), body: ok })).status).toBe(200);
     const wrong = JSON.stringify({ kind: "benchmarks.published", index_sha256: "0".repeat(64), run_ids: [] });
     expect((await api.request("/internal/benchmarks/published", { method: "POST", headers: sign("ingest-secret", wrong), body: wrong })).status).toBe(409);
-    expect((await api.request("/internal/benchmarks/published", { method: "POST", headers: sign("callback-secret", ok), body: ok })).status).toBe(401);
+    expect((await api.request("/internal/benchmarks/published", { method: "POST", headers: sign("other-secret", ok), body: ok })).status).toBe(401);
   });
 });
 

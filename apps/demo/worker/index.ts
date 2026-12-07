@@ -1,98 +1,286 @@
 /**
- * demo.getnyx.io. Shows a scan in Nyx's own browser UI: the real `nyx serve`,
- * not a copy of it.
+ * demo.getnyx.io. Shows a scan in Nyx's own browser UI, with no Nyx running on
+ * the site.
  *
  * - /, /new: the landing page (static), where a visitor names a public GitHub
- *   repository. The API scans it in GitHub Actions (getnyx/benchmarks
- *   demo-scan.yml), which uploads Nyx's packed state.
+ *   repository. The API has GitHub Actions scan it (getnyx/benchmarks
+ *   demo-scan.yml): `nyx serve` runs a deep scan there, and everything its UI
+ *   can ask about that scan is saved as a snapshot, which the API stores.
  * - /s/<job>: picks that scan (a cookie) and shows a page that waits until its
- *   Nyx is running, then opens it.
- * - Everything else, once a scan is picked, goes to that scan's Nyx: one
- *   Cloudflare Container per scan, which downloads the same commit and the
- *   packed state and runs `nyx serve` behind nginx. The demo is read-only:
- *   only GET and HEAD reach Nyx.
+ *   snapshot is there, then opens it.
+ * - Everything else, once a scan is picked, is Nyx's UI: the same files
+ *   `nyx serve` embeds (public/nyx-ui/<version>/, copied by
+ *   scripts/vendor-nyx-ui.mjs), and its /api requests answered from the
+ *   snapshot. Lists of findings are filtered, sorted and paged here the way Nyx
+ *   does it. The demo is read-only: anything but GET and HEAD is refused, and
+ *   whatever the snapshot did not keep answers 404.
  *
- * In local development there are no containers: NYX_SERVE_ORIGIN points at a
- * `nyx serve` running on the developer's machine. With DEV_SCANNER_URL set
- * (apps/demo/scripts/dev-scanner.mjs, `pnpm dev:scanner`) that `nyx serve` is
- * restarted on the picked repository and commit and runs a deep scan of it;
- * without it, the page says it shows whatever that `nyx serve` scanned.
+ * This runs on Cloudflare's free plan: a Worker, static assets, and the API's
+ * D1 database. Local development works the same way, against a local API that
+ * dispatches real scans to GitHub Actions (see docs/DEVELOPMENT.md).
  */
-import { Container, ContainerProxy } from "@cloudflare/containers";
-import { checkoutName, JOB_ID_RE, scanJob, type ScanJob } from "@getnyx/schemas";
-
-export { ContainerProxy };
+import { JOB_ID_RE, scanJob, type ScanJob } from "@getnyx/schemas";
 
 export interface Env {
   ASSETS: Fetcher;
   /** The API worker (service binding), or API_URL when there is none. */
   API?: Fetcher;
   API_URL?: string;
-  ARTIFACTS?: R2Bucket;
-  NYX_SERVE?: DurableObjectNamespace<NyxServe>;
-  /** Development only: the `nyx serve` to show instead of a container. */
-  NYX_SERVE_ORIGIN?: string;
-  /** Development only: scripts/dev-scanner.mjs, which points that `nyx serve` at the picked scan. */
-  DEV_SCANNER_URL?: string;
 }
 
-type Readiness = { ready: boolean; error?: string; step?: string; failed?: boolean };
+type Readiness = { ready: boolean; error?: string; failed?: boolean };
+type Meta = { nyx_version: string; scan_root: string; omitted: Record<string, number> };
+type Answer = { status: number; type: string; body: Uint8Array };
+type Finding = Record<string, unknown>;
 
 const COOKIE = "nyx_demo_scan";
 const OWNED = /^\/(?:new|s\/[^/]+|_astro\/.*|_demo\/.*|robots\.txt|404)$/;
 const READ_ONLY = new Set(["GET", "HEAD"]);
 
-/** One container per scan. It learns which scan it serves from demo.nyx.internal, answered below. */
-export class NyxServe extends Container<Env> {
-  defaultPort = 8080;
-  sleepAfter = "10m";
-  enableInternet = false;
-  pingEndpoint = "localhost/api/health";
+/** Versions of Nyx's UI in public/nyx-ui/. A scan opens in its own Nyx version's UI, or the newest one here. */
+const UI_VERSIONS = ["0.9.0"];
+const NEWEST_UI = UI_VERSIONS[UI_VERSIONS.length - 1]!;
+/** The UI's files, as index.html names them (at the root, as `nyx serve` serves them). */
+const UI_FILES = new Set(["/app.js", "/style.css", "/favicon.svg", "/favicon-32.png", "/favicon-64.png", "/favicon-180.png", "/logo.png"]);
+/** The CSP `nyx serve` sends, plus no framing. */
+const NYX_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 
-  /** Bind this container to a scan. A container never changes scans. */
-  async assign(job: string): Promise<void> {
-    const current = await this.ctx.storage.get<string>("job");
-    if (current && current !== job) throw new Error("container already serves another scan");
-    if (!current) await this.ctx.storage.put("job", job);
-  }
-
-  async job(): Promise<string | undefined> {
-    return this.ctx.storage.get<string>("job");
-  }
+function apiFetch(env: Env, path: string): Promise<Response> {
+  return env.API ? env.API.fetch(`https://api.internal${path}`) : fetch(`${(env.API_URL ?? "https://api.getnyx.io").replace(/\/$/, "")}${path}`);
 }
-
-NyxServe.outboundByHost = {
-  "demo.nyx.internal": async (req: Request, env: Env, ctx: { containerId: string }) => {
-    if (!env.NYX_SERVE || !env.ARTIFACTS) return new Response("not configured", { status: 503 });
-    const id = await env.NYX_SERVE.get(env.NYX_SERVE.idFromString(ctx.containerId)).job();
-    if (!id) return new Response("no scan assigned", { status: 409 });
-    const job = await fetchJob(env, id);
-    if (!job || job.status !== "succeeded") return new Response("scan not ready", { status: 409 });
-    const path = new URL(req.url).pathname;
-    if (path === "/job") {
-      // One line, read by the container's entrypoint with `read`.
-      return new Response(`${job.id} ${checkoutName(job.repository)} ${job.commit}\n`);
-    }
-    if (path === "/source") {
-      const res = await fetch(`https://codeload.github.com/${job.repository}/tar.gz/${job.commit}`, { headers: { "user-agent": "getnyx-demo" } });
-      return res.ok ? new Response(res.body, { headers: { "content-type": "application/gzip" } }) : new Response("source unavailable", { status: 502 });
-    }
-    if (path === "/bundle") {
-      const obj = await env.ARTIFACTS.get(`bundles/${job.id}.tar.gz`);
-      return obj ? new Response(obj.body, { headers: { "content-type": "application/gzip" } }) : new Response("bundle missing", { status: 404 });
-    }
-    return new Response("not found", { status: 404 });
-  },
-};
 
 async function fetchJob(env: Env, id: string): Promise<ScanJob | null> {
   if (!JOB_ID_RE.test(id)) return null;
-  const path = `/api/scans/${id}`;
-  const res = env.API ? await env.API.fetch(`https://api.internal${path}`) : await fetch(`${(env.API_URL ?? "https://api.getnyx.io").replace(/\/$/, "")}${path}`);
+  const res = await apiFetch(env, `/api/scans/${id}`);
   if (!res.ok) return null;
   const parsed = scanJob.safeParse(((await res.json()) as { job?: unknown }).job);
   return parsed.success ? parsed.data : null;
 }
+
+// Snapshots never change, so what this isolate has read stays good. Kept small.
+const metas = new Map<string, Meta>();
+const lists = new Map<string, Finding[]>();
+function remember<V>(map: Map<string, V>, key: string, value: V, max: number): V {
+  if (map.size >= max) map.delete(map.keys().next().value!);
+  map.set(key, value);
+  return value;
+}
+
+async function snapshotMeta(env: Env, job: string): Promise<Meta | null> {
+  const known = metas.get(job);
+  if (known) return known;
+  const res = await apiFetch(env, `/api/scans/${job}/snapshot`);
+  if (!res.ok) return null;
+  return remember(metas, job, (await res.json()) as Meta, 200);
+}
+
+/** The bytes of a response that may still be gzip (the API sends snapshot bodies as stored). */
+async function bytesOf(res: Response): Promise<Uint8Array> {
+  const raw = new Uint8Array(await res.arrayBuffer());
+  if (raw[0] !== 0x1f || raw[1] !== 0x8b) return raw;
+  const stream = new Response(raw).body!.pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/** One of Nyx's answers from the snapshot, or null if it was not kept. */
+async function entry(env: Env, job: string, key: string): Promise<Answer | null> {
+  const res = await apiFetch(env, `/api/scans/${job}/snapshot/entry?key=${encodeURIComponent(key)}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`snapshot entry answered HTTP ${res.status}`);
+  return { status: Number(res.headers.get("x-nyx-status") ?? 200), type: res.headers.get("content-type") ?? "application/json", body: await bytesOf(res) };
+}
+
+async function entryJson<T>(env: Env, job: string, key: string): Promise<T | null> {
+  const a = await entry(env, job, key);
+  return a && a.status === 200 ? (JSON.parse(new TextDecoder().decode(a.body)) as T) : null;
+}
+
+/**
+ * The key an answer was saved under: its path without /api, then its query
+ * sorted by name and encoded as Python's urlencode does (scripts/demo_serve_scan.py
+ * entry_key in getnyx/benchmarks).
+ */
+export function entryKey(path: string, params: [string, string][]): string {
+  if (!params.length) return path;
+  const enc = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`).replace(/%20/g, "+");
+  const sorted = [...params].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `${path}?${sorted.map(([k, v]) => `${enc(k)}=${enc(v)}`).join("&")}`;
+}
+
+// ── Findings lists, filtered, sorted and paged as Nyx does (src/server/routes/findings.rs and scans.rs) ──
+
+const SEVERITY_ORDER: Record<string, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
+const CONFIDENCE_ORDER: Record<string, number> = { LOW: 0, MEDIUM: 1, HIGH: 2 };
+const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
+const lower = (v: unknown) => str(v).toLowerCase();
+const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+function verificationLabel(f: Finding): string {
+  const verdict = f.dynamic_verdict as { status?: unknown } | null | undefined;
+  return verdict && typeof verdict.status === "string" ? verdict.status : "Unverified";
+}
+
+export function queryFindings(all: Finding[], q: URLSearchParams, scoped: boolean) {
+  let views = all;
+  const has = (k: string) => q.has(k) && q.get(k) !== null;
+  if (has("severity")) views = views.filter((f) => str(f.severity).toUpperCase() === q.get("severity")!.toUpperCase());
+  if (has("category")) views = views.filter((f) => lower(f.category) === q.get("category")!.toLowerCase());
+  if (has("search")) {
+    const needle = q.get("search")!.toLowerCase();
+    views = views.filter((f) => lower(f.path).includes(needle) || lower(f.rule_id).includes(needle) || lower(f.message).includes(needle));
+  }
+  if (!scoped) {
+    if (has("rule_id")) views = views.filter((f) => f.rule_id === q.get("rule_id"));
+    if (has("path")) views = views.filter((f) => str(f.path).startsWith(q.get("path")!));
+    if (has("language")) views = views.filter((f) => f.language != null && lower(f.language) === q.get("language")!.toLowerCase());
+    if (has("confidence")) views = views.filter((f) => f.confidence != null && lower(f.confidence) === q.get("confidence")!.toLowerCase());
+    if (has("status")) views = views.filter((f) => lower(f.status) === q.get("status")!.toLowerCase());
+    if (has("verification")) views = views.filter((f) => verificationLabel(f).toLowerCase() === q.get("verification")!.toLowerCase());
+    const by = q.get("sort_by");
+    const sorters: Record<string, (a: Finding, b: Finding) => number> = {
+      severity: (a, b) => (SEVERITY_ORDER[str(a.severity).toUpperCase()] ?? 3) - (SEVERITY_ORDER[str(b.severity).toUpperCase()] ?? 3),
+      path: (a, b) => cmp(str(a.path), str(b.path)),
+      file: (a, b) => cmp(str(a.path), str(b.path)),
+      rule_id: (a, b) => cmp(str(a.rule_id), str(b.rule_id)),
+      score: (a, b) => (Number(b.rank_score) || 0) - (Number(a.rank_score) || 0),
+      confidence: (a, b) => (CONFIDENCE_ORDER[str(a.confidence).toUpperCase()] ?? 0) - (CONFIDENCE_ORDER[str(b.confidence).toUpperCase()] ?? 0),
+      line: (a, b) => (Number(a.line) || 0) - (Number(b.line) || 0),
+      language: (a, b) => cmp(str(a.language), str(b.language)),
+      status: (a, b) => cmp(str(a.status), str(b.status)),
+      category: (a, b) => cmp(str(a.category), str(b.category)),
+    };
+    if (by && sorters[by]) views = [...views].sort(sorters[by]);
+    if (q.get("sort_dir") === "desc") views = [...views].reverse();
+  }
+  const int = (k: string, d: number) => {
+    const n = Number.parseInt(q.get(k) ?? "", 10);
+    return Number.isFinite(n) ? n : d;
+  };
+  const page = Math.max(1, int("page", 1));
+  const perPage = Math.min(Math.max(int("per_page", 50), 1), scoped ? 200 : 10000);
+  const start = (page - 1) * perPage;
+  return { findings: views.slice(start, start + perPage), total: views.length, page, per_page: perPage };
+}
+
+async function findingsList(env: Env, job: string, key: string): Promise<Finding[] | null> {
+  const id = `${job} ${key}`;
+  const known = lists.get(id);
+  if (known) return known;
+  const body = await entryJson<{ findings?: Finding[] }>(env, job, key);
+  return body ? remember(lists, id, body.findings ?? [], 8) : null;
+}
+
+// ── Answering the UI's /api requests ──
+
+const nyxJson = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+/** Errors in the shape Nyx's UI reads (frontend/src/api/client.ts). */
+const nyxError = (status: number, code: string, error: string) => nyxJson({ error, code }, status);
+const notKept = () => nyxError(404, "demo_not_captured", "The demo did not keep this part of the scan. Install Nyx to see everything.");
+
+/** A file path as Nyx answers it: relative to the scan root. */
+function relative(path: string, root: string): string {
+  let p = path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path;
+  while (p.startsWith("./")) p = p.slice(2);
+  return p;
+}
+
+async function answerApi(env: Env, req: Request, job: string, meta: Meta): Promise<Response> {
+  const url = new URL(req.url);
+  if (!READ_ONLY.has(req.method)) return nyxError(403, "demo_read_only", "This demo is read-only. Install Nyx to triage, rescan or change settings.");
+  // Live updates: nothing changes here. 204 tells EventSource not to reconnect.
+  if (url.pathname === "/api/events") return new Response(null, { status: 204 });
+
+  const path = url.pathname.slice("/api/".length);
+  const params = [...url.searchParams.entries()];
+  const pass = (a: Answer) => new Response(a.body, { status: a.status, headers: { "content-type": a.type, "cache-control": "no-store" } });
+
+  if (path === "findings") {
+    const all = await findingsList(env, job, "findings:all");
+    if (!all) return notKept();
+    return nyxJson({ ...queryFindings(all, url.searchParams, false), scan_root: meta.scan_root });
+  }
+  const scanFindings = path.match(/^scans\/([^/]+)\/findings$/);
+  if (scanFindings) {
+    const all = await findingsList(env, job, `scans/${scanFindings[1]}/findings:all`);
+    return all ? nyxJson(queryFindings(all, url.searchParams, true)) : notKept();
+  }
+  if (path === "files") {
+    const wanted = url.searchParams.get("path");
+    if (!wanted) return nyxError(400, "bad_request", "missing path");
+    const rel = relative(wanted, meta.scan_root);
+    const file = await entry(env, job, `files:${rel}`);
+    if (!file) return nyxError(404, "demo_not_captured", `The demo did not keep ${rel}. Install Nyx to browse the whole repository.`);
+    const start = url.searchParams.get("start_line");
+    const end = url.searchParams.get("end_line");
+    if (!start && !end) return pass(file);
+    const body = JSON.parse(new TextDecoder().decode(file.body)) as { lines: { number: number }[]; total_lines: number };
+    const from = Math.max(1, Number(start) || 1);
+    const to = Math.min(body.total_lines, Number(end) || body.total_lines);
+    return nyxJson({ ...body, lines: body.lines.filter((l) => l.number >= from && l.number <= to) });
+  }
+  const rule = path.match(/^rules\/([^/]+)$/);
+  if (rule) {
+    const details = await entryJson<Record<string, unknown>>(env, job, "rules:details");
+    const detail = details?.[decodeURIComponent(rule[1]!)];
+    return detail ? nyxJson(detail) : nyxError(404, "not_found", "rule not found");
+  }
+
+  const exact = await entry(env, job, entryKey(path, params));
+  if (exact) return pass(exact);
+  // A query that only narrows or pages a list gets the whole list, as kept.
+  // A query that names a file or another scan has no stand-in.
+  if (params.length && !params.some(([k]) => ["path", "file", "function", "left", "right", "summary_id"].includes(k))) {
+    const bare = await entry(env, job, path);
+    if (bare) {
+      const level = url.searchParams.get("level");
+      if (level && /^scans\/[^/]+\/logs$/.test(path) && bare.status === 200) {
+        const logs = JSON.parse(new TextDecoder().decode(bare.body)) as { level?: unknown }[];
+        return nyxJson(logs.filter((l) => lower(l.level) === level.toLowerCase()));
+      }
+      return pass(bare);
+    }
+  }
+  return notKept();
+}
+
+/** Nyx's UI for this scan: its files, and index.html for every page it routes itself. */
+async function answerUi(env: Env, req: Request, jobId: string, meta: Meta): Promise<Response> {
+  const url = new URL(req.url);
+  const version = UI_VERSIONS.includes(meta.nyx_version) ? meta.nyx_version : NEWEST_UI;
+  const file = UI_FILES.has(url.pathname) ? url.pathname : /\.[a-z0-9]+$/i.test(url.pathname) ? null : "/index.html";
+  if (!file) return new Response("Not found", { status: 404 });
+  // index.html is rewritten per scan, so it is never answered from the browser's cache.
+  const headers = file === "/index.html" ? undefined : req.headers;
+  const asset = await env.ASSETS.fetch(new Request(new URL(`/nyx-ui/${version}${file}`, url), { method: "GET", headers }));
+  const res = new Response(req.method === "HEAD" ? null : asset.body, asset);
+  res.headers.set("content-security-policy", NYX_CSP);
+  res.headers.set("x-content-type-options", "nosniff");
+  res.headers.set("referrer-policy", "same-origin");
+  if (file !== "/index.html") return res;
+  return demoBar(res, await fetchJob(env, jobId), meta, version);
+}
+
+/** A small strip on Nyx's own pages saying what this is and how to get out. */
+function demoBar(res: Response, job: ScanJob | null, meta: Meta, ui: string): Response {
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const kept = Object.keys(meta.omitted ?? {}).length ? " Some files and details were left out to keep the demo small." : "";
+  const older = ui !== meta.nyx_version ? ` Shown in Nyx ${esc(ui)}'s UI.` : "";
+  const what = job
+    ? `${esc(job.repository)} at <code>${job.commit.slice(0, 7)}</code>, deep scan by Nyx ${esc(meta.nyx_version)}. Read-only.${older}${kept}`
+    : "Read-only demo.";
+  const html = `<div id="nyx-demo-bar" role="note"><span>${what}</span><a href="/new">Scan another repository</a></div>`;
+  const css = `<style>#nyx-demo-bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:2147483000;display:flex;gap:14px;align-items:center;max-width:calc(100vw - 24px);padding:7px 8px 7px 14px;border:1px solid #e5e1d7;border-radius:8px;background:#fff;color:#3c3830;font:13px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 2px 10px rgba(13,12,10,.08)}#nyx-demo-bar code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace}#nyx-demo-bar a{flex:none;padding:3px 10px;border-radius:4px;background:#0b3d2a;color:#fff;text-decoration:none}@media (prefers-color-scheme:dark){#nyx-demo-bar{background:#201d18;border-color:#3b352a;color:#d4cec3}#nyx-demo-bar a{background:#98b8a3;color:#0d0c0a}}</style>`;
+  const out = new HTMLRewriter()
+    .on("head", { element: (e) => void e.append(css, { html: true }) })
+    .on("body", { element: (e) => void e.append(html, { html: true }) })
+    .transform(res);
+  const headers = new Headers(out.headers);
+  headers.set("cache-control", "no-store");
+  return new Response(out.body, { status: out.status, headers });
+}
+
+// ── The demo's own pages ──
 
 function cookieJob(req: Request): string | null {
   const m = (req.headers.get("cookie") ?? "").match(new RegExp(`(?:^|;\\s*)${COOKIE}=([0-9a-f-]{36})`));
@@ -104,7 +292,7 @@ function setCookie(req: Request, value: string, maxAge: number): string {
   return `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
 
-/** Headers for the demo's own pages (Nyx's pages keep the headers nyx serve sends). */
+/** Headers for the demo's own pages. */
 function secure(res: Response, env: Env): Response {
   const api = new URL(env.API_URL ?? "https://api.getnyx.io").origin;
   const out = new Response(res.body, res);
@@ -127,89 +315,17 @@ function asset(env: Env, req: Request, path: string): Promise<Response> {
   return env.ASSETS.fetch(new Request(url, { method: "GET", headers: req.headers }));
 }
 
-/** Development: have the dev scanner serve and deep-scan this job's repository and commit. */
-async function devScanner(env: Env, job: ScanJob): Promise<Readiness> {
-  try {
-    const r = await fetch(new URL("/prepare", env.DEV_SCANNER_URL), {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ repository: job.repository, commit: job.commit }),
-    });
-    if (!r.ok) return { ready: false, failed: true, error: `the dev scanner answered HTTP ${r.status}` };
-    return (await r.json()) as Readiness;
-  } catch {
-    return { ready: false, failed: true, error: `nothing is listening at ${env.DEV_SCANNER_URL}; start it with pnpm dev:scanner` };
-  }
-}
-
-/** Is this scan's Nyx up? Starts its container if needed. */
+/** Can this scan be opened? Only when its snapshot is stored. */
 async function ready(env: Env, job: ScanJob): Promise<Readiness> {
-  if (env.NYX_SERVE_ORIGIN) {
-    if (env.DEV_SCANNER_URL) return devScanner(env, job);
-    try {
-      const r = await fetch(new URL("/api/health", env.NYX_SERVE_ORIGIN));
-      return r.ok ? { ready: true } : { ready: false, error: `the local nyx serve answered HTTP ${r.status}` };
-    } catch {
-      return { ready: false, error: `nothing is listening at ${env.NYX_SERVE_ORIGIN}; start nyx serve there` };
-    }
+  if (await snapshotMeta(env, job.id)) return { ready: true };
+  if (job.provider === "fixture") {
+    return {
+      ready: false,
+      failed: true,
+      error: "This is a development fixture: no scan ran, so there is nothing to show. Put a GitHub token in apps/api/.dev.vars to scan through GitHub Actions.",
+    };
   }
-  if (!env.NYX_SERVE) return { ready: false, error: "this deployment has no containers configured" };
-  const stub = env.NYX_SERVE.getByName(job.id);
-  await stub.assign(job.id);
-  await stub.startAndWaitForPorts(8080);
-  return { ready: true };
-}
-
-/** Forward a read-only request to the scan's Nyx, without the demo's cookie or the visitor's Origin. */
-async function proxy(env: Env, req: Request, job: string): Promise<Response> {
-  const url = new URL(req.url);
-  if (!READ_ONLY.has(req.method)) {
-    return Response.json(
-      { error: { code: "demo_read_only", message: "This demo is read-only. Install Nyx to triage, rescan or change settings." } },
-      { status: 403 },
-    );
-  }
-  const headers = new Headers(req.headers);
-  for (const h of ["cookie", "origin", "referer", "host"]) headers.delete(h);
-  let res: Response;
-  if (env.NYX_SERVE_ORIGIN) {
-    const target = new URL(url.pathname + url.search, env.NYX_SERVE_ORIGIN);
-    try {
-      res = await fetch(target, { method: req.method, headers, redirect: "manual" });
-    } catch {
-      return new Response("The local nyx serve is not answering.", { status: 502 });
-    }
-  } else if (env.NYX_SERVE) {
-    const stub = env.NYX_SERVE.getByName(job);
-    if ((await stub.job()) !== job) return Response.redirect(new URL(`/s/${job}`, url).toString(), 302);
-    res = await stub.fetch(new Request(url, { method: req.method, headers }));
-  } else {
-    return new Response("No Nyx to show.", { status: 503 });
-  }
-  if (!(res.headers.get("content-type") ?? "").includes("text/html")) return res;
-  const local = !env.NYX_SERVE_ORIGIN ? null : env.DEV_SCANNER_URL ? "scanned" : "any";
-  return demoBar(res, await fetchJob(env, job), local);
-}
-
-/** A small strip on Nyx's own pages saying what this is and how to get out. */
-function demoBar(res: Response, job: ScanJob | null, local: "scanned" | "any" | null): Response {
-  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const what = local === "any"
-    ? "Local development: this is whatever the nyx serve on port 9750 scanned, not this scan. Run pnpm dev:scanner to scan the repository you picked."
-    : local === "scanned" && job
-      ? `Local development: a deep scan of ${esc(job.repository)} at <code>${job.commit.slice(0, 7)}</code> on your machine. Read-only here.`
-    : job
-      ? `${esc(job.repository)} at <code>${job.commit.slice(0, 7)}</code>, scanned by Nyx ${esc(job.scanner_version)}. Read-only.`
-      : "Read-only demo.";
-  const html = `<div id="nyx-demo-bar" role="note"><span>${what}</span><a href="/new">Scan another repository</a></div>`;
-  const css = `<style>#nyx-demo-bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:2147483000;display:flex;gap:14px;align-items:center;max-width:calc(100vw - 24px);padding:7px 8px 7px 14px;border:1px solid #e5e1d7;border-radius:8px;background:#fff;color:#3c3830;font:13px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 2px 10px rgba(13,12,10,.08)}#nyx-demo-bar code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace}#nyx-demo-bar a{flex:none;padding:3px 10px;border-radius:4px;background:#0b3d2a;color:#fff;text-decoration:none}@media (prefers-color-scheme:dark){#nyx-demo-bar{background:#201d18;border-color:#3b352a;color:#d4cec3}#nyx-demo-bar a{background:#98b8a3;color:#0d0c0a}}</style>`;
-  const out = new HTMLRewriter()
-    .on("head", { element: (e) => void e.append(css, { html: true }) })
-    .on("body", { element: (e) => void e.append(html, { html: true }) })
-    .transform(res);
-  const headers = new Headers(out.headers);
-  headers.set("cache-control", "no-store");
-  return new Response(out.body, { status: out.status, headers });
+  return { ready: false, failed: true, error: "This scan's results are no longer kept. Scan the repository again." };
 }
 
 export default {
@@ -236,14 +352,14 @@ export default {
       const job = await fetchJob(env, id);
       if (!job) return json({ ready: false, error: "That scan does not exist." }, 404);
       const about = { repository: job.repository, commit: job.commit, summary: job.summary, status: job.status };
-      if (job.status !== "succeeded" || !job.open_url) return json({ ready: false, job: about, error: job.error ?? "That scan has not finished." }, 409);
+      if (job.status !== "succeeded") return json({ ready: false, job: about, error: job.error ?? "That scan has not finished." }, 409);
       try {
         const r = await ready(env, job);
-        // 424: the dev scanner gave up on this scan, so the page stops waiting and offers "Try again".
-        return json({ ...r, job: about, local: !!env.NYX_SERVE_ORIGIN }, r.failed ? 424 : 200);
+        // 424: waiting will not help, so the page stops and offers another scan.
+        return json({ ...r, job: about }, r.failed ? 424 : 200);
       } catch (e) {
-        console.error("container start failed", id, e instanceof Error ? e.message : "unknown");
-        return json({ ready: false, job: about, error: "Nyx did not start. Try again in a minute." }, 503);
+        console.error("readiness check failed", id, e instanceof Error ? e.message : "unknown");
+        return json({ ready: false, job: about, error: "The scan's results did not load. Try again in a minute." }, 503);
       }
     }
 
@@ -255,6 +371,15 @@ export default {
     if (path === "/new" || OWNED.test(path) || !job) {
       return secure(await env.ASSETS.fetch(path === "/new" ? new Request(new URL("/", url), req) : req), env);
     }
-    return proxy(env, req, job);
+
+    try {
+      const meta = await snapshotMeta(env, job);
+      if (!meta) return Response.redirect(new URL(`/s/${job}`, url).toString(), 302);
+      if (path === "/api" || path.startsWith("/api/")) return await answerApi(env, req, job, meta);
+      return await answerUi(env, req, job, meta);
+    } catch (e) {
+      console.error("demo request failed", job, e instanceof Error ? e.message : "unknown");
+      return path.startsWith("/api/") ? nyxError(502, "demo_unavailable", "The demo could not load this. Try again in a minute.") : new Response("The demo could not load this scan. Try again in a minute.", { status: 502 });
+    }
   },
 } satisfies ExportedHandler<Env>;

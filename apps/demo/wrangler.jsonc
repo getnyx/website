@@ -1,10 +1,8 @@
-// demo.getnyx.io. Not deployed yet.
+// demo.getnyx.io. Not deployed yet. Runs on Cloudflare's free plan.
 // The worker (worker/index.ts) serves the landing page from ./dist and, once a
-// scan is picked, that scan's Nyx: one Cloudflare Container per scan running
-// the real `nyx serve` (container/). Containers need the Workers Paid plan.
-// Local development has no containers: `--env dev` shows the nyx serve on
-// NYX_SERVE_ORIGIN instead, which the dev scanner on DEV_SCANNER_URL points at
-// the picked scan (see docs/DEVELOPMENT.md).
+// scan is picked, Nyx's own browser UI (public/nyx-ui/) with its /api requests
+// answered from that scan's snapshot, which the API keeps in D1.
+// `--env dev` talks to the local API on API_URL; see docs/DEVELOPMENT.md.
 {
   "name": "getnyx-demo",
   "main": "worker/index.ts",
@@ -23,35 +21,19 @@
     "dev": {
       "name": "getnyx-demo-dev",
       "workers_dev": true,
-      "vars": {
-        "API_URL": "http://localhost:8787",
-        "NYX_SERVE_ORIGIN": "http://127.0.0.1:9750",
-        "DEV_SCANNER_URL": "http://127.0.0.1:8790"
-      }
+      "vars": { "API_URL": "http://localhost:8787" }
     },
 
     "preview": {
       "name": "getnyx-demo-preview",
       "workers_dev": true,
-      "services": [{ "binding": "API", "service": "getnyx-api-preview" }],
-      "r2_buckets": [{ "binding": "ARTIFACTS", "bucket_name": "getnyx-artifacts-preview" }],
-      "containers": [
-        { "class_name": "NyxServe", "image": "./container/Dockerfile", "instance_type": "standard-1", "max_instances": 4 }
-      ],
-      "durable_objects": { "bindings": [{ "name": "NYX_SERVE", "class_name": "NyxServe" }] },
-      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["NyxServe"] }]
+      "services": [{ "binding": "API", "service": "getnyx-api-preview" }]
     },
 
     "production": {
       "name": "getnyx-demo",
       "routes": [{ "pattern": "demo.getnyx.io", "custom_domain": true }],
-      "services": [{ "binding": "API", "service": "getnyx-api" }],
-      "r2_buckets": [{ "binding": "ARTIFACTS", "bucket_name": "getnyx-artifacts" }],
-      "containers": [
-        { "class_name": "NyxServe", "image": "./container/Dockerfile", "instance_type": "standard-1", "max_instances": 10 }
-      ],
-      "durable_objects": { "bindings": [{ "name": "NYX_SERVE", "class_name": "NyxServe" }] },
-      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["NyxServe"] }]
+      "services": [{ "binding": "API", "service": "getnyx-api" }]
     }
   }
 }

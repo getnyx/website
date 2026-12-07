@@ -1,6 +1,7 @@
 /**
- * Runs demo scans as workflow_dispatch runs of demo-scan.yml in getnyx/benchmarks.
- * The token needs only "Actions: read and write" on that one repository.
+ * Runs demo scans as workflow_dispatch runs of demo-scan.yml in getnyx/benchmarks,
+ * and fetches each finished run's snapshot artifact. The token needs only
+ * "Actions: read and write" on that one repository.
  */
 import type { Env } from "../env";
 import type { JobRow } from "../jobs";
@@ -106,9 +107,35 @@ export class GitHubActionsProvider implements ScanProvider {
   private toObservation(run: Run): Observation {
     const base = { runId: String(run.id), runUrl: run.html_url };
     if (run.status !== "completed") return { ...base, status: run.status === "in_progress" ? "running" : "dispatched", detail: `GitHub reports ${run.status}` };
-    // The callback carries the summary; a finished run without one means the scan failed.
-    if (run.conclusion === "success") return { ...base, status: "running", detail: "run finished; waiting for its signed callback" };
+    // Success comes only from a snapshot that downloads and checks out (see sync.ts).
+    if (run.conclusion === "success") return { ...base, status: "running", finished: true, detail: "run finished; collecting its results" };
     if (run.conclusion === "cancelled") return { ...base, status: "cancelled", detail: "run was cancelled" };
     return { ...base, status: "failed", detail: `run concluded ${run.conclusion ?? "without a conclusion"}` };
+  }
+
+  /**
+   * The run's artifact "nyx-demo-<job id>", as zip bytes, or null if it has
+   * none. The artifact download answers with a redirect to short-lived storage,
+   * which is fetched without the token.
+   */
+  async fetchArtifact(job: JobRow, maxBytes: number): Promise<Uint8Array | null> {
+    if (!job.provider_run_id || !/^\d+$/.test(job.provider_run_id)) return null;
+    const list = await this.fetcher(`${API}/repos/${this.repo}/actions/runs/${job.provider_run_id}/artifacts?per_page=20`, { headers: this.headers() });
+    if (!list.ok) throw new Error(`GitHub artifact lookup failed (HTTP ${list.status})`);
+    const body = (await list.json()) as { artifacts?: { id: number; name: string; size_in_bytes: number; expired: boolean }[] };
+    const art = (body.artifacts ?? []).find((a) => a.name === `nyx-demo-${job.id}` && !a.expired);
+    if (!art) return null;
+    if (art.size_in_bytes > maxBytes) throw new Error("the snapshot artifact is too large");
+    const res = await this.fetcher(`${API}/repos/${this.repo}/actions/artifacts/${art.id}/zip`, { headers: this.headers(), redirect: "manual" });
+    let zip: Response = res;
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get("location");
+      if (!loc || !loc.startsWith("https://")) throw new Error("artifact download gave no https location");
+      zip = await this.fetcher(loc, { redirect: "follow" });
+    }
+    if (!zip.ok) throw new Error(`artifact download failed (HTTP ${zip.status})`);
+    const bytes = new Uint8Array(await zip.arrayBuffer());
+    if (bytes.length > maxBytes) throw new Error("the snapshot artifact is too large");
+    return bytes;
   }
 }

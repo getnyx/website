@@ -1,4 +1,8 @@
-/** Read-only benchmark data, served from the bundles getnyx/benchmarks uploads to R2. */
+/**
+ * Read-only benchmark data, served from the bundles getnyx/benchmarks uploads to
+ * R2. Optional: benchmark.getnyx.io is static and does not need these. Without
+ * an R2 bucket bound (R2 needs a Cloudflare subscription) they answer 503.
+ */
 import { Hono } from "hono";
 import { RUN_ID_RE } from "@getnyx/schemas";
 import type { AppEnv } from "../app";
@@ -6,8 +10,13 @@ import { ApiError } from "../http";
 
 export const benchmarks = new Hono<AppEnv>();
 
-async function serve(bucket: R2Bucket, key: string, cache: string): Promise<Response> {
-  const obj = await bucket.get(key);
+function bucket(b: R2Bucket | undefined): R2Bucket {
+  if (!b) throw new ApiError(503, "not_configured", "Benchmark data is not published through the API here.");
+  return b;
+}
+
+async function serve(b: R2Bucket | undefined, key: string, cache: string): Promise<Response> {
+  const obj = await bucket(b).get(key);
   if (!obj) throw new ApiError(404, "not_found", "Not published.");
   return new Response(obj.body, {
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": cache, etag: obj.httpEtag },
@@ -30,7 +39,7 @@ benchmarks.get("/benchmarks/:id/cases", (c) => {
 });
 
 benchmarks.get("/scanners", async (c) => {
-  const obj = await c.env.ARTIFACTS.get("benchmarks/index.json");
+  const obj = await bucket(c.env.ARTIFACTS).get("benchmarks/index.json");
   if (!obj) throw new ApiError(404, "not_found", "Not published.");
   const index = (await obj.json()) as { runs: { channel: string; created_at: string; scanners: { id: string; name: string; version: string }[] }[] };
   const latest = new Map<string, { id: string; name: string; stable: string | null; nightly: string | null; seen: string }>();

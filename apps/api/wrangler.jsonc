@@ -1,6 +1,7 @@
 // getnyx API worker (api.getnyx.io). Nothing here is deployed yet.
 // Account-specific ids (D1 database_id) are filled in during provisioning:
-// see docs/DEPLOYMENT.md, step "Provision D1 and R2". Secrets are set with
+// see docs/DEPLOYMENT.md, step "Provision D1". Everything here fits Cloudflare's
+// free plan. Secrets are set with
 // `wrangler secret put <NAME> --env <env>` and never committed.
 {
   "name": "getnyx-api",
@@ -10,7 +11,10 @@
   "observability": { "enabled": true },
 
   "env": {
-    // Local development with `wrangler dev --env dev` (Miniflare, local D1/R2).
+    // Local development with `wrangler dev --env dev` (Miniflare, local D1).
+    // Scans run for real in GitHub Actions: put a GITHUB_TOKEN in .dev.vars
+    // (see .dev.vars.example), or DEMO_PROVIDER=fixture there to work offline.
+    // The local R2 bucket only backs the optional benchmark endpoints.
     "dev": {
       "name": "getnyx-api-dev",
       "workers_dev": true,
@@ -21,7 +25,11 @@
       "vars": {
         "ENVIRONMENT": "development",
         "LIVE_SCANS": "public",
-        "DEMO_PROVIDER": "fixture",
+        "DEMO_PROVIDER": "github-actions",
+        "GITHUB_OWNER": "getnyx",
+        "GITHUB_REPO": "benchmarks",
+        "GITHUB_WORKFLOW": "demo-scan.yml",
+        "GITHUB_REF": "main",
         // Cloudflare's Turnstile test key: the check always passes.
         "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
         "ALLOWED_ORIGINS": "http://localhost:4321,http://localhost:4322,http://localhost:4323",
@@ -36,7 +44,6 @@
       "d1_databases": [
         { "binding": "DB", "database_name": "getnyx-preview", "database_id": "SET_DURING_PROVISIONING", "migrations_dir": "migrations" }
       ],
-      "r2_buckets": [{ "binding": "ARTIFACTS", "bucket_name": "getnyx-artifacts-preview" }],
       "triggers": { "crons": ["*/5 * * * *"] },
       "vars": {
         "ENVIRONMENT": "preview",
@@ -57,7 +64,6 @@
       "d1_databases": [
         { "binding": "DB", "database_name": "getnyx-production", "database_id": "SET_DURING_PROVISIONING", "migrations_dir": "migrations" }
       ],
-      "r2_buckets": [{ "binding": "ARTIFACTS", "bucket_name": "getnyx-artifacts" }],
       "triggers": { "crons": ["*/5 * * * *"] },
       "vars": {
         "ENVIRONMENT": "production",

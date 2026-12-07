@@ -5,6 +5,7 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { createHash, createHmac, randomUUID } from "node:crypto";
+import { crc32, gzipSync } from "node:zlib";
 import { getPlatformProxy } from "wrangler";
 import { createApp } from "../src/app";
 import type { Env } from "../src/env";
@@ -26,12 +27,12 @@ export async function startProxy(): Promise<Proxy> {
   return proxy;
 }
 
-const TABLES = ["job_events", "jobs", "idempotency", "deliveries", "rate_limits", "benchmark_publications"];
+const TABLES = ["job_events", "jobs", "idempotency", "deliveries", "rate_limits", "benchmark_publications", "demo_snapshots", "demo_snapshot_parts"];
 
 export async function reset(proxy: Proxy) {
   for (const t of TABLES) await proxy.env.DB.prepare(`DELETE FROM ${t}`).run();
-  const listed = await proxy.env.ARTIFACTS.list();
-  for (const o of listed.objects) await proxy.env.ARTIFACTS.delete(o.key);
+  const listed = await proxy.env.ARTIFACTS!.list();
+  for (const o of listed.objects) await proxy.env.ARTIFACTS!.delete(o.key);
 }
 
 export type Call = { url: string; method: string; body: string };
@@ -46,7 +47,8 @@ export type RepoScript = { status?: number; private?: boolean; size_kb?: number;
 
 /** A fetch that answers GitHub and Turnstile from a script and records every call. */
 type Scripted = number | { status: number; body?: unknown } | "network-error";
-export function stubFetch(script: { turnstile?: boolean; dispatchStatus?: number; dispatch?: Scripted[]; runs?: unknown[]; run?: unknown; repos?: Record<string, RepoScript> } = {}) {
+export type ArtifactScript = { name: string; zip: Uint8Array; expired?: boolean };
+export function stubFetch(script: { turnstile?: boolean; dispatchStatus?: number; dispatch?: Scripted[]; runs?: unknown[]; run?: unknown; repos?: Record<string, RepoScript>; artifacts?: ArtifactScript[] } = {}) {
   const dispatches = [...(script.dispatch ?? [])];
   const calls: Call[] = [];
   const fn = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -75,6 +77,13 @@ export function stubFetch(script: { turnstile?: boolean; dispatchStatus?: number
       return new Response(/^[0-9a-f]{40}$/.test(ref) ? ref : commitFor(r.full_name ?? name, ref));
     }
     if (/\/actions\/runs\/\d+$/.test(url) && script.run) return Response.json(script.run);
+    if (/\/actions\/runs\/\d+\/artifacts\?/.test(url) && script.artifacts) {
+      return Response.json({ artifacts: script.artifacts.map((a, i) => ({ id: 900 + i, name: a.name, size_in_bytes: a.zip.length, expired: a.expired ?? false })) });
+    }
+    const zipUrl = url.match(/\/actions\/artifacts\/(\d+)\/zip$/);
+    if (zipUrl && script.artifacts) return new Response(null, { status: 302, headers: { location: `https://blob.example/artifact/${zipUrl[1]}` } });
+    const blob = url.match(/^https:\/\/blob\.example\/artifact\/(\d+)$/);
+    if (blob && script.artifacts?.[Number(blob[1]) - 900]) return new Response(script.artifacts[Number(blob[1]) - 900]!.zip);
     if (url.includes("/actions/workflows/") && url.includes("/runs?")) return Response.json({ workflow_runs: script.runs ?? [] });
     return new Response("unexpected request in test", { status: 599 });
   }) as typeof fetch;
@@ -90,7 +99,6 @@ export const BASE_ENV: Partial<Env> = {
   GITHUB_WORKFLOW: "demo-scan.yml",
   GITHUB_REF: "main",
   GITHUB_TOKEN: "test-token",
-  CALLBACK_SECRET: "callback-secret",
   INGEST_SECRET: "ingest-secret",
   TURNSTILE_SECRET: "turnstile-secret",
   TURNSTILE_SITE_KEY: "turnstile-site-key",
@@ -120,10 +128,57 @@ export function scanBody(repository = "juice-shop/juice-shop", token = "tok", re
   return JSON.stringify({ repository, ...(ref ? { ref } : {}), turnstile_token: token });
 }
 
-/** A minimal gzip-looking body, enough for the bundle endpoint's magic-byte check. */
-export const BUNDLE = new Uint8Array([0x1f, 0x8b, 0x08, 0x00, 1, 2, 3, 4]);
+/** A snapshot.bin as getnyx/benchmarks scripts/demo_serve_scan.py writes it. */
+export function makeSnapshot(summary: unknown, entries: Record<string, { status?: number; type?: string; body: string }>, nyx_version = "0.9.0") {
+  const blobs: Buffer[] = [];
+  const index: Record<string, [number, string, number, number]> = {};
+  let size = 0;
+  for (const [key, e] of Object.entries(entries)) {
+    const gz = gzipSync(Buffer.from(e.body));
+    index[key] = [e.status ?? 200, e.type ?? "application/json", size, gz.length];
+    blobs.push(gz);
+    size += gz.length;
+  }
+  const header = Buffer.from(JSON.stringify({ schema: 1, nyx_version, scan_root: "/tmp/nyxdemo/src/juice-shop", summary, entries: index, omitted: {} }));
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(header.length);
+  return new Uint8Array(Buffer.concat([Buffer.from("NYXSNAP1"), len, header, ...blobs]));
+}
 
-export function signBytes(secret: string, body: Uint8Array, ts = Math.floor(Date.now() / 1000)) {
-  const sig = createHmac("sha256", secret).update(`${ts}.`).update(body).digest("hex");
-  return { "x-nyx-timestamp": String(ts), "x-nyx-signature": `sha256=${sig}`, "x-nyx-delivery": randomUUID(), "content-type": "application/gzip" };
+/** A zip with stored (uncompressed) files, as upload-artifact writes with compression-level 0. */
+export function makeZip(files: Record<string, Uint8Array>) {
+  const locals: Buffer[] = [];
+  const central: Buffer[] = [];
+  let offset = 0;
+  for (const [name, data] of Object.entries(files)) {
+    const n = Buffer.from(name);
+    const crc = crc32(data);
+    const lh = Buffer.alloc(30);
+    lh.writeUInt32LE(0x04034b50, 0);
+    lh.writeUInt16LE(20, 4);
+    lh.writeUInt32LE(crc, 14);
+    lh.writeUInt32LE(data.length, 18);
+    lh.writeUInt32LE(data.length, 22);
+    lh.writeUInt16LE(n.length, 26);
+    const ch = Buffer.alloc(46);
+    ch.writeUInt32LE(0x02014b50, 0);
+    ch.writeUInt16LE(20, 4);
+    ch.writeUInt16LE(20, 6);
+    ch.writeUInt32LE(crc, 16);
+    ch.writeUInt32LE(data.length, 20);
+    ch.writeUInt32LE(data.length, 24);
+    ch.writeUInt16LE(n.length, 28);
+    ch.writeUInt32LE(offset, 42);
+    locals.push(lh, n, Buffer.from(data));
+    central.push(ch, n);
+    offset += 30 + n.length + data.length;
+  }
+  const cd = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(Object.keys(files).length, 8);
+  end.writeUInt16LE(Object.keys(files).length, 10);
+  end.writeUInt32LE(cd.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return new Uint8Array(Buffer.concat([...locals, cd, end]));
 }

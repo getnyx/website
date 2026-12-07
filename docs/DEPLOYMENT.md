@@ -9,12 +9,9 @@ or approve. Do them in order; each ends with a check.
 - A Cloudflare account that holds the `getnyx.io` zone (and `nyxsec.dev`, for
   the redirect step).
 - Owner access to the `getnyx` GitHub organization.
-- The Workers Paid plan on that account. The demo runs each scan's Nyx in a
-  Cloudflare Container, and Containers are not on the free plan.
+- The free plan is enough: no Workers Paid, Containers or R2 subscription.
 - Node 22, pnpm 10 and `wrangler` (installed by `pnpm install`), logged in with
-  `pnpm exec wrangler login`. Deploying the demo builds its container image, so
-  the machine or runner that deploys it needs Docker (GitHub's Ubuntu runners
-  have it).
+  `pnpm exec wrangler login`.
 
 ## 1. Repositories
 
@@ -27,14 +24,12 @@ or approve. Do them in order; each ends with a check.
 
 Check: the `ci` workflow is green on both repositories.
 
-## 2. Provision D1 and R2
+## 2. Provision D1
 
 ```sh
 cd apps/api
 pnpm exec wrangler d1 create getnyx-preview
 pnpm exec wrangler d1 create getnyx-production
-pnpm exec wrangler r2 bucket create getnyx-artifacts-preview
-pnpm exec wrangler r2 bucket create getnyx-artifacts
 ```
 
 Put each `database_id` that `d1 create` prints into `apps/api/wrangler.jsonc`
@@ -46,7 +41,7 @@ pnpm exec wrangler d1 migrations apply DB --remote --env preview
 pnpm exec wrangler d1 migrations apply DB --remote --env production
 ```
 
-Check: `wrangler d1 execute DB --remote --env production --command "select name from sqlite_master"` lists the seven tables.
+Check: `wrangler d1 execute DB --remote --env production --command "select name from sqlite_master"` lists the nine tables.
 
 ## 3. Turnstile
 
@@ -63,17 +58,17 @@ access token, or better a GitHub App installation token, owned by the `getnyx`
 organization:
 
 - Repository access: `getnyx/benchmarks` only.
-- Permissions: Actions: Read and write. Metadata: Read. Nothing else.
+- Permissions: Actions: Read and write (to dispatch `demo-scan.yml` and download
+  each run's snapshot artifact). Metadata: Read. Nothing else.
 
 ## 5. Worker secrets
 
 Generate each value with `openssl rand -hex 32` and set it per environment.
-`CALLBACK_SECRET` must equal `DEMO_CALLBACK_SECRET` in getnyx/benchmarks, and
 `INGEST_SECRET` must equal `BENCHMARK_INGEST_SECRET` there.
 
 ```sh
 cd apps/api
-for name in CALLBACK_SECRET INGEST_SECRET ADMIN_TOKEN IP_HASH_KEY TURNSTILE_SECRET; do
+for name in INGEST_SECRET ADMIN_TOKEN IP_HASH_KEY TURNSTILE_SECRET; do
   pnpm exec wrangler secret put "$name" --env production
 done
 pnpm exec wrangler secret put GITHUB_TOKEN --env production   # step 4; skip until live scans
@@ -93,16 +88,13 @@ In `getnyx/website`, create:
 
 The Cloudflare API token needs Account: Workers Scripts Edit, D1 Edit; Zone
 (getnyx.io, plus nyxsec.dev for the redirects environment only): Workers Routes
-Edit. Use a separate token per environment. The demo deploy also pushes its
-container image to Cloudflare's registry; if that step is refused, add the
-Containers edit permission to the token.
+Edit. Use a separate token per environment.
 
 In `getnyx/benchmarks`, create:
 
 | Environment | Secrets | Variables |
 |---|---|---|
-| `demo-callback` | `DEMO_CALLBACK_SECRET` | `DEMO_CALLBACK_URL` = `https://api.getnyx.io` |
-| `results-publication` | `CLOUDFLARE_R2_TOKEN` (R2 write on `getnyx-artifacts` only), `BENCHMARK_INGEST_SECRET` | `CLOUDFLARE_ACCOUNT_ID`, `R2_BUCKET`, `R2_PUBLISH=true`, `WEBSITE_INGEST_URL` = `https://api.getnyx.io/internal/benchmarks/published` |
+| `results-publication` (optional; only if an R2 bucket is added for `/api/benchmarks`) | `CLOUDFLARE_R2_TOKEN` (R2 write on `getnyx-artifacts` only), `BENCHMARK_INGEST_SECRET` | `CLOUDFLARE_ACCOUNT_ID`, `R2_BUCKET`, `R2_PUBLISH=true`, `WEBSITE_INGEST_URL` = `https://api.getnyx.io/internal/benchmarks/published` |
 
 ## 7. Preview deploy
 
@@ -145,13 +137,11 @@ the per-network, daily and concurrency limits, after the Turnstile check. The
 API still reports scanning as off until it has `GITHUB_TOKEN`, the Turnstile
 site key and `TURNSTILE_SECRET`, so a deploy without them is safe.
 
-1. In getnyx/benchmarks, fill in the `demo-callback` environment (step 6) so
-   finished scans reach the API.
-2. Set `GITHUB_TOKEN` (step 4) on the production API worker.
-3. Scan one repository from demo.getnyx.io and confirm the Actions run, the
-   callback, and that `demo.getnyx.io/s/<id>` opens Nyx on it. The first open
-   of a scan starts its container, which takes a little while.
-4. Watch the Actions and Containers usage for the first days.
+1. Set `GITHUB_TOKEN` (step 4) on the production API worker.
+2. Scan one repository from demo.getnyx.io and confirm the Actions run, that
+   the job turns succeeded once the run's `nyx-demo-<id>` artifact is collected,
+   and that `demo.getnyx.io/s/<id>` opens Nyx's UI on it.
+3. Watch the Actions minutes and the D1 database size for the first days.
 
 To try it with maintainers only first, set `LIVE_SCANS=authorized-only` and
 start scans with `curl -H "authorization: Bearer $ADMIN_TOKEN"` against

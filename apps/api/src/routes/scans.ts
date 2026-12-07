@@ -11,6 +11,7 @@ import { countLiveSince, countOpenLive, events, findReusable, getJob, insertJob,
 import { providerFor } from "../providers";
 import { resolveRepository } from "../repos";
 import { syncJob } from "../sync";
+import { snapshotBody, snapshotJobId, snapshotMeta } from "../snapshot";
 
 export const scans = new Hono<AppEnv>();
 
@@ -156,9 +157,9 @@ scans.post("/scans", async (c) => {
 });
 
 /**
- * Development only. No scan runs: the job succeeds at once with a "fixture"
- * bundle, and the local demo worker shows the `nyx serve` running on this
- * machine (NYX_SERVE_ORIGIN) instead. The demo labels it as such.
+ * Development only, without a GitHub token. No scan runs: the job succeeds at
+ * once with no results, and the demo says so. With GITHUB_TOKEN set, local
+ * development scans through GitHub Actions like production.
  */
 async function completeWithFixture(env: AppEnv["Bindings"], job: JobRow) {
   await transition(env.DB, job.id, "succeeded", { bundle_key: "fixture" }, "development fixture: no scan ran");
@@ -175,7 +176,8 @@ scans.get("/scans/:id", async (c) => {
 /**
  * Server-sent events with the job's recorded status changes. Each event is a row
  * from job_events: nothing is interpolated or estimated. The stream ends when the
- * job finishes or after about a minute; EventSource reconnects with Last-Event-ID.
+ * job finishes or after about 20 seconds (which keeps each request inside the free
+ * plan's 50 database queries); EventSource reconnects with Last-Event-ID.
  */
 scans.get("/scans/:id/events", async (c) => {
   const id = jobIdParam(c.req.param("id"));
@@ -185,7 +187,7 @@ scans.get("/scans/:id/events", async (c) => {
   let after = Number.isSafeInteger(lastId) && lastId > 0 ? lastId : 0;
   c.header("cache-control", "no-store");
   return streamSSE(c, async (stream) => {
-    const deadline = Date.now() + 55_000;
+    const deadline = Date.now() + 20_000;
     let job = first;
     for (;;) {
       for (const e of await events(c.env.DB, id, after)) {
@@ -201,5 +203,45 @@ scans.get("/scans/:id/events", async (c) => {
       job = (await getJob(c.env.DB, id)) ?? job;
       if (!TERMINAL.has(job.status)) job = await syncJob(c.env, job, c.get("fetch"));
     }
+  });
+});
+
+/** The snapshot behind a finished scan, for the demo site. Snapshots never change. */
+async function snapshotFor(c: { env: AppEnv["Bindings"]; req: { param: (n: string) => string } }) {
+  const id = jobIdParam(c.req.param("id"));
+  const job = await getJob(c.env.DB, id);
+  const owner = job?.status === "succeeded" ? snapshotJobId(job.bundle_key) : null;
+  const meta = owner ? await snapshotMeta(c.env.DB, owner) : null;
+  if (!owner || !meta) throw new ApiError(404, "not_found", "This scan has no results to show.");
+  return { owner, meta };
+}
+
+scans.get("/scans/:id/snapshot", async (c) => {
+  const { meta } = await snapshotFor(c);
+  const { nyx_version, scan_root, summary, omitted } = meta.header;
+  return c.json({ nyx_version, scan_root, summary, omitted: omitted ?? {} }, 200, { "cache-control": "public, max-age=86400" });
+});
+
+/**
+ * One of Nyx's answers from the snapshot, by its key (an API path without /api,
+ * with its query sorted). The body is gzip as stored; X-Nyx-Status is the status
+ * Nyx answered with.
+ */
+scans.get("/scans/:id/snapshot/entry", async (c) => {
+  const { owner, meta } = await snapshotFor(c);
+  const key = c.req.query("key") ?? "";
+  const entry = Object.hasOwn(meta.header.entries, key) ? meta.header.entries[key] : undefined;
+  if (!entry) throw new ApiError(404, "not_captured", "Nyx's answer to this was not kept for the demo.");
+  const body = await snapshotBody(c.env.DB, owner, meta, entry);
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "content-type": entry[1],
+      "content-encoding": "gzip",
+      "x-nyx-status": String(entry[0]),
+      "cache-control": "public, max-age=86400",
+    },
+    // Pass the stored gzip through as it is (Workers runtime option).
+    ...({ encodeBody: "manual" } as ResponseInit),
   });
 });

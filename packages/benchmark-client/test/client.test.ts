@@ -20,7 +20,7 @@ describe("benchmark client", () => {
     expect(onlyNightly.rows.length).toBe(base.scanners.length);
   });
   it("ranks with nulls last and respects lower-is-better", () => {
-    const m = (v: number | null) => ({ metrics: { tp: 0, fp: 0, tn: 0, fn: 0, errors: 0, cases: 0, precision: v, recall: v, f1: v, fpr: v, youden_j: v } });
+    const m = (v: number | null) => ({ metrics: { tp: 0, fp: 0, tn: 0, fn: 0, errors: 0, skipped: 0, cases: 0, precision: v, recall: v, f1: v, fpr: v, youden_j: v } });
     const rows = [m(null), m(0.2), m(0.9)];
     expect(rank(rows, "f1").map((r) => r.metrics.f1)).toEqual([0.9, 0.2, null]);
     expect(rank(rows, "fpr").map((r) => r.metrics.fpr)).toEqual([0.2, 0.9, null]);

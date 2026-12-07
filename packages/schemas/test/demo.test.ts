@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkoutName, createScanRequest, demoSummary, isSafeRef, jobCallback, parseRepository } from "../src";
+import { checkoutName, createScanRequest, demoSummary, isSafeRef, parseRepository } from "../src";
 
 const JOB = "0b7e2a3c-1d4f-4a5b-9c6d-7e8f9a0b1c2d";
 
@@ -45,11 +45,6 @@ describe("refs and checkout names", () => {
 describe("api contracts", () => {
   it("rejects unknown fields so clients cannot pass scanner arguments", () => {
     expect(createScanRequest.safeParse({ repository: "a/b", args: "--evil" }).success).toBe(false);
-  });
-  it("parses a completion callback with a summary, and a failure without one", () => {
-    const github = { repository: "getnyx/benchmarks", run_id: 1, run_attempt: 1 };
-    expect(jobCallback.safeParse({ kind: "demo.completed", job_id: JOB, status: "success", github, summary }).success).toBe(true);
-    expect(jobCallback.safeParse({ kind: "demo.failed", job_id: JOB, status: "failure", github, summary: null }).success).toBe(true);
   });
   it("rejects a summary with negative counts", () => {
     expect(demoSummary.safeParse({ ...summary, findings: { ...summary.findings, high: -1 } }).success).toBe(false);

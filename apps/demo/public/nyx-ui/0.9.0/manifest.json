@@ -1,0 +1,13 @@
+{
+ "version": "0.9.0",
+ "files": {
+  "index.html": "92e68d38b0aaf31561046028b7972496af1c6a082c4bddf32036fab02959b2df",
+  "app.js": "8ac90368f8b8c0477364b7aa16f98147cb4b9dcd6477ec92914e67dd0d824380",
+  "style.css": "dfdc88e336ec64936f5e5a157c66435687788561b45a8c4149c554bea9cb722b",
+  "favicon.svg": "63cc04122a87332a866889c97ece83d63be4575ad9beda7584b8dc6da663c2a1",
+  "favicon-32.png": "9db7fd96e0aa35aa229827927a8af2eacad8ff9cb17451a0d0546cd1f23b192f",
+  "favicon-64.png": "8af2ba88624d24ffb3bd2729e3d3d7b25e986ed30f0de9d97aa87853813adfbc",
+  "favicon-180.png": "d07f039fcbd2634bf6092e231307dd5783d202fbdfcbb586eae954cdf0b89e50",
+  "logo.png": "c2347f8a08d446cfc320dfcd92eae4470a821e161f5fc863424ca1ac3bf99a81"
+ }
+}

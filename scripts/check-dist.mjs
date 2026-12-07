@@ -38,7 +38,9 @@ for (const [app, origin] of Object.entries(APPS)) {
     const size = statSync(f).size;
     if (size > 25 * 1024 * 1024) warn(app, relative(dist, f), `${(size / 1048576).toFixed(1)} MiB is over the 25 MiB file limit`);
   }
-  const html = files.filter((f) => f.endsWith(".html"));
+  // Nyx's own UI (apps/demo/public/nyx-ui/) is copied from a release as is and
+  // served by the demo worker under the site root, so its pages are not checked.
+  const html = files.filter((f) => f.endsWith(".html") && !relative(dist, f).startsWith("nyx-ui/"));
   const titles = new Map();
   const descs = new Map();
   // Paths answered by the demo's worker rather than a file (apps/demo/worker/index.ts).

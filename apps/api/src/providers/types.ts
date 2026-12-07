@@ -7,6 +7,8 @@ export type Observation = {
   runId?: string;
   runUrl?: string;
   detail?: string;
+  /** The run finished successfully; its results still have to be collected. */
+  finished?: boolean;
 };
 
 export interface ScanProvider {

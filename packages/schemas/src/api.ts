@@ -50,20 +50,5 @@ export const demoConfig = z.object({
 });
 export type DemoConfig = z.infer<typeof demoConfig>;
 
-/** Body of the signed callback sent by demo-scan.yml (getnyx/benchmarks scripts/demo_callback.py). */
-export const jobCallback = z.object({
-  kind: z.enum(["demo.completed", "demo.failed"]),
-  job_id: z.string().regex(JOB_ID_RE),
-  status: z.enum(["success", "failure", "cancelled", "skipped"]),
-  github: z.object({
-    repository: z.string().nullable(),
-    run_id: z.number().int().nonnegative(),
-    run_attempt: z.number().int().positive(),
-  }),
-  /** Present when the scan succeeded; the bundle was uploaded just before. */
-  summary: demoSummary.nullable(),
-});
-export type JobCallback = z.infer<typeof jobCallback>;
-
 export const apiError = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 export type ApiError = z.infer<typeof apiError>;

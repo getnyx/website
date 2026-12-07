@@ -1,5 +1,10 @@
-# Copy to .dev.vars for `wrangler dev --env dev`. Local values only; never real secrets.
+# Copy to .dev.vars for `wrangler dev --env dev`. Local values only.
 ADMIN_TOKEN=local-dev-admin
-CALLBACK_SECRET=local-dev-callback
 INGEST_SECRET=local-dev-ingest
 IP_HASH_KEY=local-dev-ip-key
+# Scans run in GitHub Actions on getnyx/benchmarks (demo-scan.yml). Use a
+# fine-grained token for that one repository with "Actions: read and write".
+# Without one, scanning shows as off; DEMO_PROVIDER=fixture instead gives an
+# instant placeholder scan with nothing to open.
+GITHUB_TOKEN=
+# DEMO_PROVIDER=fixture

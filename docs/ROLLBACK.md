@@ -28,7 +28,7 @@ it. Scans that already finished still open. To stop scans already queued, disabl
 ## Database
 
 D1 migrations only add; there is no down migration. D1 Time Travel restores a
-database to any minute in the last 30 days on Workers Paid (7 days on Free).
+database to any minute in the last 7 days on the free plan (30 on Workers Paid).
 A restore overwrites the database in place:
 
 ```sh

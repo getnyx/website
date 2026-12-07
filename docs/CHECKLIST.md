@@ -10,7 +10,7 @@
 | 2. getnyx.io, docs migration, SEO | ✓ 60 pages, docs synced from Nyx and Nyctos, Pagefind search, RSS, sitemap, llms.txt, JSON-LD, security.txt, nyxsec.dev redirect map |
 | 3. Benchmarks repo, adapters, pipeline, publication | ✓ locally (Python tests, 4 reference runs); ◐ workflows written and pinned, never run on GitHub |
 | 4. Benchmark dashboard | ✓ leaderboard with nightly beside stable, channels, run permalinks, case explorer, breakdowns, history, downloads, reproduction steps, methodology |
-| 5. Demo in Nyx's own UI | ✓ any public repository, scanned in GitHub Actions, opened in a real `nyx serve` (tested locally against a local `nyx serve`); ◐ the Container that runs it in production was not built or run here (no Docker) |
+| 5. Demo in Nyx's own UI | ✓ any public repository, scanned with `nyx serve` in GitHub Actions and shown in Nyx's own UI from a snapshot, on the free plan (tested against a real 0.9.0 scan's snapshot); ◐ not yet run end to end on GitHub |
 | 6. Live scan orchestration | ✓ API with 34 tests on local Miniflare and stubbed GitHub; ◐ never run against real GitHub Actions |
 | 7. Hardening, e2e, performance, deployment docs | ✓ CSP and headers, `check:dist`, docs; ◐ Playwright e2e and axe specs written, browser tests not run here |
 
@@ -24,7 +24,7 @@
 | 4 | Docs and old site assets migrated | ✓ docs, blog posts, OG images; every old URL redirects (tested) |
 | 5 | Benchmark pages show real, reproducible results | ✓ local reference runs with reproduction commands; ◐ CI-produced runs pending |
 | 6 | Interactive filtering and history | ✓ filters; history page works but has one run per dataset so far |
-| 7 | Exploring findings in the real Nyx UI | ✓ locally; ◐ Containers untested |
+| 7 | Exploring findings in the real Nyx UI | ✓ against a real snapshot; ◐ not yet in a browser |
 | 8 | Authorized live scans end to end | ◐ every step tested against stubs; needs the repos, a token and Cloudflare |
 | 9 | Public execution gated by policy and config | ✓ public with rate limits, off until secrets exist, kill switch |
 | 10 | Consistent branding | ✓ shared theme and components |
@@ -45,7 +45,7 @@
 
 ## Not done because it needs the owner
 
-- ○ Cloudflare: Workers Paid, D1, R2, Turnstile, secrets, deploys, custom domains.
-- ○ GitHub environments (including `demo-callback`), token for demo scans.
+- ○ Cloudflare (free plan): D1, Turnstile, secrets, deploys, custom domains.
+- ○ GitHub environments, token for demo scans.
 - ○ nyxsec.dev redirect deploy and Search Console change of address.
 - ○ Decisions marked Open in DECISIONS.md.
