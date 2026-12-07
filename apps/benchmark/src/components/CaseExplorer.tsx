@@ -42,9 +42,11 @@ export default function CaseExplorer({ runId, casesUrl, scanners }: Props) {
     }
     let alive = true;
     fetch(casesUrl)
-      .then((r) => {
+      .then(async (r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
+        // A gzipped case list is served as a plain .gz file, so unpack it here.
+        if (!casesUrl.endsWith(".gz") || !r.body) return r.json();
+        return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).json();
       })
       .then((j) => {
         const parsed = parseCases(j);

@@ -3,13 +3,14 @@
  * Copy published benchmark bundles from a getnyx/benchmarks checkout into
  * data/benchmarks/, which the marketing and benchmark apps read at build time.
  * Only validated, indexed runs are copied, and only the files the sites serve:
- * run.json, cases.json and the normalized findings. Raw scanner output and logs
+ * run.json, cases.json (gzipped) and the normalized findings. Raw scanner output and logs
  * stay in the benchmarks repository and R2.
  *
  * Usage: BENCHMARKS_REPO=/path/to/benchmarks node scripts/sync-benchmarks.mjs
  */
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -41,7 +42,10 @@ for (const r of index.runs) {
   const from = path.join(src, "runs", r.run_id);
   const to = path.join(OUT, "runs", r.run_id);
   fs.mkdirSync(path.join(to, "findings"), { recursive: true });
-  for (const f of ["run.json", "cases.json"]) fs.copyFileSync(path.join(from, f), path.join(to, f));
+  fs.copyFileSync(path.join(from, "run.json"), path.join(to, "run.json"));
+  // Case lists are stored compressed: Juliet's runs to tens of megabytes as
+  // plain JSON, over the size a static asset may have, and they compress ~50x.
+  fs.writeFileSync(path.join(to, "cases.json.gz"), zlib.gzipSync(fs.readFileSync(path.join(from, "cases.json")), { level: 9 }));
   for (const f of fs.readdirSync(path.join(from, "findings"))) {
     if (/^[a-z0-9-]+\.json\.gz$/.test(f)) fs.copyFileSync(path.join(from, "findings", f), path.join(to, "findings", f));
   }

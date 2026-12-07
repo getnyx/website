@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { benchmarkCases, benchmarkIndex, benchmarkRun, metrics } from "../src";
 
@@ -13,7 +14,7 @@ describe("published benchmark data", () => {
   for (const r of index.runs as { run_id: string }[]) {
     it(`run ${r.run_id} and its cases parse`, () => {
       const run = benchmarkRun.parse(JSON.parse(fs.readFileSync(path.join(DATA, "runs", r.run_id, "run.json"), "utf8")));
-      const cases = benchmarkCases.parse(JSON.parse(fs.readFileSync(path.join(DATA, "runs", r.run_id, "cases.json"), "utf8")));
+      const cases = benchmarkCases.parse(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(DATA, "runs", r.run_id, "cases.json.gz"))).toString("utf8")));
       expect(cases.cases.length).toBe(run.dataset.case_count);
       for (const s of run.scanners) {
         const tp = cases.cases.filter((c) => c.results[s.id]?.[0] === "TP").length;

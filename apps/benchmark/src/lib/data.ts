@@ -1,5 +1,7 @@
 /** Build-time access to the published benchmark bundles. Every file is schema-checked on load. */
-import { loadIndex, loadRun } from "@getnyx/benchmark-client/node";
+import fs from "node:fs";
+import path from "node:path";
+import { loadIndex, loadRun, resultsDir } from "@getnyx/benchmark-client/node";
 import type { BenchmarkIndex, BenchmarkRun, IndexRun } from "@getnyx/benchmark-client";
 
 let cachedIndex: BenchmarkIndex | null = null;
@@ -43,3 +45,5 @@ export function provenance(r: { label: string | null; environment?: { github_run
 }
 
 export const fileHref = (runId: string, file: string) => `/data/runs/${runId}/${file}`;
+/** The case list as published: gzipped by the sync, plain in older copies. */
+export const casesFile = (runId: string) => (fs.existsSync(path.join(resultsDir(), "runs", runId, "cases.json.gz")) ? "cases.json.gz" : "cases.json");
