@@ -10,12 +10,12 @@ const scannerNames = [...new Set(runs.flatMap((r) => r.scanners.map((s) => s.nam
     <h1 class="nx-h1">All runs</h1>
     <p class="text-fg-2 mt-3 max-w-3xl">Every published run, newest first. Run pages are permanent: a run's results never change after it is published. The machine-readable list is at <a class="nx-link" href="/data/index.json">/data/index.json</a>.</p>
     <div class="nx-table-wrap mt-6">
-      <table class="nx-table">
+      <table class="nx-table nx-table-stack">
         <caption>F1 of each scanner per run.</caption>
         <thead>
           <tr>
-            <th scope="col">Date</th>
             <th scope="col">Dataset</th>
+            <th scope="col">Date</th>
             <th scope="col">Channel</th>
             <th scope="col" class="num">Cases</th>
             {scannerNames.map((n) => <th scope="col" class="num">{n} F1</th>)}
@@ -25,15 +25,15 @@ const scannerNames = [...new Set(runs.flatMap((r) => r.scanners.map((s) => s.nam
         <tbody>
           {runs.map((r) => (
             <tr>
-              <td>{fmtDate(r.created_at)}</td>
               <th scope="row">{r.dataset.title}{r.dataset.first_party && <span class="nx-badge ml-2">first-party</span>}</th>
-              <td>{r.channel}</td>
-              <td class="num">{fmtInt(r.dataset.case_count)}</td>
+              <td data-label="Date">{fmtDate(r.created_at)}</td>
+              <td data-label="Channel">{r.channel}</td>
+              <td data-label="Cases" class="num">{fmtInt(r.dataset.case_count)}</td>
               {scannerNames.map((n) => {
                 const s = r.scanners.find((x) => x.name === n);
-                return <td class="num">{s ? (s.status === "failed" ? "failed" : fmtRate(s.metrics.f1)) : "not run"}</td>;
+                return <td data-label={`${n} F1`} data-empty={s ? undefined : ""} class="num">{s ? (s.status === "failed" ? "failed" : fmtRate(s.metrics.f1)) : "not run"}</td>;
               })}
-              <td><a class="nx-link font-mono text-xs" href={`/runs/${r.run_id}`}>{r.run_id}</a></td>
+              <td data-label="Run"><a class="nx-link font-mono text-xs break-all" href={`/runs/${r.run_id}`}>{r.run_id}</a></td>
             </tr>
           ))}
         </tbody>

@@ -42,6 +42,8 @@
   --nx-series-2: #8c6310;
   --nx-series-3: #2f5a8a;
   --nx-series-4: #9d4b35;
+  /* Charts that pick out Nyx: the accent for Nyx, this gray for every other scanner. */
+  --nx-chart-other: #8f887d;
   --nx-shadow: 0 1px 3px rgba(13, 12, 10, 0.07);
   --nx-shadow-lg: 0 20px 56px rgba(13, 12, 10, 0.13);
   color-scheme: light;
@@ -78,6 +80,7 @@
   --nx-series-2: #d2ad61;
   --nx-series-3: #8fa9c9;
   --nx-series-4: #c99484;
+  --nx-chart-other: #6f675b;
   --nx-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
   --nx-shadow-lg: 0 20px 56px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
@@ -663,4 +666,70 @@
   :root[data-theme="dark"] .nx-only-light,
   :root:not([data-theme="dark"]) .nx-only-dark { display: none !important; }
   :root[data-theme="dark"] .nx-logo { filter: invert(1); }
+}
+
+/* Charts (packages/ui/src/react/Charts.tsx). HTML, so text stays readable at any width. */
+@layer components {
+  .nx-chart { --nx-chart-focus: var(--nx-accent); font-variant-numeric: tabular-nums; }
+  .nx-chart-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; font-size: 0.8125rem; color: var(--nx-text-2); }
+  .nx-chart-legend > span { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .nx-chart-track { position: relative; height: 2rem; }
+  .nx-chart-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--nx-line); }
+  .nx-chart-grid { position: absolute; top: 0.35rem; bottom: 0.35rem; border-left: 1px dashed var(--nx-line-soft); }
+  .nx-dot {
+    position: absolute; top: 50%; transform: translate(-50%, -50%);
+    display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; cursor: default;
+  }
+  .nx-dot > i { display: block; border-radius: 999px; box-shadow: 0 0 0 2px var(--nx-surface); }
+  .nx-dot[data-kind="other"] > i { width: 0.5rem; height: 0.5rem; background: var(--nx-chart-other); }
+  .nx-dot[data-kind="ring"] > i { width: 0.7rem; height: 0.7rem; border: 2px solid var(--nx-chart-focus); background: var(--nx-surface); }
+  .nx-dot[data-kind="focus"] { z-index: 2; }
+  .nx-dot[data-kind="focus"] > i { width: 0.85rem; height: 0.85rem; background: var(--nx-chart-focus); }
+  .nx-dot[data-kind="ring"] { z-index: 1; }
+  .nx-dot-label { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 0.75rem; font-weight: 600; color: var(--nx-text); white-space: nowrap; line-height: 1; pointer-events: none; }
+  .nx-bar-track { position: relative; height: 0.625rem; border-radius: 4px; background: var(--nx-surface-2); }
+  .nx-bar { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--nx-chart-other); }
+  .nx-bar[data-kind="focus"] { background: var(--nx-chart-focus); }
+  .nx-bar[data-kind="ring"] { background: var(--nx-surface); box-shadow: inset 0 0 0 2px var(--nx-chart-focus); }
+  [data-tip] { position: relative; }
+  [data-tip]:hover::after,
+  [data-tip]:focus-visible::after {
+    content: attr(data-tip); position: absolute; z-index: 30; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    width: max-content; max-width: 16rem; padding: 0.3rem 0.5rem; border-radius: 6px; border: 1px solid var(--nx-line);
+    background: var(--nx-surface); color: var(--nx-text); box-shadow: var(--nx-shadow-lg); font-size: 0.75rem; font-weight: 500; line-height: 1.35; white-space: normal; text-align: left; pointer-events: none;
+  }
+  .nx-stat { display: grid; gap: 0.15rem; padding: 1rem 1.1rem; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); }
+  .nx-stat-value { font-size: 2rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+  .nx-stat-value small { font-size: 1rem; font-weight: 600; color: var(--nx-muted); margin-left: 0.15rem; }
+  .nx-stat-label { font-size: 0.875rem; color: var(--nx-text-2); }
+}
+
+/*
+ * Tables on phones. `.nx-table-stack` turns each row into a card: the row
+ * header becomes its title and every other cell a "label  value" line, with
+ * the label taken from the cell's data-label. Cells marked data-empty are
+ * dropped on phones (for example "not run").
+ */
+@layer components {
+  @media (max-width: 639.98px) {
+    .nx-table-wrap:has(> .nx-table-stack) { border: 0; background: none; box-shadow: none; overflow: visible; }
+    .nx-table-stack, .nx-table-stack tbody, .nx-table-stack tr, .nx-table-stack th, .nx-table-stack td { display: block; }
+    .nx-table-stack thead { display: none; }
+    .nx-table-stack caption { display: block; border: 0; padding: 0 0 0.5rem; }
+    .nx-table-stack tbody { display: grid; gap: 0.6rem; }
+    .nx-table-stack tr { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.65rem 0.85rem; }
+    .nx-table-stack tbody tr:hover { background: var(--nx-surface); }
+    .nx-table-stack th, .nx-table-stack td { border: 0 !important; padding: 0.15rem 0; }
+    .nx-table-stack tbody th[scope="row"] { font-weight: 600; padding-bottom: 0.35rem; }
+    .nx-table-stack td { display: flex; justify-content: space-between; gap: 1rem; text-align: right; }
+    .nx-table-stack td::before { content: attr(data-label); color: var(--nx-muted); text-align: left; font-weight: 400; }
+    .nx-table-stack td[data-empty] { display: none; }
+    .nx-table-stack td.num { white-space: normal; }
+  }
+  /* A disclosure that is a plain heading on wide screens and a tap target on phones. */
+  .nx-more > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; font-weight: 600; color: var(--nx-text-2); }
+  .nx-more > summary::-webkit-details-marker { display: none; }
+  .nx-more > summary::before { content: ""; width: 0.45rem; height: 0.45rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s; }
+  .nx-more[open] > summary::before { transform: rotate(45deg); }
+  .nx-more[open] > summary { margin-bottom: 0.75rem; }
 }

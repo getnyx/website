@@ -42,17 +42,20 @@ const histories = channels.map((c) => ({ channel: c, series: history(index(), ds
               <LineChart title={`F1 over ${channel} runs on ${ds.title}`} yLabel="F1" series={list.map(([name, pts]) => ({ name, points: pts.map((p) => ({ x: `${fmtDate(p.created_at)} (${p.version})`, y: p.value })) }))} />
             </div>
           )}
-          <div class="nx-table-wrap mt-3">
-            <table class="nx-table">
+          <details class="nx-more mt-3" open={points < 2 ? true : undefined}>
+          <summary>Every point as a table</summary>
+          <div class="nx-table-wrap">
+            <table class="nx-table nx-table-stack">
               <caption>F1 per {channel} run, oldest first.</caption>
               <thead><tr><th scope="col">Scanner</th><th scope="col">Version</th><th scope="col">Date</th><th scope="col" class="num">F1</th><th scope="col">Run</th></tr></thead>
               <tbody>
                 {list.flatMap(([name, pts]) => pts.map((p) => (
-                  <tr><th scope="row">{name}</th><td>{p.version}</td><td>{fmtDate(p.created_at)}</td><td class="num">{p.status === "failed" ? "failed" : fmtRate(p.value)}</td><td><a class="nx-link font-mono text-xs" href={`/runs/${p.run_id}`}>{p.run_id}</a></td></tr>
+                  <tr><th scope="row">{name}</th><td data-label="Version">{p.version}</td><td data-label="Date">{fmtDate(p.created_at)}</td><td data-label="F1" class="num">{p.status === "failed" ? "failed" : fmtRate(p.value)}</td><td data-label="Run"><a class="nx-link font-mono text-xs break-all" href={`/runs/${p.run_id}`}>{p.run_id}</a></td></tr>
                 )))}
               </tbody>
             </table>
           </div>
+          </details>
         </section>
       );
     })}

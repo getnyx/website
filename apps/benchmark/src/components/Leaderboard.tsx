@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { boards, coverageNote, rank, METRICS, type BenchmarkIndex, type BoardRow, type MetricKey } from "@getnyx/benchmark-client";
-import { fmtRate, fmtSeconds, fmtBytes, fmtInt, fmtDate } from "@getnyx/ui/react";
+import { RankedBars, fmtRate, fmtSeconds, fmtBytes, fmtInt, fmtDate } from "@getnyx/ui/react";
 
 type Props = { index: BenchmarkIndex };
 const SHOWN = METRICS.filter((m) => m.key !== "youden_j");
@@ -58,8 +58,8 @@ export default function Leaderboard({ index }: Props) {
 
   return (
     <div>
-      <form className="mb-6 flex flex-wrap items-end gap-4" onSubmit={(e) => e.preventDefault()} aria-label="Leaderboard filters">
-        <label className="nx-field w-64">
+      <form className="mb-6 grid gap-3 sm:flex sm:flex-wrap sm:items-end sm:gap-4" onSubmit={(e) => e.preventDefault()} aria-label="Leaderboard filters">
+        <label className="nx-field w-full sm:w-64">
           <span className="nx-label">Dataset</span>
           <select className="nx-select" value={dataset} onChange={(e) => setDataset(e.target.value)}>
             <option value="all">All datasets</option>
@@ -70,7 +70,7 @@ export default function Leaderboard({ index }: Props) {
             ))}
           </select>
         </label>
-        <label className="nx-field w-56">
+        <label className="nx-field w-full sm:w-56">
           <span className="nx-label">Rank by</span>
           <select className="nx-select" value={metric} onChange={(e) => setMetric(e.target.value as MetricKey)}>
             {METRICS.map((m) => (
@@ -80,7 +80,7 @@ export default function Leaderboard({ index }: Props) {
             ))}
           </select>
         </label>
-        <p className="nx-hint pb-2" aria-live="polite">
+        <p className="nx-hint sm:pb-2" aria-live="polite">
           {meta.description} {meta.better === "higher" ? "Higher" : "Lower"} is better.
         </p>
       </form>
@@ -120,53 +120,86 @@ export default function Leaderboard({ index }: Props) {
                   )}
                 </p>
               </div>
-              <div className="nx-table-wrap">
-                <table className="nx-table">
-                  <caption className="sr-only">
-                    {b.dataset.title}, ranked by {recallOnly ? "Recall" : meta.label}
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Scanner</th>
-                      <th scope="col">Version</th>
-                      {SHOWN.map((m) => (
-                        <th key={m.key} scope="col" className="num" aria-sort={m.key === key ? (m.better === "higher" ? "descending" : "ascending") : undefined}>
-                          {m.label}
-                        </th>
-                      ))}
-                      <th scope="col" className="num">TP / FP / TN / FN</th>
-                      <th scope="col" className="num">Scan time</th>
-                      <th scope="col" className="num">Memory</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((s) => {
-                      const d = s.nightly && s.id === "nyx" && b.stable ? delta(s, stableNyx, key) : null;
-                      return (
-                        <tr key={s.key} className={s.nightly && b.stable ? "bg-bg-2" : undefined}>
-                          <th scope="row" className="whitespace-nowrap font-semibold">
-                            {s.name}
-                            {s.nightly && <span className="nx-badge ml-2">nightly</span>}
-                            {s.status !== "ok" && <span className="nx-badge nx-sev-high ml-2">{s.status}</span>}
-                            {coverageNote(s.coverage) && <span className="block text-xs font-normal text-muted">{coverageNote(s.coverage)}</span>}
-                          </th>
-                          <td className="whitespace-nowrap font-mono text-xs text-muted">{versionLabel(s)}</td>
+              <div className="nx-card">
+                <RankedBars
+                  title={`${b.dataset.title}, ranked by ${recallOnly ? "Recall" : meta.label}`}
+                  max={1}
+                  rows={rows.map((s) => {
+                    const d = s.nightly && s.id === "nyx" && b.stable ? delta(s, stableNyx, key) : null;
+                    const isNyx = s.id === "nyx";
+                    const focus = isNyx && (s.nightly || !nightlyNyx);
+                    const note = coverageNote(s.coverage);
+                    return {
+                      key: s.key,
+                      text: `${s.name}${s.nightly ? " nightly" : ""} ${versionLabel(s)}${note ? `, ${note}` : ""}`,
+                      label: (
+                        <span className={isNyx ? "font-semibold" : undefined}>
+                          {s.name}
+                          {s.nightly && <span className="nx-badge ml-1.5">nightly</span>}
+                          {s.status !== "ok" && <span className="nx-badge nx-sev-high ml-1.5">{s.status}</span>}
+                        </span>
+                      ),
+                      sub: note ?? <span className="font-mono">{versionLabel(s)}</span>,
+                      value: s.metrics[key],
+                      display: fmtRate(s.metrics[key]),
+                      kind: focus ? "focus" : isNyx ? "ring" : "other",
+                      extra: d && <span className="block text-xs font-normal text-muted">{d === "same" ? "same" : `${d} vs release`}</span>,
+                    };
+                  })}
+                />
+                <details className="nx-more mt-4 border-t border-line pt-3">
+                  <summary>All numbers</summary>
+                  <div>
+                  <div className="nx-table-wrap">
+                    <table className="nx-table nx-table-stack">
+                      <caption className="sr-only">
+                        {b.dataset.title}, ranked by {recallOnly ? "Recall" : meta.label}
+                      </caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Scanner</th>
+                          <th scope="col">Version</th>
                           {SHOWN.map((m) => (
-                            <td key={m.key} className={`num${m.key === key ? " font-semibold" : ""}`}>
-                              {fmtRate(s.metrics[m.key])}
-                              {m.key === key && d && <span className="block text-xs font-normal text-muted">{d}</span>}
-                            </td>
+                            <th key={m.key} scope="col" className="num" aria-sort={m.key === key ? (m.better === "higher" ? "descending" : "ascending") : undefined}>
+                              {m.label}
+                            </th>
                           ))}
-                          <td className="num text-fg-2">
-                            {fmtInt(s.metrics.tp)} / {fmtInt(s.metrics.fp)} / {fmtInt(s.metrics.tn)} / {fmtInt(s.metrics.fn)}
-                          </td>
-                          <td className="num">{fmtSeconds(s.scan_seconds_median)}</td>
-                          <td className="num">{fmtBytes(s.peak_rss_bytes)}</td>
+                          <th scope="col" className="num">TP / FP / TN / FN</th>
+                          <th scope="col" className="num">Scan time</th>
+                          <th scope="col" className="num">Memory</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                      </thead>
+                      <tbody>
+                        {rows.map((s) => {
+                          const d = s.nightly && s.id === "nyx" && b.stable ? delta(s, stableNyx, key) : null;
+                          return (
+                            <tr key={s.key} className={s.nightly && b.stable ? "bg-bg-2" : undefined}>
+                              <th scope="row" className="whitespace-nowrap font-semibold">
+                                {s.name}
+                                {s.nightly && <span className="nx-badge ml-2">nightly</span>}
+                                {s.status !== "ok" && <span className="nx-badge nx-sev-high ml-2">{s.status}</span>}
+                                {coverageNote(s.coverage) && <span className="block text-xs font-normal text-muted">{coverageNote(s.coverage)}</span>}
+                              </th>
+                              <td data-label="Version" className="whitespace-nowrap font-mono text-xs text-muted">{versionLabel(s)}</td>
+                              {SHOWN.map((m) => (
+                                <td key={m.key} data-label={m.label} className={`num${m.key === key ? " font-semibold" : ""}`}>
+                                  {fmtRate(s.metrics[m.key])}
+                                  {m.key === key && d && <span className="block text-xs font-normal text-muted">{d}</span>}
+                                </td>
+                              ))}
+                              <td data-label="TP / FP / TN / FN" className="num text-fg-2">
+                                {fmtInt(s.metrics.tp)} / {fmtInt(s.metrics.fp)} / {fmtInt(s.metrics.tn)} / {fmtInt(s.metrics.fn)}
+                              </td>
+                              <td data-label="Scan time" className="num">{fmtSeconds(s.scan_seconds_median)}</td>
+                              <td data-label="Memory" className="num">{fmtBytes(s.peak_rss_bytes)}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  </div>
+                </details>
               </div>
               {recallOnly && (
                 <p className="nx-hint mt-2">Every case here is a real vulnerable flow and there are no safe cases, so only recall is measured and the table is ranked by it.</p>

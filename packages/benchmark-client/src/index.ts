@@ -173,3 +173,137 @@ export function githubRunUrl(run: BenchmarkRun): string | null {
   const u = run.environment.github_run_url;
   return typeof u === "string" && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+/.test(u) ? u : null;
 }
+
+/** One scanner's place on one dataset, for the overview charts. */
+export type StandingEntry = { id: string; name: string; nyx: "stable" | "nightly" | null; value: number | null; seconds: number | null; full: boolean };
+export type DatasetStanding = {
+  dataset: IndexRun["dataset"];
+  /** F1, or recall on a dataset with no safe cases. */
+  metric: "f1" | "recall";
+  /** The Nyx row being compared: nightly when there is one, else stable. */
+  nyx: StandingEntry;
+  /** Nyx's place among scanners scored on every case (1 is best), and how many there were. */
+  rank: number;
+  field: number;
+  /** Best other scanner scored on every case. */
+  best: StandingEntry | null;
+  /** Other scanners' median scan time over Nyx's (2 means Nyx took half as long). */
+  speedup: number | null;
+  entries: StandingEntry[];
+};
+export type Standing = {
+  channel: "stable" | "nightly";
+  datasets: DatasetStanding[];
+  first: number;
+  avgRank: number | null;
+  avgField: number | null;
+  /** Geometric mean of the per-dataset speedups. */
+  speedup: number | null;
+};
+
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length === 0 ? null : s.length % 2 ? s[(s.length - 1) / 2]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2;
+};
+
+/**
+ * How Nyx (nightly where it has run, otherwise the release) places against the
+ * other scanners on each dataset. Ranks count only scanners scored on every
+ * case and runs that finished, so single-language tools never sit above or below
+ * Nyx on a subset. First-party datasets are left out unless asked for.
+ */
+export function standing(index: BenchmarkIndex, opts: { firstParty?: boolean } = {}): Standing {
+  const out: DatasetStanding[] = [];
+  let anyNightly = false;
+  for (const b of boards(index)) {
+    if (b.dataset.first_party && !opts.firstParty) continue;
+    const nyx = b.rows.find((r) => r.id === "nyx" && r.nightly) ?? b.rows.find((r) => r.id === "nyx" && !r.nightly);
+    if (!nyx || nyx.status === "failed") continue;
+    anyNightly ||= nyx.nightly;
+    const metric: "f1" | "recall" = b.dataset.safe === 0 ? "recall" : "f1";
+    const others = b.rows.filter((r) => r.id !== "nyx");
+    const entry = (r: BoardRow): StandingEntry => ({
+      id: r.id,
+      name: r.name,
+      nyx: r.id === "nyx" ? (r.nightly ? "nightly" : "stable") : null,
+      value: r.status === "failed" ? null : r.metrics[metric],
+      seconds: r.scan_seconds_median,
+      full: !r.coverage || r.coverage.cases >= r.coverage.of,
+    });
+    const nyxEntry = entry(nyx);
+    const otherEntries = others.map(entry);
+    const field = [nyxEntry, ...otherEntries.filter((e) => e.full && e.value !== null)];
+    const v = nyxEntry.value ?? -1;
+    const rankOf = 1 + field.filter((e) => e !== nyxEntry && (e.value ?? -1) > v + 1e-9).length;
+    const best = otherEntries.filter((e) => e.full && e.value !== null).sort((a, b) => (b.value ?? 0) - (a.value ?? 0))[0] ?? null;
+    const otherTimes = otherEntries.filter((e) => e.full && e.seconds).map((e) => e.seconds!);
+    const mt = median(otherTimes);
+    const speedup = mt !== null && nyxEntry.seconds ? mt / nyxEntry.seconds : null;
+    const stableNyx = b.rows.find((r) => r.id === "nyx" && !r.nightly);
+    const entries = [nyxEntry, ...(nyx.nightly && stableNyx ? [entry(stableNyx)] : []), ...otherEntries];
+    out.push({ dataset: b.dataset, metric, nyx: nyxEntry, rank: rankOf, field: field.length, best, speedup, entries });
+  }
+  const ranked = out.filter((d) => d.nyx.value !== null);
+  const speeds = out.map((d) => d.speedup).filter((s): s is number => s !== null && s > 0);
+  return {
+    channel: anyNightly ? "nightly" : "stable",
+    datasets: out,
+    first: ranked.filter((d) => d.rank === 1).length,
+    avgRank: ranked.length ? ranked.reduce((a, d) => a + d.rank, 0) / ranked.length : null,
+    avgField: ranked.length ? ranked.reduce((a, d) => a + d.field, 0) / ranked.length : null,
+    speedup: speeds.length ? Math.exp(speeds.reduce((a, s) => a + Math.log(s), 0) / speeds.length) : null,
+  };
+}
+
+const SHORT_TITLE: Record<string, string> = {
+  "owasp-java": "OWASP Java",
+  "owasp-python": "OWASP Python",
+  "benchproctor-js-ts": "BenchProctor JS/TS",
+  "benchproctor-go": "BenchProctor Go",
+  "benchproctor-rust": "BenchProctor Rust",
+  "benchproctor-python": "BenchProctor Python",
+  "juliet-c-cpp": "Juliet C/C++",
+  "snyk-vulnbench": "Snyk VulnBench",
+  "nyx-corpus": "Nyx corpus",
+  "cve-replay": "CVE replay",
+};
+/** A dataset's name short enough for a chart row. */
+export const shortTitle = (d: { id: string; title: string }) => SHORT_TITLE[d.id] ?? d.title.replace(/\s*\(.*\)\s*$/, "");
+
+/** Readable names for the harness's weakness classes. */
+export const CATEGORY_LABELS: Record<string, string> = {
+  auth: "Authentication",
+  buffer_overflow: "Buffer overflow",
+  cmdi: "Command injection",
+  codeinj: "Code injection",
+  data_exfil: "Data exfiltration",
+  deserial: "Unsafe deserialization",
+  format_string: "Format string",
+  insecure_config: "Insecure configuration",
+  intoverflow: "Integer overflow",
+  ldapi: "LDAP injection",
+  memory_safety: "Memory safety",
+  null_deref: "Null dereference",
+  path_traversal: "Path traversal",
+  prototype_pollution: "Prototype pollution",
+  redirect: "Open redirect",
+  resource: "Resource exhaustion",
+  "safe-control": "Safe controls",
+  secrets: "Hard-coded secrets",
+  securecookie: "Insecure cookie",
+  sqli: "SQL injection",
+  ssrf: "Server-side request forgery",
+  trustbound: "Trust boundary",
+  weakcipher: "Weak cipher",
+  weakhash: "Weak hash",
+  weakrand: "Weak randomness",
+  xpathi: "XPath injection",
+  xss: "Cross-site scripting",
+  xxe: "XML external entities",
+};
+
+/** A ratio as "4.1×"; below 1 it is shown inverted, so 0.5 reads "2.0×" (slower). */
+export function fmtFactor(x: number): string {
+  if (x >= 1) return `${x >= 10 ? Math.round(x) : x.toFixed(1)}×`;
+  return `${(1 / x).toFixed(1)}×`;
+}

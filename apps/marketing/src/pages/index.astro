@@ -2,20 +2,12 @@
 import Page from "../layouts/Page.astro";
 import CodeSnippet from "../components/CodeSnippet.astro";
 import Screen from "../components/Screen.astro";
-import { latestStableRuns } from "../lib/data";
+import Standing from "../components/Standing";
+import { benchmarkIndex } from "../lib/data";
 import { NYX, NYCTOS, GITHUB, siteUrl } from "@getnyx/config";
-import { fmtRate } from "@getnyx/ui/react";
 
 const bench = siteUrl("benchmark", import.meta.env);
 const demo = siteUrl("demo", import.meta.env);
-
-// Third-party datasets only; the first-party corpus is on the benchmark site.
-const rows = latestStableRuns()
-  .filter((r) => !r.dataset.first_party)
-  .map((r) => {
-    const f1 = (id: string) => r.scanners.find((s) => s.id === id)?.metrics.overall.f1 ?? null;
-    return { run: r.run_id, title: r.dataset.title, cases: r.dataset.case_count, nyx: f1("nyx"), opengrep: f1("opengrep"), semgrep: f1("semgrep") };
-  });
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -86,30 +78,14 @@ const jsonLd = {
   </section>
 
   <section class="nx-container py-10">
-    <h2 class="nx-h2">How it compares</h2>
-    <p class="mt-2 max-w-3xl text-fg-2">
-      F1 on third-party test suites, from the newest published runs. Same machine, pinned versions and rules.
-      The <a class="nx-link" href={bench}>benchmark site</a> has precision, recall, timings, Nyx's nightly build and every case.
-    </p>
-    {rows.length > 0 ? (
-      <div class="nx-table-wrap mt-4 max-w-3xl">
-        <table class="nx-table">
-          <thead><tr><th>Dataset</th><th class="num">Nyx {NYX.version}</th><th class="num">OpenGrep</th><th class="num">Semgrep CE</th></tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr>
-                <th scope="row"><a class="no-underline hover:underline" href={`${bench}/runs/${r.run}`}>{r.title}</a></th>
-                <td class="num font-semibold">{fmtRate(r.nyx)}</td>
-                <td class="num">{fmtRate(r.opengrep)}</td>
-                <td class="num">{fmtRate(r.semgrep)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    ) : (
-      <p class="mt-4 text-muted">No runs published yet.</p>
-    )}
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+      <h2 class="nx-h2">How it compares</h2>
+      <a class="nx-link text-sm" href={bench}>All results on the benchmark site</a>
+    </div>
+    <p class="mt-2 max-w-3xl text-fg-2">Nyx against open-source scanners on independent test suites, F1 per suite. Further right is better.</p>
+    <div class="mt-6">
+      <Standing index={benchmarkIndex} bench={bench} />
+    </div>
   </section>
 
   <section class="nx-container grid gap-10 py-10 lg:grid-cols-2">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boards, filterCases, history, latestPerDataset, rank, type BenchmarkIndex } from "../src";
+import { boards, filterCases, fmtFactor, history, latestPerDataset, rank, standing, type BenchmarkIndex } from "../src";
 import { loadCases, loadIndex, loadRun } from "../src/node";
 
 const index = loadIndex();
@@ -38,6 +38,19 @@ describe("benchmark client", () => {
     const run = index.runs[0]!;
     const h = history(index, run.dataset.id, run.channel, "f1");
     expect([...h.keys()].length).toBe(run.scanners.length);
+  });
+  it("summarises where Nyx stands", () => {
+    const s = standing(index);
+    expect(s.datasets.every((d) => !d.dataset.first_party)).toBe(true);
+    for (const d of s.datasets) {
+      expect(d.rank).toBeGreaterThanOrEqual(1);
+      expect(d.rank).toBeLessThanOrEqual(d.field);
+      expect(d.entries[0]).toBe(d.nyx);
+    }
+    expect(s.first).toBe(s.datasets.filter((d) => d.rank === 1 && d.nyx.value !== null).length);
+    expect(standing(index, { firstParty: true }).datasets.length).toBeGreaterThanOrEqual(s.datasets.length);
+    expect(fmtFactor(4.12)).toBe("4.1×");
+    expect(fmtFactor(0.5)).toBe("2.0×");
   });
   it("refuses run ids that could escape the data directory", () => {
     expect(() => loadRun("../../etc")).toThrow();

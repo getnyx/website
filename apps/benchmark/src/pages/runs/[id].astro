@@ -3,8 +3,8 @@ import Page from "../../layouts/Page.astro";
 import ScannerTable from "../../components/ScannerTable.astro";
 import BreakdownTable from "../../components/BreakdownTable.astro";
 import CaseExplorer from "../../components/CaseExplorer";
-import { CopyButton, BarChart, fmtRate, fmtSeconds, fmtBytes, fmtInt, fmtDate, shortSha } from "@getnyx/ui/react";
-import { githubRunUrl } from "@getnyx/benchmark-client";
+import { CopyButton, fmtRate, fmtSeconds, fmtBytes, fmtInt, fmtDate, shortSha } from "@getnyx/ui/react";
+import { githubRunUrl, CATEGORY_LABELS } from "@getnyx/benchmark-client";
 import { allRuns, run as loadRun, provenance, fileHref } from "../../lib/data";
 import { reproduceCommands } from "../../lib/reproduce";
 import { GITHUB, siteUrl } from "@getnyx/config";
@@ -50,7 +50,6 @@ const jsonLd = {
     { "@type": "DataDownload", encodingFormat: "application/json", contentUrl: `${base}${fileHref(run.run_id, run.files.cases)}` },
   ],
 };
-const f1Bars = run.scanners.map((s) => ({ label: s.name, value: s.metrics.overall.f1 }));
 ---
 <Page title={title} description={description} path={`/runs/${run.run_id}`} jsonLd={jsonLd}>
   <article class="nx-container py-10">
@@ -77,9 +76,6 @@ const f1Bars = run.scanners.map((s) => ({ label: s.name, value: s.metrics.overal
     <section class="mt-10" aria-labelledby="results">
       <h2 id="results" class="nx-h2">Results</h2>
       <div class="mt-4"><ScannerTable run={run} /></div>
-      <div class="mt-6 max-w-2xl">
-        <BarChart bars={f1Bars} title={`F1 on ${ds.title}`} />
-      </div>
       <p class="nx-hint mt-3">Scoring: {ds.scoring}</p>
     </section>
 
@@ -97,7 +93,7 @@ const f1Bars = run.scanners.map((s) => ({ label: s.name, value: s.metrics.overal
     <section class="mt-10" aria-labelledby="breakdowns">
       <h2 id="breakdowns" class="nx-h2">Breakdowns</h2>
       <div class="mt-4 grid gap-8">
-        <BreakdownTable run={run} by="by_category" caption="By weakness class. Safe cases count toward the false-positive rate of the class they test." />
+        <BreakdownTable run={run} by="by_category" labels={CATEGORY_LABELS} caption="By weakness class. Safe cases count toward the false-positive rate of the class they test." />
         {languages.length > 1 && <BreakdownTable run={run} by="by_language" caption="By language." />}
         {suites.length > 1 && <BreakdownTable run={run} by="by_suite" caption="By suite within the dataset." />}
       </div>
