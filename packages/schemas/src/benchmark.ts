@@ -175,6 +175,8 @@ export const indexScanner = z.object({
   id: z.string(),
   name: z.string(),
   version: z.string(),
+  /** Source commit of the scanner build, when known (nightly builds report the last release's version). */
+  commit: sha.nullable().optional(),
   status: z.enum(["ok", "partial", "failed"]),
   metrics,
   scan_seconds_median: z.number().nullable(),

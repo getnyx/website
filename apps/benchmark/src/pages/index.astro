@@ -2,7 +2,7 @@
 import Page from "../layouts/Page.astro";
 import Leaderboard from "../components/Leaderboard";
 import { index, datasetSummaries } from "../lib/data";
-import { GITHUB, siteUrl } from "@getnyx/config";
+import { siteUrl } from "@getnyx/config";
 import { fmtDate } from "@getnyx/ui/react";
 const idx = index();
 const datasets = datasetSummaries();
@@ -13,59 +13,41 @@ const jsonLd = {
   "@context": "https://schema.org",
   "@type": "DataCatalog",
   name: "Nyx benchmark results",
-  description: "Published benchmark runs comparing Nyx, OpenGrep and Semgrep CE on public and first-party datasets.",
+  description: "Benchmark runs comparing Nyx, OpenGrep and Semgrep CE on public and first-party datasets.",
   url: siteUrl("benchmark", import.meta.env) + "/",
   creator: { "@type": "Organization", name: "Nyx project", url: marketing },
   dataset: datasets.map((d) => ({ "@type": "Dataset", name: d.title, url: `${siteUrl("benchmark", import.meta.env)}/datasets/${d.id}` })),
 };
 ---
-<Page title="Nyx benchmark leaderboard: Nyx vs OpenGrep vs Semgrep CE" description="Precision, recall, F1, false-positive rate, scan time and memory for Nyx, OpenGrep and Semgrep CE on OWASP Benchmark Java, BenchProctor and other pinned datasets." path="/" jsonLd={jsonLd}>
-  <section class="nx-container py-10">
-    <p class="nx-eyebrow">Benchmarks</p>
-    <h1 class="nx-display mt-2 text-4xl">How Nyx, OpenGrep and Semgrep CE score on the same code</h1>
-    <p class="text-fg-2 mt-4 max-w-3xl text-lg">
-      Each run scans a pinned dataset with pinned scanner builds and rules, then scores every finding against the dataset's own answer key.
-      Every number links to the run that produced it, with raw findings to download.
+<Page title="Nyx benchmarks: Nyx, OpenGrep and Semgrep CE on the same datasets" description="Precision, recall, F1, false-positive rate, scan time and memory for Nyx (release and nightly), OpenGrep and Semgrep CE on OWASP Benchmark Java, BenchProctor and other pinned datasets." path="/" jsonLd={jsonLd}>
+  <section class="nx-container pt-10 pb-6">
+    <h1 class="nx-h1">Benchmarks</h1>
+    <p class="mt-3 max-w-3xl text-fg-2">
+      Nyx, OpenGrep and Semgrep CE scan the same pinned datasets and every finding is scored against the dataset's own answer key.
+      Each table shows the latest Nyx release next to Nyx built from <code>master</code>.
+      Every number links to the run behind it, raw findings included.
     </p>
-    {latest && <p class="text-muted mt-3 text-sm">Newest run: {fmtDate(latest.created_at)}. {idx.runs.length} runs published.</p>}
     {!anyActions && (
-      <div class="nx-panel mt-6 max-w-3xl p-4 text-sm">
-        <p class="font-semibold">These are local reference runs.</p>
-        <p class="text-fg-2 mt-1">
-          The runs below were produced with the same harness in a development container, not by the scheduled GitHub Actions workflow.
-          Accuracy numbers are exact for the pinned inputs; timings and memory are indicative only. Runs from the
-          <a class="nx-link" href={GITHUB.benchmarks}>getnyx/benchmarks</a> workflow will link to their Actions logs.
-        </p>
-      </div>
+      <p class="mt-4 max-w-3xl rounded border border-line bg-bg-2 px-3 py-2 text-sm text-fg-2">
+        These are reference runs made with the harness on a development machine, not by the scheduled workflow.
+        Accuracy is exact for the pinned inputs; times and memory are only indicative.
+        {latest && <> Newest: {fmtDate(latest.created_at)}.</>}
+      </p>
     )}
   </section>
 
-  <section class="nx-container" aria-labelledby="lb">
-    <h2 id="lb" class="sr-only">Leaderboard</h2>
+  <section class="nx-container" aria-label="Leaderboard">
     <Leaderboard client:load index={idx} />
   </section>
 
   <section class="nx-container py-12" aria-labelledby="read">
-    <h2 id="read" class="text-2xl font-semibold">Reading these results</h2>
-    <ul class="text-fg-2 mt-4 grid max-w-3xl list-disc gap-2 pl-5">
-      <li><strong>Third-party datasets</strong> (OWASP Benchmark, BenchProctor) are written and scored by people outside the Nyx project. They are the fairest comparison here.</li>
-      <li><strong>First-party datasets</strong> are maintained in the Nyx repository and were built while developing Nyx. Nyx is expected to do well on them; they are shown for regression tracking, not as evidence of superiority.</li>
-      <li>OpenGrep runs the <a class="nx-link" href="https://github.com/opengrep/opengrep-rules">opengrep-rules</a> repository and Semgrep CE runs <a class="nx-link" href="https://github.com/semgrep/semgrep-rules">semgrep-rules</a>, each pinned to a commit. Results depend on those rules as much as on the engines.</li>
-      <li>Semgrep CE does single-function taint analysis; cross-file analysis is part of the commercial Semgrep Code product, which is not measured here.</li>
-      <li>See the <a class="nx-link" href="/methodology">methodology</a> for scoring rules and known limitations.</li>
-    </ul>
-  </section>
-
-  <section class="nx-container pb-12" aria-labelledby="ds">
-    <h2 id="ds" class="text-2xl font-semibold">Datasets</h2>
-    <ul class="mt-4 grid gap-4 sm:grid-cols-2">
-      {datasets.map((d) => (
-        <li class="nx-panel p-4">
-          <a class="nx-link font-semibold" href={`/datasets/${d.id}`}>{d.title}</a>
-          {d.first_party && <span class="nx-badge ml-2">first-party</span>}
-          <p class="text-muted mt-1 text-sm">{d.runs.length === 1 ? "1 run" : `${d.runs.length} runs`}, newest {fmtDate(d.runs[0]!.created_at)}</p>
-        </li>
-      ))}
+    <h2 id="read" class="nx-h2">Before you read too much into it</h2>
+    <ul class="mt-3 grid max-w-3xl list-disc gap-2 pl-5 text-fg-2">
+      <li>OWASP Benchmark and BenchProctor are written and scored by people outside the project. They are the fair comparison.</li>
+      <li>The first-party corpus lives in the Nyx repository and was built alongside Nyx. Nyx should do well on it; it is here to catch regressions.</li>
+      <li>OpenGrep runs <a class="nx-link" href="https://github.com/opengrep/opengrep-rules">opengrep-rules</a> and Semgrep CE runs <a class="nx-link" href="https://github.com/semgrep/semgrep-rules">semgrep-rules</a>, each pinned. Their scores depend on those rules as much as on the engines.</li>
+      <li>Semgrep CE only follows taint within a function. Semgrep's paid cross-file analysis is not measured.</li>
+      <li>Scoring rules and known problems are in the <a class="nx-link" href="/methodology">methodology</a>. To rerun any of this, see <a class="nx-link" href="/reproduce">reproduce</a>.</li>
     </ul>
   </section>
 </Page>

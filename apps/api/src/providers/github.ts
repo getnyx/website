@@ -53,7 +53,7 @@ export class GitHubActionsProvider implements ScanProvider {
     const url = `${API}/repos/${this.repo}/actions/workflows/${this.workflow}/dispatches`;
     const body = JSON.stringify({
       ref: this.env.GITHUB_REF ?? "main",
-      inputs: { job_id: job.id, target: job.target, preset: job.preset },
+      inputs: { job_id: job.id, repository: job.repository, commit: job.commit_sha },
       return_run_details: true,
     });
     let last = "no attempt";
@@ -97,8 +97,8 @@ export class GitHubActionsProvider implements ScanProvider {
     const res = await this.fetcher(url, { headers: this.headers() });
     if (!res.ok) throw new Error(`GitHub run lookup failed (HTTP ${res.status})`);
     const body = (await res.json()) as { workflow_runs?: Run[] };
-    // demo-scan.yml sets run-name "demo-scan <job_id> <target>", and job ids are unique UUIDs.
-    const run = (body.workflow_runs ?? []).find((r) => r.display_title === `demo-scan ${job.id} ${job.target}`);
+    // demo-scan.yml sets run-name "demo-scan <job_id> <repository>", and job ids are unique UUIDs.
+    const run = (body.workflow_runs ?? []).find((r) => r.display_title.startsWith(`demo-scan ${job.id} `));
     if (!run) return null;
     return this.toObservation(run);
   }
@@ -106,8 +106,8 @@ export class GitHubActionsProvider implements ScanProvider {
   private toObservation(run: Run): Observation {
     const base = { runId: String(run.id), runUrl: run.html_url };
     if (run.status !== "completed") return { ...base, status: run.status === "in_progress" ? "running" : "dispatched", detail: `GitHub reports ${run.status}` };
-    // The callback carries the result; a finished run without one means the scan failed.
-    if (run.conclusion === "success") return { ...base, status: "running", detail: "run finished; waiting for its signed result" };
+    // The callback carries the summary; a finished run without one means the scan failed.
+    if (run.conclusion === "success") return { ...base, status: "running", detail: "run finished; waiting for its signed callback" };
     if (run.conclusion === "cancelled") return { ...base, status: "cancelled", detail: "run was cancelled" };
     return { ...base, status: "failed", detail: `run concluded ${run.conclusion ?? "without a conclusion"}` };
   }

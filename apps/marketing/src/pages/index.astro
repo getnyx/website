@@ -1,245 +1,139 @@
 ---
 import Page from "../layouts/Page.astro";
-import Section from "../components/Section.astro";
 import CodeSnippet from "../components/CodeSnippet.astro";
-import BenchmarkTable from "../components/BenchmarkTable.astro";
-import Trace from "../components/Trace.astro";
-import { CompareChart, type CompareRun } from "../components/CompareChart";
-import { latestStableRuns, demoResultFor } from "../lib/data";
-import { highlights, headline } from "../lib/highlights";
-import { languages } from "../lib/languages";
+import { Image } from "astro:assets";
+import serve from "../assets/screens/serve-finding-detail.png";
+import { latestStableRuns } from "../lib/data";
 import { NYX, NYCTOS, GITHUB, siteUrl } from "@getnyx/config";
-import { fmtRate, fmtInt } from "@getnyx/ui/react";
+import { fmtRate } from "@getnyx/ui/react";
 
-const runs = latestStableRuns();
-const hl = highlights(runs);
-const head = headline(hl);
 const bench = siteUrl("benchmark", import.meta.env);
 const demo = siteUrl("demo", import.meta.env);
-const compareRuns: CompareRun[] = runs.map((r) => ({
-  run_id: r.run_id,
-  dataset: r.dataset.title,
-  first_party: r.dataset.first_party,
-  scanners: r.scanners.map((s) => ({
-    name: s.name,
-    version: s.version,
-    metrics: {
-      precision: s.metrics.overall.precision,
-      recall: s.metrics.overall.recall,
-      f1: s.metrics.overall.f1,
-      fpr: s.metrics.overall.fpr,
-    },
-  })),
-}));
-const juice = demoResultFor("juice-shop");
-const langs = languages();
-const totalCases = runs.reduce((n, r) => n + r.dataset.case_count, 0);
 
-const jsonLd = [
-  {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: "GetNyx",
-    url: "https://getnyx.io",
-    logo: "https://getnyx.io/favicon-180.png",
-    sameAs: [GITHUB.org],
-  },
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: "Nyx",
-    applicationCategory: "SecurityApplication",
-    operatingSystem: "Linux, macOS, Windows",
-    softwareVersion: NYX.version,
-    license: "https://spdx.org/licenses/GPL-3.0-or-later.html",
-    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-    url: "https://getnyx.io/nyx",
-    downloadUrl: NYX.releases,
-  },
-];
+// Third-party datasets only; the first-party corpus is on the benchmark site.
+const rows = latestStableRuns()
+  .filter((r) => !r.dataset.first_party)
+  .map((r) => {
+    const f1 = (id: string) => r.scanners.find((s) => s.id === id)?.metrics.overall.f1 ?? null;
+    return { run: r.run_id, title: r.dataset.title, cases: r.dataset.case_count, nyx: f1("nyx"), opengrep: f1("opengrep"), semgrep: f1("semgrep") };
+  });
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Nyx",
+  applicationCategory: "SecurityApplication",
+  operatingSystem: "Linux, macOS, Windows",
+  softwareVersion: NYX.version,
+  license: "https://spdx.org/licenses/GPL-3.0-or-later.html",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  url: "https://getnyx.io/",
+  downloadUrl: NYX.releases,
+};
 ---
 <Page
-  title="Nyx: open-source static analysis that follows untrusted input | GetNyx"
-  description="Nyx is an open-source, local-first static analyzer for Python, JavaScript, TypeScript, Go, Java, PHP, Ruby and Rust. It traces untrusted input across files to the sink, with reproducible benchmarks."
+  title="Nyx: a local-first security scanner"
+  description={`Nyx scans your repository for injection, SSRF, path traversal and other bugs by following untrusted input across files, and lets you triage in a local browser UI. ${NYX.license}, no account.`}
   path="/"
   jsonLd={jsonLd}
 >
-  <!-- Hero -->
-  <section class="border-b border-line">
-    <div class="nx-container grid gap-12 py-16 sm:py-24 lg:grid-cols-[1.1fr_1fr] lg:items-center">
-      <div>
-        <p class="nx-eyebrow">Nyx {NYX.version} · open source · runs locally</p>
-        <h1 class="nx-display mt-3 text-4xl leading-tight sm:text-5xl lg:text-6xl">{head.title}</h1>
-        <p class="mt-6 max-w-xl text-lg text-fg-2">
-          Nyx is a static analyzer that tracks untrusted input across functions and files until it reaches a dangerous sink,
-          and shows you every step it took. It runs on your machine or CI runner, needs no account, and is licensed under {NYX.license}.
-        </p>
-        <div class="mt-8 flex flex-wrap gap-3">
-          <a class="nx-btn nx-btn-primary" href="/download">Install Nyx</a>
-          <a class="nx-btn nx-btn-secondary" href={demo}>Explore real findings</a>
-          <a class="nx-btn nx-btn-ghost" href={bench}>See the benchmarks</a>
-        </div>
-        <div class="mt-8 max-w-xl">
-          <CodeSnippet code={`${NYX.install}\nnyx scan .`} />
-        </div>
+  <section class="nx-container pt-12 pb-10">
+    <div class="max-w-3xl">
+      <h1 class="nx-h1">Nyx is a local-first security scanner</h1>
+      <p class="mt-4 text-lg text-fg-2">
+        It follows untrusted input through your code, across functions and files, and reports where it reaches something dangerous.
+        Scan from the terminal or triage in a browser UI on your own machine. No cloud, no account.
+      </p>
+      <div class="mt-6 flex flex-wrap gap-2">
+        <a class="nx-btn nx-btn-primary" href="/download">Install</a>
+        <a class="nx-btn nx-btn-secondary" href={demo}>Try it on a GitHub repo</a>
+        <a class="nx-btn nx-btn-ghost" href="/docs/nyx/quickstart">Quick start</a>
       </div>
-      <div>
-        <Trace result={juice} findingId="taint-5-2-21-4d11085d40437ffc-u" />
+    </div>
+    <figure class="mt-10">
+      <Image
+        src={serve}
+        alt="A high-severity finding in nyx serve: a path from the request body reaches readFile, shown as a two-step flow from source to sink."
+        widths={[800, 1200, 1800]}
+        sizes="(min-width: 1152px) 1088px, 100vw"
+        class="w-full rounded-lg"
+        loading="eager"
+      />
+      <figcaption class="mt-2 text-sm text-muted"><code>nyx serve</code> showing one finding and the path it took. <a class="nx-link" href={demo}>Open the same UI on a real repository</a>.</figcaption>
+    </figure>
+  </section>
+
+  <section class="nx-container grid gap-10 py-10 lg:grid-cols-2">
+    <div>
+      <h2 class="nx-h2">What it finds</h2>
+      <ul class="mt-3 space-y-3 text-fg-2">
+        <li><strong class="text-fg">Injection across files.</strong> A handler passes a search term to a database helper in another file. Nyx follows the value into the query and shows each step.</li>
+        <li><strong class="text-fg">Missing ownership checks.</strong> A handler updates a record by id. Nyx flags paths where it finds no check that the signed-in user may edit it.</li>
+        <li><strong class="text-fg">Resource mistakes.</strong> An error branch closes a file and then falls through to cleanup that closes it again.</li>
+      </ul>
+      <p class="mt-4 text-sm text-muted">
+        Stable for {NYX.stableLanguages.join(", ")}. {NYX.previewLanguages.join(" and ")} are in preview.
+        <a class="nx-link" href="/docs/nyx/language-maturity">What each language covers</a>
+      </p>
+    </div>
+    <div>
+      <h2 class="nx-h2">Run it</h2>
+      <div class="mt-3 grid gap-3">
+        <CodeSnippet code={`cargo binstall ${NYX.crate}\nnyx scan .`} />
+        <CodeSnippet title="Browser UI" code="nyx serve ." />
       </div>
+      <p class="mt-3 text-sm text-muted"><code>nyx serve</code> opens on <code>127.0.0.1:9700</code>. Prebuilt binaries for Linux, macOS and Windows are on the <a class="nx-link" href="/download">download page</a>.</p>
     </div>
   </section>
 
-  <!-- Benchmark highlights -->
-  <Section
-    id="benchmarks"
-    eyebrow="Published benchmarks"
-    title="Measured against Semgrep CE and OpenGrep, in public"
-    intro={`Every number on this page comes from a published benchmark run: ${fmtInt(totalCases)} scored test cases across ${runs.length} dataset${runs.length === 1 ? "" : "s"}, pinned scanner versions, pinned rules, and the raw findings available to download.`}
-  >
-    {hl.length > 0 ? (
-      <ul class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {hl.map((h) => (
-          <li class="nx-panel p-5">
-            <p class="text-sm text-muted">{h.run.dataset.title}{h.run.dataset.first_party && " · first-party"}</p>
-            <p class="mt-3 flex items-baseline gap-3">
-              <span class="nx-display text-3xl">{fmtRate(h.nyx.metrics.overall.f1)}</span>
-              <span class="text-sm text-fg-2">Nyx F1</span>
-            </p>
-            <p class="mt-1 text-sm text-fg-2">
-              {h.bestOther ? `vs ${fmtRate(h.bestOther.metrics.overall.f1)} for ${h.bestOther.name}, the best of the others.` : ""}
-            </p>
-            <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-              <dt class="text-muted">Recall</dt><dd class="text-right tabular-nums">{fmtRate(h.nyx.metrics.overall.recall)}</dd>
-              <dt class="text-muted">Precision</dt><dd class="text-right tabular-nums">{fmtRate(h.nyx.metrics.overall.precision)}</dd>
-              <dt class="text-muted">False positives</dt><dd class="text-right tabular-nums">{fmtInt(h.nyx.metrics.overall.fp)}{h.bestOther && <span class="text-muted"> vs {fmtInt(h.bestOther.metrics.overall.fp)}</span>}</dd>
-            </dl>
-            <a class="nx-link mt-4 inline-block text-sm" href={`${bench}/runs/${h.run.run_id}`}>Open run</a>
-          </li>
-        ))}
-      </ul>
+  <section class="nx-container py-10">
+    <h2 class="nx-h2">How it compares</h2>
+    <p class="mt-2 max-w-3xl text-fg-2">
+      F1 on third-party test suites, from the newest published runs. Same machine, pinned versions and rules.
+      The <a class="nx-link" href={bench}>benchmark site</a> has precision, recall, timings, Nyx's nightly build and every case.
+    </p>
+    {rows.length > 0 ? (
+      <div class="nx-table-wrap mt-4 max-w-3xl">
+        <table class="nx-table">
+          <thead><tr><th>Dataset</th><th class="num">Nyx {NYX.version}</th><th class="num">OpenGrep</th><th class="num">Semgrep CE</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr>
+                <th scope="row"><a class="no-underline hover:underline" href={`${bench}/runs/${r.run}`}>{r.title}</a></th>
+                <td class="num font-semibold">{fmtRate(r.nyx)}</td>
+                <td class="num">{fmtRate(r.opengrep)}</td>
+                <td class="num">{fmtRate(r.semgrep)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     ) : (
-      <p class="text-fg-2">No benchmark run has been published yet.</p>
+      <p class="mt-4 text-muted">No runs published yet.</p>
     )}
-    <div class="mt-10 grid gap-8 lg:grid-cols-2">
-      <CompareChart client:visible runs={compareRuns} />
-      <div class="text-fg-2">
-        <h3 class="text-lg font-semibold text-fg">How to read this</h3>
-        <ul class="mt-3 list-disc space-y-2 pl-5">
-          <li>Every scanner sees the same files on the same machine, one at a time. Semgrep CE runs the pinned public <code>semgrep-rules</code> repository rather than the hosted Registry, and OpenGrep runs the pinned <code>opengrep-rules</code> repository.</li>
-          <li>A case counts as detected only when a finding lands on its file and matches its weakness class, so a lucky hit of the wrong kind does not score.</li>
-          <li>Where Nyx loses, it shows. Categories with zero detections are listed on each run.</li>
-          <li>Nyx's own corpus is marked first-party and never used for the headline.</li>
-        </ul>
-        <p class="mt-4"><a class="nx-link" href="/benchmarks">Methodology and caveats</a></p>
-      </div>
-    </div>
-    {runs.slice(0, 1).map((r) => (
-      <details class="mt-8">
-        <summary class="cursor-pointer text-fg-2">Full table for {r.dataset.title}</summary>
-        <div class="mt-4"><BenchmarkTable run={r} /></div>
-      </details>
-    ))}
-  </Section>
+  </section>
 
-  <!-- Architecture -->
-  <Section
-    id="how"
-    tone="raised"
-    eyebrow="How it works"
-    title="Two passes, real dataflow, explicit limits"
-    intro="Nyx parses each file with tree-sitter, builds a control-flow graph in SSA form, and summarizes every function at its boundary. A second pass replays each file with those summaries, so taint follows calls across files and languages."
-  >
-    <ol class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-      <li class="nx-panel p-5">
-        <p class="nx-eyebrow">Pass 1</p>
-        <h3 class="mt-2 font-semibold">Parse and summarize</h3>
-        <p class="mt-2 text-sm text-fg-2">Tree-sitter, control-flow graph, SSA. Each function gets a summary of the sources it reads, the sinks it reaches and the taint it strips.</p>
-      </li>
-      <li class="nx-panel p-5">
-        <p class="nx-eyebrow">Pass 2</p>
-        <h3 class="mt-2 font-semibold">Follow taint across files</h3>
-        <p class="mt-2 text-sm text-fg-2">A forward SSA worklist with one level of context-sensitive inlining, field-sensitive points-to and a fixed-point for recursive call groups.</p>
-      </li>
-      <li class="nx-panel p-5">
-        <p class="nx-eyebrow">Precision</p>
-        <h3 class="mt-2 font-semibold">Prune impossible paths</h3>
-        <p class="mt-2 text-sm text-fg-2">Abstract interpretation, constraint solving and symbolic execution drop flows that cannot happen, such as bounded integers or locked URL prefixes.</p>
-      </li>
-      <li class="nx-panel p-5">
-        <p class="nx-eyebrow">Evidence</p>
-        <h3 class="mt-2 font-semibold">Show every step</h3>
-        <p class="mt-2 text-sm text-fg-2">Findings carry source, path and sink. Where the engine hit a bound it says so on the finding, and an optional sandboxed check can test the flow.</p>
-      </li>
-    </ol>
-    <p class="mt-8"><a class="nx-link" href="/architecture">Read the architecture</a></p>
-  </Section>
-
-  <!-- Languages -->
-  <Section
-    id="languages"
-    eyebrow="Languages"
-    title={`${NYX.stableLanguages.length} stable languages, ${NYX.previewLanguages.length} in preview`}
-    intro="Stable languages have framework-aware sources and sinks and a scored test corpus. C and C++ are in preview, and the page for each says exactly what is covered."
-  >
-    <ul class="flex flex-wrap gap-2">
-      {langs.map((l) => (
-        <li>
-          <a href={`/languages/${l.slug}`} class="nx-badge px-3 py-1.5 text-sm no-underline hover:border-accent">
-            {l.name}{l.tier === "Preview" && <span class="text-muted"> · preview</span>}
-          </a>
-        </li>
-      ))}
-    </ul>
-  </Section>
-
-  <!-- Local first and CI -->
-  <Section id="local" tone="raised" eyebrow="Local-first" title="Your code stays where it is">
-    <div class="grid gap-10 lg:grid-cols-2">
-      <div class="space-y-4 text-fg-2">
-        <p>Nyx is a single binary. It scans on your laptop or CI runner and needs no account, server or API key. Verification events are written to a local log, and uploading them is not implemented.</p>
-        <p>An incremental SQLite index means a rescan only reanalyses files whose bytes or cross-file dependencies changed.</p>
-        <p><code>nyx serve</code> opens a local browser UI on <code>127.0.0.1</code> for triage, with flows, code and filters.</p>
-      </div>
-      <div class="space-y-4">
+  <section class="nx-container grid gap-10 py-10 lg:grid-cols-2">
+    <div>
+      <h2 class="nx-h2">In CI</h2>
+      <p class="mt-2 text-fg-2">The GitHub Action writes SARIF for code scanning. Anywhere else, the binary does the same.</p>
+      <div class="mt-3 grid gap-3">
         <CodeSnippet title="GitHub Actions" code={`- uses: ${NYX.actionRef}\n  with:\n    format: sarif\n    fail-on: HIGH\n    args: --no-verify`} />
         <CodeSnippet title="Any CI" code="nyx scan . --no-verify --format sarif --fail-on HIGH > nyx.sarif" />
-        <p class="text-sm text-muted">SARIF output works with GitHub code scanning and other SARIF viewers. <a class="nx-link" href="/docs/nyx/output">Output formats</a></p>
       </div>
     </div>
-  </Section>
-
-  <!-- Nyctos -->
-  <Section id="nyctos" eyebrow="Also from the Nyx project" title="Nyctos: local, live pentesting (early)">
-    <div class="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
-      <p class="text-lg text-fg-2">
-        Nyctos (until recently called {NYCTOS.formerName}) runs a live pentest against a development app you control. It reads the repository, runs Nyx over it, drives the local target with scoped probes, and only promotes a finding when it can attach evidence.
-        It is at version {NYCTOS.version} and early: expect rough edges and changing interfaces. It is licensed under {NYCTOS.license}.
+    <div>
+      <h2 class="nx-h2">Nyctos</h2>
+      <p class="mt-2 text-fg-2">
+        Nyctos is a second, much younger tool. It runs Nyx over a repository, then probes a development copy of the app you point it at,
+        and keeps a finding only when it has a request and response to show for it. Version {NYCTOS.version}; expect rough edges.
       </p>
-      <div class="flex flex-wrap items-start gap-3">
-        <a class="nx-btn nx-btn-secondary" href="/nyctos">About Nyctos</a>
-        <a class="nx-btn nx-btn-ghost" href="/docs/nyctos/quickstart">Quickstart</a>
-      </div>
+      <p class="mt-3"><a class="nx-link" href="/nyctos">More about Nyctos</a></p>
+      <h2 class="nx-h2 mt-8">Source</h2>
+      <p class="mt-2 text-fg-2">
+        Nyx is {NYX.license}. The scanner, the <a class="nx-link" href={GITHUB.benchmarks}>benchmark harness</a> and <a class="nx-link" href={GITHUB.website}>this site</a> are on GitHub.
+        Issues and pull requests are welcome at <a class="nx-link" href={GITHUB.nyx}>getnyx/nyx</a>.
+      </p>
     </div>
-  </Section>
-
-  <!-- Docs, open source, enterprise -->
-  <Section id="start" tone="raised" eyebrow="Get started" title="Install, read the docs, or talk to us">
-    <ul class="grid gap-4 md:grid-cols-3">
-      <li class="nx-panel flex flex-col p-6">
-        <h3 class="font-semibold">Install</h3>
-        <p class="mt-2 flex-1 text-sm text-fg-2">From crates.io with Cargo, as a prebuilt release binary, or as a GitHub Action.</p>
-        <a class="nx-link mt-4" href="/download">Download options</a>
-      </li>
-      <li class="nx-panel flex flex-col p-6">
-        <h3 class="font-semibold">Open source</h3>
-        <p class="mt-2 flex-1 text-sm text-fg-2">The scanner, the benchmark harness and this website are public. Issues and pull requests are welcome.</p>
-        <a class="nx-link mt-4" href={GITHUB.org}>github.com/getnyx</a>
-      </li>
-      <li class="nx-panel flex flex-col p-6">
-        <h3 class="font-semibold">Enterprise early access</h3>
-        <p class="mt-2 flex-1 text-sm text-fg-2">Running Nyx across many repositories? We are talking to a small number of teams about support and integration.</p>
-        <a class="nx-link mt-4" href="/enterprise">Ask about early access</a>
-      </li>
-    </ul>
-  </Section>
+  </section>
 </Page>

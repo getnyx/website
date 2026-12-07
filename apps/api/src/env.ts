@@ -18,9 +18,12 @@ export interface Env {
   TURNSTILE_SITE_KEY?: string;
   ALLOWED_ORIGINS?: string;
   MARKETING_URL?: string;
+  /** Origin of the demo site, for the links in scan responses. */
+  DEMO_URL?: string;
+  /** Largest repository GitHub may report, in MB, before a scan is refused. */
+  MAX_REPO_MB?: string;
   SCANS_PER_IP_PER_HOUR?: string;
   SCANS_PER_DAY?: string;
-  CONTACTS_PER_IP_PER_HOUR?: string;
   CACHE_TTL_HOURS?: string;
   JOB_TIMEOUT_MINUTES?: string;
   MAX_CONCURRENT_SCANS?: string;
@@ -50,10 +53,10 @@ export function limits(env: Env) {
   return {
     scansPerIpPerHour: int(env.SCANS_PER_IP_PER_HOUR, 3, 0, 100),
     scansPerDay: int(env.SCANS_PER_DAY, 50, 0, 10_000),
-    contactsPerIpPerHour: int(env.CONTACTS_PER_IP_PER_HOUR, 5, 0, 100),
     cacheTtlHours: int(env.CACHE_TTL_HOURS, 24 * 7, 0, 24 * 365),
     jobTimeoutMinutes: int(env.JOB_TIMEOUT_MINUTES, 20, 5, 120),
     maxConcurrentScans: int(env.MAX_CONCURRENT_SCANS, 2, 1, 20),
+    maxRepoMb: int(env.MAX_REPO_MB, 250, 1, 2000),
   };
 }
 

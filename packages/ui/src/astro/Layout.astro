@@ -11,14 +11,14 @@ interface Props extends HeadProps {
 const { current, product, bare = false, ...head } = Astro.props;
 ---
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
   <head>
     <BaseHead {...head} />
     <slot name="head" />
   </head>
   <body class="bg-bg text-fg">
     <SiteHeader current={current} product={product} />
-    <main id="main" tabindex="-1" class:list={[!bare && "pb-8"]}>
+    <main id="main" tabindex="-1" class:list={[!bare && "pb-16"]}>
       <slot />
     </main>
     <SiteFooter />

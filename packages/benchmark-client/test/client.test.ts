@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterCases, history, latestPerDataset, rank } from "../src";
+import { boards, filterCases, history, latestPerDataset, rank, type BenchmarkIndex } from "../src";
 import { loadCases, loadIndex, loadRun } from "../src/node";
 
 const index = loadIndex();
@@ -8,6 +8,16 @@ describe("benchmark client", () => {
   it("picks the newest run per dataset", () => {
     const latest = latestPerDataset(index, "stable");
     expect(new Set(latest.map((r) => r.dataset.id)).size).toBe(latest.length);
+  });
+  it("puts nightly Nyx beside the stable run", () => {
+    const base = index.runs.find((r) => r.channel === "stable")!;
+    const nightly = { ...base, run_id: base.run_id.replace("stable", "nightly"), channel: "nightly" as const, scanners: base.scanners.map((s) => ({ ...s, commit: "a".repeat(40) })) };
+    const merged: BenchmarkIndex = { ...index, runs: [nightly, ...index.runs] };
+    const b = boards(merged).find((x) => x.dataset.id === base.dataset.id)!;
+    expect(b.rows.filter((r) => r.nightly).map((r) => r.id)).toEqual(["nyx"]);
+    expect(b.rows.filter((r) => !r.nightly).length).toBe(base.scanners.length);
+    const onlyNightly = boards({ ...index, runs: [nightly] })[0]!;
+    expect(onlyNightly.rows.length).toBe(base.scanners.length);
   });
   it("ranks with nulls last and respects lower-is-better", () => {
     const m = (v: number | null) => ({ metrics: { tp: 0, fp: 0, tn: 0, fn: 0, errors: 0, cases: 0, precision: v, recall: v, f1: v, fpr: v, youden_j: v } });

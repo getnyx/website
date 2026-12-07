@@ -65,11 +65,10 @@ export type NavItem = { label: string; href: string; external?: boolean };
 
 export function primaryNav(env?: Record<string, string | undefined>): NavItem[] {
   return [
-    { label: "Nyx", href: `${siteUrl("marketing", env)}/nyx` },
-    { label: "Nyctos", href: `${siteUrl("marketing", env)}/nyctos` },
     { label: "Docs", href: `${siteUrl("marketing", env)}/docs` },
     { label: "Benchmarks", href: siteUrl("benchmark", env) },
     { label: "Demo", href: siteUrl("demo", env) },
+    { label: "Nyctos", href: `${siteUrl("marketing", env)}/nyctos` },
     { label: "Blog", href: `${siteUrl("marketing", env)}/blog` },
   ];
 }

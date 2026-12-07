@@ -17,17 +17,17 @@ const marketing = siteUrl("marketing", import.meta.env);
 const canonical = base + (path === "/" ? "/" : path.replace(/\/$/, ""));
 const links = [
   { href: "/", label: "Leaderboard" },
-  { href: "/runs", label: "All runs" },
+  { href: "/runs", label: "Runs" },
   { href: "/methodology", label: "Methodology" },
   { href: "/reproduce", label: "Reproduce" },
 ];
 const here = path === "/" ? "/" : "/" + path.split("/")[1];
 ---
-<Layout {...rest} canonical={canonical} image={`${marketing}/og/default.png`} current="Benchmarks" product="Benchmarks" siteName="Nyx benchmarks">
-  <nav aria-label="Benchmarks" class="border-b border-line">
-    <ul class="nx-container flex gap-1 overflow-x-auto py-2 text-sm">
+<Layout {...rest} canonical={canonical} image={`${marketing}/og/default.png`} current="Benchmarks" siteName="Nyx benchmarks">
+  <nav aria-label="Benchmarks" class="border-b border-line bg-bg-2">
+    <ul class="nx-container flex gap-1 overflow-x-auto py-1.5">
       {links.map((l) => (
-        <li><a href={l.href} aria-current={here === l.href ? "page" : undefined} class:list={["block rounded px-3 py-1.5 no-underline hover:text-fg", here === l.href ? "bg-surface-2 text-fg" : "text-muted"]}>{l.label}</a></li>
+        <li><a href={l.href} aria-current={here === l.href ? "page" : undefined} class:list={["nx-nav-link", here === l.href && "is-current"]}>{l.label}</a></li>
       ))}
     </ul>
   </nav>

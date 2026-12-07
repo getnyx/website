@@ -28,7 +28,7 @@ const jsonLd = {
 <Page title={`${post.data.title} | GetNyx blog`} description={metaDescription} path={`/blog/${post.id}`} type="article" published={iso} image={post.data.image} current="Blog" jsonLd={jsonLd}>
   <article class="nx-container max-w-3xl py-14">
     <p class="text-sm text-muted"><a class="nx-link" href="/blog">Blog</a> · <time datetime={iso.slice(0, 10)}>{fmtDate(iso)}</time></p>
-    <h1 class="nx-display mt-3 text-4xl leading-tight">{post.data.title}</h1>
+    <h1 class="nx-h1 mt-3">{post.data.title}</h1>
     <div class="nx-prose mt-10"><Content /></div>
     <nav aria-label="More posts" class="mt-14 flex justify-between gap-4 border-t border-line pt-6 text-sm">
       {older ? <a class="nx-link" href={`/blog/${older.id}`} rel="prev">← {older.data.title}</a> : <span></span>}

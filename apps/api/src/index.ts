@@ -19,7 +19,6 @@ export default {
         await env.DB.batch([
           env.DB.prepare("DELETE FROM idempotency WHERE created_at < ?1").bind(iso(day)),
           env.DB.prepare("DELETE FROM deliveries WHERE received_at < ?1").bind(iso(30 * day)),
-          env.DB.prepare("DELETE FROM contact_requests WHERE created_at < ?1").bind(iso(365 * day)),
         ]);
       })(),
     );

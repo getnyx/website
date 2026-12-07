@@ -12,8 +12,7 @@
   "scripts": { "test": "vitest run --passWithNoTests", "typecheck": "tsc -p ." },
   "peerDependencies": { "react": "^19", "astro": "*" },
   "dependencies": {
-    "@getnyx/config": "workspace:*",
-    "@fontsource/playfair-display": "5.3.1"
+    "@getnyx/config": "workspace:*"
   },
   "devDependencies": {
     "@testing-library/react": "16.3.3",

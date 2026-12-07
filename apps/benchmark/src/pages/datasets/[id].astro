@@ -18,17 +18,17 @@ const histories = channels.map((c) => ({ channel: c, series: history(index(), ds
 <Page title={`${ds.title}: Nyx, OpenGrep and Semgrep CE benchmark history`} description={`Results over time for ${ds.title} (${ds.case_count} cases): precision, recall, F1 and false-positive rate per scanner and release.`} path={`/datasets/${ds.id}`}>
   <section class="nx-container py-10">
     <nav aria-label="Breadcrumb" class="text-muted text-sm"><a class="nx-link" href="/">Leaderboard</a></nav>
-    <h1 class="nx-display mt-3 text-4xl">{ds.title}</h1>
+    <h1 class="nx-h1 mt-3">{ds.title}</h1>
     {ds.first_party && <p class="mt-2"><span class="nx-badge">first-party dataset</span> Maintained in the Nyx repository; shown for regression tracking.</p>}
     <p class="text-fg-2 mt-4 max-w-3xl">{ds.description}</p>
     <p class="text-muted mt-2 text-sm">Source: <a class="nx-link break-all" href={ds.upstream}>{ds.upstream}</a>. Licence: {ds.license}.</p>
 
-    <h2 class="mt-10 text-2xl font-semibold">Newest run</h2>
+    <h2 class="nx-h2 mt-10">Newest run</h2>
     <p class="text-muted mt-1 text-sm">{fmtDate(newest.created_at)}, {newest.channel} channel. <a class="nx-link" href={`/runs/${newest.run_id}`}>Full results, cases and downloads</a></p>
     {newest.label && <p class="nx-hint mt-1">{newest.label}</p>}
     <div class="mt-4"><ScannerTable run={newest} /></div>
 
-    <h2 class="mt-10 text-2xl font-semibold">History</h2>
+    <h2 class="nx-h2 mt-10">History</h2>
     {histories.map(({ channel, series }) => {
       const list = [...series.entries()];
       const points = list[0]?.[1].length ?? 0;

@@ -2,7 +2,6 @@
 import { primaryNav, siteUrl, GITHUB } from "@getnyx/config";
 import logo from "../assets/logo.png";
 import { Image } from "astro:assets";
-import { ThemeToggle } from "../react/ThemeToggle";
 
 interface Props {
   current?: string;
@@ -13,21 +12,21 @@ const { current, env = import.meta.env, product } = Astro.props;
 const nav = primaryNav(env);
 const home = siteUrl("marketing", env);
 ---
-<header class="sticky top-0 z-40 border-b border-line backdrop-blur" style="background: var(--nx-header)">
+<header class="nx-header">
   <a href="#main" class="nx-skip">Skip to content</a>
-  <div class="nx-container flex h-14 items-center gap-6">
-    <a href={home + "/"} class="flex items-center gap-2 font-semibold tracking-tight no-underline" aria-label="GetNyx home">
-      <Image src={logo} alt="" width={28} height={28} class="nx-logo" loading="eager" />
+  <div class="nx-container flex h-12 items-center gap-5">
+    <a href={home + "/"} class="flex items-center gap-2 font-semibold no-underline" aria-label="Nyx home">
+      <Image src={logo} alt="" width={22} height={22} class="nx-logo" loading="eager" />
       <span>Nyx</span>
-      {product && <span class="text-muted font-normal">/ {product}</span>}
+      {product && <span class="font-normal text-muted">{product}</span>}
     </a>
     <nav aria-label="Primary" class="hidden md:block">
-      <ul class="flex items-center gap-1 text-sm">
+      <ul class="flex items-center text-sm">
         {nav.map((item) => (
           <li>
             <a
               href={item.href}
-              class:list={["rounded px-3 py-2 no-underline hover:text-fg", current === item.label ? "text-fg" : "text-muted"]}
+              class:list={["nx-nav-link", current === item.label && "is-current"]}
               aria-current={current === item.label ? "page" : undefined}
             >
               {item.label}
@@ -36,20 +35,38 @@ const home = siteUrl("marketing", env);
         ))}
       </ul>
     </nav>
-    <div class="ml-auto flex items-center gap-2">
-      <ThemeToggle client:idle />
-      <a class="nx-btn nx-btn-secondary nx-btn-sm hidden sm:inline-flex" href={GITHUB.nyx}>GitHub</a>
+    <div class="ml-auto flex items-center gap-1">
+      <a class="nx-nav-link hidden sm:block" href={GITHUB.nyx}>GitHub</a>
+      <button type="button" class="nx-btn nx-btn-ghost nx-btn-sm" data-nx-theme aria-label="Switch to dark theme">Dark</button>
       <details class="relative md:hidden">
-        <summary class="nx-btn nx-btn-ghost nx-btn-sm list-none" aria-label="Open menu">Menu</summary>
-        <nav aria-label="Mobile" class="nx-panel absolute right-0 mt-2 w-56 p-2 shadow-lg">
+        <summary class="nx-btn nx-btn-ghost nx-btn-sm list-none">Menu</summary>
+        <nav aria-label="Mobile" class="nx-panel absolute right-0 mt-2 w-52 p-1">
           <ul>
             {nav.map((item) => (
-              <li><a href={item.href} class="block rounded px-3 py-2 no-underline hover:bg-surface-2">{item.label}</a></li>
+              <li><a href={item.href} class="block rounded px-3 py-2 text-sm no-underline hover:bg-bg-2">{item.label}</a></li>
             ))}
-            <li><a href={GITHUB.nyx} class="block rounded px-3 py-2 no-underline hover:bg-surface-2">GitHub</a></li>
+            <li><a href={GITHUB.nyx} class="block rounded px-3 py-2 text-sm no-underline hover:bg-bg-2">GitHub</a></li>
           </ul>
         </nav>
       </details>
     </div>
   </div>
 </header>
+<script is:inline>
+  (function () {
+    var b = document.querySelector("[data-nx-theme]");
+    if (!b) return;
+    function show() {
+      var next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      b.textContent = next === "dark" ? "Dark" : "Light";
+      b.setAttribute("aria-label", "Switch to " + next + " theme");
+    }
+    b.addEventListener("click", function () {
+      var next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem("nx-theme", next); } catch (e) {}
+      show();
+    });
+    show();
+  })();
+</script>

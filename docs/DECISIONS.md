@@ -4,8 +4,7 @@ Newest last. "Open" means it needs the owner's call.
 
 ## Content and claims
 
-1. **Headline claims are computed, not written.** The homepage and comparison
-   pages read benchmark numbers from `data/benchmarks` at build time. The
+1. **Headline claims are computed, not written.** The homepage reads benchmark numbers from `data/benchmarks` at build time. The
    suggested headline "Find more vulnerabilities. Report fewer false positives."
    is not used, because on the current local reference runs Nyx has lower F1 than
    OpenGrep and Semgrep CE on OWASP BenchmarkJava (0.672 against 0.746 and
@@ -18,17 +17,19 @@ Newest last. "Open" means it needs the owner's call.
 4. **Nyctos is presented as early-stage.** It is version 0.1.0; its page says so.
    "Nyx Agent" became Nyctos in copy, but install commands keep the published
    crate name `nyx-agent` so they still work.
-5. **Enterprise is early access only.** No prices, SLAs or features that do not
-   exist. The form collects interest.
+5. **No enterprise page and no contact form.** There was nothing to sell yet,
+   so the page and the form were removed rather than kept as placeholders. The
+   `contact_requests` table is dropped by migration 0003.
 6. **Benchmark numbers on the sites today are local reference runs** from a
    development container, labelled as such, with timings marked indicative.
    They are replaced by GitHub Actions runs once getnyx/benchmarks is live.
 
 ## Architecture
 
-7. **Static sites, separate API.** Marketing, benchmark and demo are prerendered
+7. **Static sites, separate API.** Marketing and benchmark are prerendered
    Astro (`output: "static"`) served as Workers static assets, so pages are
-   indexable, fast and independent of the API. SSR was not needed for any page.
+   indexable, fast and independent of the API. The demo's landing page is
+   static too; its worker only adds the per-scan Nyx.
 8. **Benchmark data ships with the site** under `/data` on benchmark.getnyx.io,
    refreshed through a reviewed pull request (`sync-benchmarks.yml`). The API's
    `/api/benchmarks` serves the same bundles from R2 for other consumers.
@@ -40,9 +41,13 @@ Newest last. "Open" means it needs the owner's call.
 11. **Dispatch asks GitHub for the run id** (`return_run_details`) and follows
     that run directly; the run-name lookup remains as a fallback.
 12. **SSE replays recorded events only.** No percentages, no estimated progress.
-13. **Triage is session-only** (`sessionStorage`), never sent to a server.
-14. **SARIF:** preloaded results offer Nyx's own SARIF file; live results offer a
-    SARIF converted from the demo result, labelled "converted".
+13. **The demo is Nyx's own UI.** Each scan is opened in a real `nyx serve`
+    (one Cloudflare Container per scan) instead of a copy of its screens, so
+    the demo shows exactly what a user gets. It is read-only: only `GET` and
+    `HEAD` reach Nyx, so triage and rescans are not available there.
+14. **Any public repository.** The allowlist of pinned training apps was
+    dropped. The API resolves the repository and commit through GitHub, refuses
+    private or oversized ones, and the workflow checks again.
 15. **D1 ids and secrets are filled during provisioning**, never committed; the
     deploy workflow refuses to deploy the API with placeholders.
 16. **Deploys are manual** (`workflow_dispatch`), production behind a GitHub
@@ -53,8 +58,9 @@ Newest last. "Open" means it needs the owner's call.
 
 ## Privacy and security
 
-19. **No analytics and no cookies.** Rate limiting keeps a keyed hash of the IP
-    for 24 hours; contact requests are kept 12 months.
+19. **No analytics.** The only cookie is the demo's `nyx_demo_scan`, which
+    names the scan being viewed. Rate limiting keeps a keyed hash of the IP for
+    24 hours.
 20. **Live scans ship disabled** in preview and production. Turning on public
     scans waits for the owner and, per the spec, confirmation that this use of
     GitHub-hosted runners fits GitHub's terms.
@@ -65,8 +71,8 @@ Newest last. "Open" means it needs the owner's call.
 
 22. **Contact address.** Copy uses the existing `contact@nyxsec.dev`. Switch
     when a getnyx.io mailbox exists (one constant in `packages/config`).
-23. **Contact notifications.** Requests are stored in D1 only. Options: Cloudflare
-    Email Routing `send_email` binding to forward each one, or check D1 by hand.
+23. **Demo hosting cost.** Containers need the Workers Paid plan and are billed
+    while a scan's Nyx is running. `max_instances` caps how many run at once.
 24. **Site code licence.** None chosen; MIT is the usual choice for a website.
 25. **Privacy notice and terms** are drafts written from what the code does.
     They need review by whoever is responsible for them legally.
@@ -78,7 +84,13 @@ Newest last. "Open" means it needs the owner's call.
     corpus, while Nyx's CHANGELOG says 100%. Worth checking which cases differ
     before the corpus numbers go public.
 28. **Upstream Nyx path bug.** Nyx 0.9.0 emitted some `pkg::path`-style file
-    paths in Juice Shop; the demo normalizer repairs them (4 paths) and says so
-    on the page. A fix belongs in getnyx/nyx.
+    paths in Juice Shop. The demo now shows Nyx's own output unchanged, so these
+    show as Nyx prints them. A fix belongs in getnyx/nyx.
 29. **The `getnyx` org move.** Links assume the repositories live at
     github.com/getnyx/*.
+30. **Light theme, system fonts.** The sites follow Nyx's own UI: the same
+    off-white background, dark green accent and system font stack, with no
+    serif display face and no theme toggle.
+31. **Nightly next to stable.** The leaderboard shows Nyx built from `master`
+    beside the latest release, so changes on `master` are visible before a
+    release. Nightly rows carry the commit they were built from.

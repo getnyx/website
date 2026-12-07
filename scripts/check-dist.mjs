@@ -36,8 +36,11 @@ for (const [app, origin] of Object.entries(APPS)) {
   const html = files.filter((f) => f.endsWith(".html"));
   const titles = new Map();
   const descs = new Map();
+  // Paths answered by the demo's worker rather than a file (apps/demo/worker/index.ts).
+  const routed = app === "demo" ? new Set(["/new"]) : new Set();
   const resolves = (path) => {
     const clean = decodeURIComponent(path.split(/[?#]/)[0]);
+    if (routed.has(clean)) return true;
     if (clean === "/" || clean === "") return existsSync(join(dist, "index.html"));
     const p = join(dist, clean);
     return existsSync(p) && statSync(p).isFile() ? true : existsSync(p + ".html") || existsSync(join(p, "index.html"));
@@ -85,7 +88,8 @@ for (const [app, origin] of Object.entries(APPS)) {
   }
   for (const [t, where] of titles) if (where.length > 1) warn(app, where.join(", "), `duplicate title "${t}"`);
   for (const [d, where] of descs) if (where.length > 1) warn(app, where.join(", "), `duplicate description "${d.slice(0, 60)}…"`);
-  for (const need of ["robots.txt", "sitemap-index.xml", "404.html"]) if (!existsSync(join(dist, need))) warn(app, need, "missing");
+  // The demo is one page plus scans opened in Nyx; it has no sitemap.
+  for (const need of app === "demo" ? ["robots.txt", "404.html"] : ["robots.txt", "sitemap-index.xml", "404.html"]) if (!existsSync(join(dist, need))) warn(app, need, "missing");
   console.log(`${app}: checked ${html.length} pages`);
 }
 

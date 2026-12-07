@@ -1,52 +1,30 @@
 ---
-import { siteUrl, GITHUB, NYX, NYCTOS } from "@getnyx/config";
+import { siteUrl, GITHUB, NYX, NYCTOS, CONTACT } from "@getnyx/config";
 interface Props { env?: Record<string, string | undefined> }
 const { env = import.meta.env } = Astro.props;
 const m = siteUrl("marketing", env);
-const cols = [
-  { title: "Nyx", links: [
-    { label: "Overview", href: `${m}/nyx` },
-    { label: "Install", href: `${m}/download` },
-    { label: "Documentation", href: `${m}/docs/nyx` },
-    { label: "Languages", href: `${m}/languages` },
-    { label: "Architecture", href: `${m}/architecture` },
-    { label: "Changelog", href: `${m}/changelog` },
-  ] },
-  { title: "Nyctos", links: [
-    { label: "Overview", href: `${m}/nyctos` },
-    { label: "Documentation", href: `${m}/docs/nyctos` },
-    { label: "GitHub", href: GITHUB.nyctos },
-  ] },
-  { title: "Research", links: [
-    { label: "Benchmarks", href: siteUrl("benchmark", env) },
-    { label: "Methodology", href: `${siteUrl("benchmark", env)}/methodology` },
-    { label: "Live demo", href: siteUrl("demo", env) },
-    { label: "Blog", href: `${m}/blog` },
-  ] },
-  { title: "Project", links: [
-    { label: "GitHub", href: GITHUB.org },
-    { label: "Security", href: `${m}/security` },
-    { label: "Enterprise", href: `${m}/enterprise` },
-    { label: "Privacy", href: `${m}/privacy` },
-    { label: "Terms", href: `${m}/terms` },
-  ] },
+const links = [
+  { label: "Docs", href: `${m}/docs` },
+  { label: "Install", href: `${m}/download` },
+  { label: "Benchmarks", href: siteUrl("benchmark", env) },
+  { label: "Demo", href: siteUrl("demo", env) },
+  { label: "Blog", href: `${m}/blog` },
+  { label: "Security", href: `${m}/security` },
+  { label: "Privacy", href: `${m}/privacy` },
+  { label: "Terms", href: `${m}/terms` },
+  { label: "GitHub", href: GITHUB.org },
 ];
 ---
-<footer class="mt-24 border-t border-line">
-  <div class="nx-container grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-5">
-    <div class="lg:col-span-1">
-      <p class="font-semibold">GetNyx</p>
-      <p class="mt-2 text-sm text-muted">
-        Open-source application security. Nyx is licensed {NYX.license}; Nyctos is licensed {NYCTOS.license}.
-      </p>
-    </div>
-    {cols.map((c) => (
-      <nav aria-label={c.title}>
-        <p class="text-sm font-semibold">{c.title}</p>
-        <ul class="mt-3 space-y-2 text-sm text-muted">
-          {c.links.map((l) => <li><a class="no-underline hover:text-fg" href={l.href}>{l.label}</a></li>)}
-        </ul>
-      </nav>
-    ))}
+<footer class="mt-16 border-t border-line bg-bg-2">
+  <div class="nx-container flex flex-col gap-4 py-8 text-sm text-muted md:flex-row md:items-start md:justify-between">
+    <p class="max-w-md">
+      Nyx is {NYX.license}. Nyctos is {NYCTOS.license}. Built in the open on GitHub.
+      <a class="nx-link" href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>
+    </p>
+    <nav aria-label="Footer">
+      <ul class="flex flex-wrap gap-x-4 gap-y-1">
+        {links.map((l) => <li><a class="no-underline hover:text-fg" href={l.href}>{l.label}</a></li>)}
+      </ul>
+    </nav>
   </div>
 </footer>

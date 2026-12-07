@@ -3,9 +3,9 @@
  * the shared schemas; anything unexpected is an error, never a guess.
  */
 import { z } from "zod";
-import { apiError, demoConfig, demoResult, scanJob, type DemoConfig, type DemoResult, type ScanJob, TERMINAL } from "@getnyx/schemas";
+import { apiError, demoConfig, scanJob, type DemoConfig, type ScanJob, TERMINAL } from "@getnyx/schemas";
 
-export type { DemoConfig, DemoResult, ScanJob };
+export type { DemoConfig, ScanJob };
 export { TERMINAL };
 
 export class ScanApiError extends Error {
@@ -56,7 +56,7 @@ export function createScanClient(base: string, fetcher: Fetch = (...a) => fetch(
 
   return {
     config: () => call("/api/demo/config", demoConfig),
-    start: (req: { target: string; preset: "default" | "full"; turnstileToken?: string; adminToken?: string; idempotencyKey: string }) =>
+    start: (req: { repository: string; ref?: string; turnstileToken?: string; adminToken?: string; idempotencyKey: string }) =>
       call("/api/scans", jobEnvelope, {
         method: "POST",
         headers: {
@@ -64,10 +64,10 @@ export function createScanClient(base: string, fetcher: Fetch = (...a) => fetch(
           "idempotency-key": req.idempotencyKey,
           ...(req.adminToken ? { authorization: `Bearer ${req.adminToken}` } : {}),
         },
-        body: JSON.stringify({ target: req.target, preset: req.preset, ...(req.turnstileToken ? { turnstile_token: req.turnstileToken } : {}) }),
+        body: JSON.stringify({ repository: req.repository, ...(req.ref ? { ref: req.ref } : {}), ...(req.turnstileToken ? { turnstile_token: req.turnstileToken } : {}) }),
       }).then((r) => r.job),
     job: (id: string) => call(`/api/scans/${encodeURIComponent(id)}`, jobEnvelope).then((r) => r.job),
-    results: (id: string) => call(`/api/scans/${encodeURIComponent(id)}/results`, demoResult),
+    recent: () => call("/api/demo/recent", z.object({ scans: z.array(scanJob) })).then((r) => r.scans),
     eventsUrl: (id: string) => `${root}/api/scans/${encodeURIComponent(id)}/events`,
   };
 }

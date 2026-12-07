@@ -30,8 +30,11 @@ const envRows: [string, unknown][] = [
   ["Memory", typeof env.memory_bytes === "number" ? fmtBytes(env.memory_bytes) : null],
   ["Runner image", env.runner_image],
 ];
-const title = `${ds.title} benchmark run ${fmtDate(run.created_at)}: ${run.scanners.map((s) => s.name).join(", ")}`;
-const description = `Scored results of ${run.scanners.map((s) => `${s.name} ${s.version}`).join(", ")} on ${fmtInt(ds.case_count)} cases of ${ds.title}, with per-class breakdowns, raw findings and reproduction steps.`;
+const nightly = run.channel === "nightly";
+const versionLabel = (s: (typeof run.scanners)[number]) =>
+  nightly && s.id === "nyx" ? `master ${s.commit ? s.commit.slice(0, 7) : ""}`.trim() : s.version;
+const title = `${ds.title} ${nightly ? "nightly" : "stable"} run ${fmtDate(run.created_at)}: ${run.scanners.map((s) => s.name).join(", ")}`;
+const description = `Scored results of ${run.scanners.map((s) => `${s.name} ${versionLabel(s)}`).join(", ")} on ${fmtInt(ds.case_count)} cases of ${ds.title}, with breakdowns and reproduction steps.`;
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "Dataset",
@@ -54,7 +57,7 @@ const f1Bars = run.scanners.map((s) => ({ label: s.name, value: s.metrics.overal
     <nav aria-label="Breadcrumb" class="text-muted text-sm">
       <a class="nx-link" href="/runs">All runs</a> / <a class="nx-link" href={`/datasets/${ds.id}`}>{ds.title}</a>
     </nav>
-    <h1 class="nx-display mt-3 text-3xl sm:text-4xl">{ds.title}</h1>
+    <h1 class="nx-h1 mt-3">{ds.title}</h1>
     <p class="text-fg-2 mt-2">
       {fmtDate(run.created_at)} · {run.channel} channel · {run.status === "complete" ? "complete" : "partial (some scanners failed)"}
       {ds.first_party && <span class="nx-badge ml-2">first-party dataset</span>}
@@ -72,7 +75,7 @@ const f1Bars = run.scanners.map((s) => ({ label: s.name, value: s.metrics.overal
     </div>
 
     <section class="mt-10" aria-labelledby="results">
-      <h2 id="results" class="text-2xl font-semibold">Results</h2>
+      <h2 id="results" class="nx-h2">Results</h2>
       <div class="mt-4"><ScannerTable run={run} /></div>
       <div class="mt-6 max-w-2xl">
         <BarChart bars={f1Bars} title={`F1 on ${ds.title}`} />
@@ -81,7 +84,7 @@ const f1Bars = run.scanners.map((s) => ({ label: s.name, value: s.metrics.overal
     </section>
 
     <section class="mt-10" aria-labelledby="downloads">
-      <h2 id="downloads" class="text-2xl font-semibold">Downloads</h2>
+      <h2 id="downloads" class="nx-h2">Downloads</h2>
       <ul class="mt-3 grid gap-1 text-sm">
         <li><a class="nx-link" href={fileHref(run.run_id, "run.json")} download>run.json</a>: metrics, timings, versions and environment</li>
         <li><a class="nx-link" href={fileHref(run.run_id, run.files.cases)} download>{run.files.cases}</a>: every case with each scanner's outcome and matched rules</li>
@@ -92,7 +95,7 @@ const f1Bars = run.scanners.map((s) => ({ label: s.name, value: s.metrics.overal
     </section>
 
     <section class="mt-10" aria-labelledby="breakdowns">
-      <h2 id="breakdowns" class="text-2xl font-semibold">Breakdowns</h2>
+      <h2 id="breakdowns" class="nx-h2">Breakdowns</h2>
       <div class="mt-4 grid gap-8">
         <BreakdownTable run={run} by="by_category" caption="By weakness class. Safe cases count toward the false-positive rate of the class they test." />
         {languages.length > 1 && <BreakdownTable run={run} by="by_language" caption="By language." />}
@@ -101,7 +104,7 @@ const f1Bars = run.scanners.map((s) => ({ label: s.name, value: s.metrics.overal
     </section>
 
     <section class="mt-10" aria-labelledby="cases">
-      <h2 id="cases" class="text-2xl font-semibold">Cases</h2>
+      <h2 id="cases" class="nx-h2">Cases</h2>
       <p class="text-fg-2 mt-2 max-w-3xl">Inspect any case: what the answer key says, what each scanner reported on it and which rules matched. Filters are kept in the address so a view can be shared.</p>
       <div class="mt-4">
         <CaseExplorer client:visible runId={run.run_id} casesUrl={fileHref(run.run_id, run.files.cases)} scanners={run.scanners.map((s) => ({ id: s.id, name: s.name }))} />
@@ -110,11 +113,11 @@ const f1Bars = run.scanners.map((s) => ({ label: s.name, value: s.metrics.overal
     </section>
 
     <section class="mt-10" aria-labelledby="scanners">
-      <h2 id="scanners" class="text-2xl font-semibold">Scanners and configuration</h2>
+      <h2 id="scanners" class="nx-h2">Scanners and configuration</h2>
       <div class="mt-4 grid gap-6">
         {run.scanners.map((s) => (
           <section id={`scanner-${s.id}`} class="nx-panel p-5" aria-labelledby={`h-${s.id}`}>
-            <h3 id={`h-${s.id}`} class="text-xl font-semibold">{s.name} {s.version} {s.status !== "ok" && <span class="nx-badge ml-2">{s.status}</span>}</h3>
+            <h3 id={`h-${s.id}`} class="text-xl font-semibold">{s.name} {versionLabel(s)} {s.status !== "ok" && <span class="nx-badge ml-2">{s.status}</span>}</h3>
             <dl class="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[12rem_1fr]">
               {s.license && <><dt class="text-muted">Licence</dt><dd>{s.license}</dd></>}
               <dt class="text-muted">Build</dt>
@@ -160,7 +163,7 @@ const f1Bars = run.scanners.map((s) => ({ label: s.name, value: s.metrics.overal
     </section>
 
     <section class="mt-10" aria-labelledby="dataset">
-      <h2 id="dataset" class="text-2xl font-semibold">Dataset</h2>
+      <h2 id="dataset" class="nx-h2">Dataset</h2>
       <p class="text-fg-2 mt-2 max-w-3xl">{ds.description}</p>
       <dl class="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[12rem_1fr]">
         <dt class="text-muted">Source</dt><dd><a class="nx-link break-all" href={ds.upstream}>{ds.upstream}</a> at <span class="font-mono">{shortSha(ds.commit)}</span>{ds.version && ` (${ds.version})`}{!ds.pinned && " (not the pinned commit)"}</dd>
@@ -172,7 +175,7 @@ const f1Bars = run.scanners.map((s) => ({ label: s.name, value: s.metrics.overal
     </section>
 
     <section class="mt-10" aria-labelledby="measure">
-      <h2 id="measure" class="text-2xl font-semibold">Measurement and environment</h2>
+      <h2 id="measure" class="nx-h2">Measurement and environment</h2>
       <p class="text-fg-2 mt-2 max-w-3xl">{run.measurement.notes}</p>
       <dl class="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[12rem_1fr]">
         <dt class="text-muted">Repeats</dt><dd>{run.measurement.repeats}</dd>
@@ -185,7 +188,7 @@ const f1Bars = run.scanners.map((s) => ({ label: s.name, value: s.metrics.overal
     </section>
 
     <section class="mt-10" aria-labelledby="repro">
-      <h2 id="repro" class="text-2xl font-semibold">Reproduce this run</h2>
+      <h2 id="repro" class="nx-h2">Reproduce this run</h2>
       <p class="text-fg-2 mt-2 max-w-3xl">Needs Linux x86_64, Python 3.11 or newer and git. Scanners are downloaded from their release pages and checked against the digests above. Expect the same accuracy numbers and different timings on other hardware.</p>
       <div class="relative mt-4">
         <pre class="nx-code overflow-x-auto p-4 text-sm"><code>{cmd}</code></pre>

@@ -5,18 +5,14 @@ import { url } from "../playwright.config";
 // WCAG 2.2 AA. Any serious or critical violation fails the build.
 const pages: [Parameters<typeof url>[0], string][] = [
   ["marketing", "/"],
-  ["marketing", "/nyx"],
   ["marketing", "/nyctos"],
-  ["marketing", "/benchmarks"],
-  ["marketing", "/compare/semgrep"],
-  ["marketing", "/enterprise"],
+  ["marketing", "/download"],
   ["marketing", "/docs/nyx/cli"],
   ["marketing", "/blog"],
   ["benchmark", "/"],
   ["benchmark", "/runs"],
   ["benchmark", "/methodology"],
   ["demo", "/"],
-  ["demo", "/targets/juice-shop"],
 ];
 
 for (const [site, path] of pages) {

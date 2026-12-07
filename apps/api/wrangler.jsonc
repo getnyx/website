@@ -23,7 +23,8 @@
         "LIVE_SCANS": "authorized-only",
         "DEMO_PROVIDER": "fixture",
         "ALLOWED_ORIGINS": "http://localhost:4321,http://localhost:4322,http://localhost:4323",
-        "MARKETING_URL": "http://localhost:4321"
+        "MARKETING_URL": "http://localhost:4321",
+        "DEMO_URL": "http://localhost:4323"
       }
     },
 
@@ -60,7 +61,7 @@
         "ENVIRONMENT": "production",
         // Kill switch. Stays "disabled" until the owner turns live scans on.
         "LIVE_SCANS": "disabled",
-        "LIVE_SCANS_REASON": "Live scans are paused. Preloaded results are still available.",
+        "LIVE_SCANS_REASON": "Scanning is paused right now. Earlier scans still open.",
         "DEMO_PROVIDER": "github-actions",
         "GITHUB_OWNER": "getnyx",
         "GITHUB_REPO": "benchmarks",
@@ -68,7 +69,6 @@
         "GITHUB_REF": "main",
         "SCANS_PER_IP_PER_HOUR": "3",
         "SCANS_PER_DAY": "50",
-        "CONTACTS_PER_IP_PER_HOUR": "5",
         "CACHE_TTL_HOURS": "168",
         "JOB_TIMEOUT_MINUTES": "20",
         "MAX_CONCURRENT_SCANS": "2",

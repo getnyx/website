@@ -6,7 +6,6 @@ import type { APIContext } from "astro";
 import { getCollection } from "astro:content";
 import { NYX, NYCTOS, GITHUB, siteUrl } from "@getnyx/config";
 import { latestStableRuns } from "../lib/data";
-import { languages } from "../lib/languages";
 
 export async function GET({ site }: APIContext) {
   const base = site!.toString().replace(/\/$/, "");
@@ -22,12 +21,11 @@ export async function GET({ site }: APIContext) {
     `Install: \`${NYX.install}\`. Source: ${GITHUB.nyx}. Benchmarks: ${bench}.`,
     "",
     "## Key pages",
-    `- [Nyx](${base}/nyx): what the scanner finds and how to run it`,
-    `- [Architecture](${base}/architecture): two-pass SSA taint analysis and its bounds`,
-    `- [Languages](${base}/languages): maturity tier per language`,
-    `- [Benchmarks and methodology](${base}/benchmarks)`,
-    `- [Nyx vs Semgrep CE](${base}/compare/semgrep)`,
-    `- [Nyx vs OpenGrep](${base}/compare/opengrep)`,
+    `- [Nyx](${base}/): what the scanner finds and how to run it`,
+    `- [How it works](${base}/docs/nyx/how-it-works)`,
+    `- [Language maturity](${base}/docs/nyx/language-maturity)`,
+    `- [Benchmarks](${bench}) and [methodology](${bench}/methodology)`,
+    `- [Live demo](${siteUrl("demo", import.meta.env)}): scan a public GitHub repository and browse it in Nyx's UI`,
     `- [Download](${base}/download)`,
     `- [Nyctos](${base}/nyctos)`,
     "",
@@ -36,9 +34,6 @@ export async function GET({ site }: APIContext) {
       `- ${r.dataset.title}${r.dataset.first_party ? " (first-party dataset)" : ""}, ${r.dataset.case_count} cases, run ${bench}/runs/${r.run_id}:`,
       ...r.scanners.map((s) => `  - ${s.name} ${s.version}: P ${f(s.metrics.overall.precision)}, R ${f(s.metrics.overall.recall)}, F1 ${f(s.metrics.overall.f1)}, FPR ${f(s.metrics.overall.fpr)}`),
     ]),
-    "",
-    "## Languages",
-    ...languages().map((l) => `- [${l.name}](${base}/languages/${l.slug}): ${l.tier}`),
     "",
     "## Documentation",
     ...docs.map((d) => `- [${d.data.product === "nyx" ? "Nyx" : "Nyctos"}: ${d.data.title}](${base}/docs/${d.id})`),

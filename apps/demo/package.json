@@ -4,34 +4,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/copy-data.mjs && astro dev --port 4323",
-    "build": "node scripts/copy-data.mjs && astro build",
-    "preview": "wrangler dev --config wrangler.jsonc",
-    "test": "vitest run",
-    "typecheck": "astro check"
+    "dev": "PUBLIC_API_URL=http://localhost:8787 PUBLIC_DEMO_URL=http://localhost:4323 PUBLIC_MARKETING_URL=http://localhost:4321 PUBLIC_BENCHMARK_URL=http://localhost:4322 astro build && wrangler dev --env dev --port 4323",
+    "build": "astro build",
+    "preview": "wrangler dev --env dev",
+    "typecheck": "astro check && tsc -p worker"
   },
   "dependencies": {
-    "@astrojs/react": "7.1.9",
-    "@astrojs/sitemap": "3.7.7",
+    "@cloudflare/containers": "0.3.7",
     "@getnyx/config": "workspace:*",
     "@getnyx/scan-client": "workspace:*",
     "@getnyx/schemas": "workspace:*",
     "@getnyx/ui": "workspace:*",
-    "zod": "4.6.7",
     "@tailwindcss/vite": "4.3.5",
     "astro": "7.4.14",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
     "tailwindcss": "4.3.5"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
-    "@types/react": "19.3.3",
-    "@types/react-dom": "19.3.0",
+    "@cloudflare/workers-types": "5.20261203.1",
     "typescript": "5.9.3",
-    "vitest": "5.1.2",
-    "wrangler": "4.171.1",
-    "@testing-library/react": "16.3.3",
-    "jsdom": "31.0.1"
+    "wrangler": "4.171.1"
   }
 }

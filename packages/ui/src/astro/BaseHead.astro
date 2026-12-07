@@ -27,9 +27,8 @@ const ldText = ld.map((x) => JSON.stringify(x).replace(/</g, "\\u003c"));
 <meta name="description" content={description} />
 <link rel="canonical" href={canonical} />
 {noindex && <meta name="robots" content="noindex" />}
-<meta name="color-scheme" content="dark light" />
-<meta name="theme-color" content="#15130f" media="(prefers-color-scheme: dark)" />
-<meta name="theme-color" content="#f9f8f4" media="(prefers-color-scheme: light)" />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#f9f8f4" />
 <meta property="og:type" content={type} />
 <meta property="og:site_name" content={siteName} />
 <meta property="og:title" content={title} />
@@ -49,10 +48,9 @@ const ldText = ld.map((x) => JSON.stringify(x).replace(/</g, "\\u003c"));
   (function () {
     try {
       var t = localStorage.getItem("nx-theme");
-      if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-      document.documentElement.dataset.theme = t;
+      document.documentElement.dataset.theme = t === "dark" ? "dark" : "light";
     } catch (e) {
-      document.documentElement.dataset.theme = "dark";
+      document.documentElement.dataset.theme = "light";
     }
   })();
 </script>

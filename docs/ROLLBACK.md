@@ -22,7 +22,7 @@ Alternatively, revert the commit on `main` and run the deploy workflow again.
 Do not roll back; switch them off. In the Cloudflare dashboard set the
 `getnyx-api` variable `LIVE_SCANS` to `disabled` (takes effect immediately),
 then make the same change in `apps/api/wrangler.jsonc` so the next deploy keeps
-it. Preloaded demo results keep working. To stop scans already queued, disable
+it. Scans that already finished still open. To stop scans already queued, disable
 `demo-scan.yml` in getnyx/benchmarks (Actions → demo-scan → Disable workflow).
 
 ## Database

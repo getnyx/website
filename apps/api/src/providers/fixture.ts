@@ -1,7 +1,7 @@
 /**
- * Development-only provider. It runs no scan: it completes the job at once with
- * the committed preloaded result for the target, labelled as a fixture, so the
- * demo UI can be developed without GitHub credentials. Refused outside development.
+ * Development-only provider. It runs no scan: the job succeeds at once, and the
+ * local demo worker shows whatever `nyx serve` is running on this machine,
+ * labelled as such. Refused outside development.
  */
 import type { Env } from "../env";
 import type { JobRow } from "../jobs";

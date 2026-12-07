@@ -9,8 +9,12 @@ or approve. Do them in order; each ends with a check.
 - A Cloudflare account that holds the `getnyx.io` zone (and `nyxsec.dev`, for
   the redirect step).
 - Owner access to the `getnyx` GitHub organization.
+- The Workers Paid plan on that account. The demo runs each scan's Nyx in a
+  Cloudflare Container, and Containers are not on the free plan.
 - Node 22, pnpm 10 and `wrangler` (installed by `pnpm install`), logged in with
-  `pnpm exec wrangler login`.
+  `pnpm exec wrangler login`. Deploying the demo builds its container image, so
+  the machine or runner that deploys it needs Docker (GitHub's Ubuntu runners
+  have it).
 
 ## 1. Repositories
 
@@ -87,7 +91,9 @@ In `getnyx/website`, create:
 
 The Cloudflare API token needs Account: Workers Scripts Edit, D1 Edit; Zone
 (getnyx.io, plus nyxsec.dev for the redirects environment only): Workers Routes
-Edit. Use a separate token per environment.
+Edit. Use a separate token per environment. The demo deploy also pushes its
+container image to Cloudflare's registry; if that step is refused, add the
+Containers edit permission to the token.
 
 In `getnyx/benchmarks`, create:
 
@@ -108,8 +114,8 @@ Check:
 
 - `curl https://getnyx-api-preview.<account>.workers.dev/api/health` returns `{"ok":true,"environment":"preview"}`.
 - `/api/demo/config` reports `"live_scans":"disabled"`.
-- Each site loads, the demo explorer shows findings, the benchmark leaderboard
-  matches `data/benchmarks/index.json`, and the enterprise form submits.
+- Each site loads, the demo's landing page says scanning is off, and the
+  benchmark leaderboard matches `data/benchmarks/index.json`.
 
 ## 8. Production deploy
 
@@ -123,30 +129,25 @@ Add one zone rule for `www`: Rules → Redirect Rules → Single Redirect,
 proxied `AAAA www 100::` record so the rule has something to match.
 
 Check: the same list as preview on the real domains, plus
-`curl -I https://www.getnyx.io/nyx` returns 301 to `https://getnyx.io/nyx`.
+`curl -I https://www.getnyx.io/docs` returns 301 to `https://getnyx.io/docs`.
 
 ## 9. nyxsec.dev
 
 Follow [SEO-MIGRATION.md](SEO-MIGRATION.md). The redirect worker has its own
 workflow, `deploy-redirects`, gated by the `nyxsec-redirects` environment.
 
-## 10. Turning on live scans (later)
+## 10. Turning on demo scans (later)
 
-1. Set `GITHUB_TOKEN` (step 4) on the production worker.
-2. Try `LIVE_SCANS=authorized-only` first: edit `env.production.vars`, deploy
-   the API, run a scan from the demo with the `ADMIN_TOKEN`, and confirm the
-   Actions run, the callback and the result.
-3. Only then consider `public`, and watch the Actions usage for the first days.
+1. In getnyx/benchmarks, fill in the `demo-callback` environment (step 6) so
+   finished scans reach the API.
+2. Set `GITHUB_TOKEN` (step 4) on the production API worker.
+3. Try `LIVE_SCANS=authorized-only` first: edit `env.production.vars`, deploy
+   the API, start a scan with the `ADMIN_TOKEN`, and confirm the Actions run,
+   the callback, and that `demo.getnyx.io/s/<id>` opens Nyx on that repository.
+   The first open of a scan starts its container, which takes a little while.
+4. Only then consider `public`, and watch the Actions and Containers usage for
+   the first days.
 
 To switch scans off at any time, set `LIVE_SCANS` back to `disabled` and deploy
 the API (or change the variable in the Cloudflare dashboard, which takes effect
-at once). Preloaded results keep working.
-
-## Reading contact requests
-
-They are stored in D1 only; nothing emails them yet.
-
-```sh
-pnpm exec wrangler d1 execute DB --remote --env production \
-  --command "select created_at, name, email, company, repos, message from contact_requests order by created_at desc limit 20"
-```
+at once). Scans that already finished still open.

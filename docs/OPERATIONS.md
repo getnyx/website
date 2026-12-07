@@ -26,8 +26,8 @@ thresholds; set them up after the first production deploy.
 
 The API's cron (every 5 minutes) reconciles open jobs with GitHub, marks jobs
 that exceed `JOB_TIMEOUT_MINUTES` as timed out, and deletes expired idempotency
-keys, delivery ids, rate-limit counters and year-old contact requests. Nothing
-else needs scheduled maintenance.
+keys, delivery ids and rate-limit counters. Nothing else needs scheduled
+maintenance. Demo containers stop after 10 idle minutes.
 
 ## Limits and switches
 
@@ -43,15 +43,16 @@ Cloudflare dashboard (dashboard changes are overwritten by the next deploy):
 | `MAX_CONCURRENT_SCANS` | 2 | Scans running at once, any requester |
 | `CACHE_TTL_HOURS` | 168 | How long an identical finished scan is reused |
 | `JOB_TIMEOUT_MINUTES` | 20 | After this a job is marked timed out |
-| `CONTACTS_PER_IP_PER_HOUR` | 5 | Contact form |
+| `MAX_REPO_MB` | 250 | Largest repository, as GitHub reports it |
 
-Size, file-count and duration limits for a scan are in
-getnyx/benchmarks `demo/allowlist.json` and enforced by `demo-scan.yml`.
+`demo-scan.yml` in getnyx/benchmarks checks the size again and also caps the
+file count and the scan's duration. How many demo containers can run at once is
+`max_instances` in `apps/demo/wrangler.jsonc`.
 
 ## Incidents
 
-- **Scans stuck or failing:** set `LIVE_SCANS=disabled` (ROLLBACK.md). The demo
-  keeps showing preloaded results.
+- **Scans stuck or failing:** set `LIVE_SCANS=disabled` (ROLLBACK.md). Scans
+  that already finished still open.
 - **Suspected secret leak:** rotate with `wrangler secret put` and the matching
   GitHub environment secret; callbacks signed with the old secret stop verifying
   at once.
@@ -64,6 +65,6 @@ getnyx/benchmarks `demo/allowlist.json` and enforced by `demo-scan.yml`.
 Scans go through the `ScanProvider` interface in `apps/api/src/providers/`
 (`dispatch` and `observe`, success only through the signed callback). A
 self-hosted provider would run each scan in a disposable Linux VM with no
-credentials and outbound network limited to the target's Git host, and post the
+credentials and outbound network limited to GitHub, and post the
 same signed callback. Never run untrusted scans on a personal or primary
 machine.

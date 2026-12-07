@@ -7,7 +7,6 @@ import { ApiError, errorBody } from "./http";
 import { scans } from "./routes/scans";
 import { internal } from "./routes/internal";
 import { benchmarks } from "./routes/benchmarks";
-import { contact } from "./routes/contact";
 
 export type AppEnv = { Bindings: Env; Variables: { fetch: typeof fetch } };
 
@@ -31,7 +30,6 @@ export function createApp(fetcher: typeof fetch = (...a) => fetch(...a)) {
   app.get("/api/health", (c) => c.json({ ok: true, environment: c.env.ENVIRONMENT }));
   app.route("/api", scans);
   app.route("/api", benchmarks);
-  app.route("/api", contact);
   app.route("/internal", internal);
 
   app.notFound((c) => c.json(errorBody("not_found", "Not found."), 404));

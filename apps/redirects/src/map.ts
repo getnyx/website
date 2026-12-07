@@ -14,7 +14,7 @@ const LEGACY_NYX_DOCS = new Set([
 
 const EXACT: Record<string, string> = {
   "/": "/",
-  "/scanner": "/nyx",
+  "/scanner": "/",
   "/agent": "/nyctos",
   "/news": "/blog",
   "/news/feed.xml": "/rss.xml",

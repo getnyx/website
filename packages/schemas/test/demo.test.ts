@@ -1,63 +1,57 @@
 import { describe, expect, it } from "vitest";
-import { createScanRequest, demoResult, jobCallback, repoPath } from "../src";
+import { checkoutName, createScanRequest, demoSummary, isSafeRef, jobCallback, parseRepository } from "../src";
 
 const JOB = "0b7e2a3c-1d4f-4a5b-9c6d-7e8f9a0b1c2d";
 
-export function sampleResult(over: Record<string, unknown> = {}) {
-  return {
-    schema_version: "1",
-    origin: "github-actions",
-    job_id: JOB,
-    target: { id: "dvwa", title: "DVWA", repository: "digininja/DVWA", commit: "502ac150ce37c20ca6e04cab7c5ca959f315f2d0", license: "GPL-3.0", languages: ["php"] },
-    scanner: { name: "nyx", version: "0.9.0", action_ref: "getnyx/nyx@x", preset: "default" },
-    run: { url: "https://github.com/getnyx/benchmarks/actions/runs/123", started_at: null, finished_at: null, duration_s: 1.5 },
-    summary: { total: 1, shown: 1, truncated: false, dropped_outside_root: 0, by_severity: { High: 1 }, by_rule: { r: 1 }, files_with_findings: 1, chains: 0 },
-    sarif: null,
-    dynamic_verification: "disabled (--no-verify)",
-    findings: [
-      {
-        id: "a", rule: "taint-sqli", title: "t", explanation: null, severity: "High", confidence: "High", category: "Security",
-        path: "app/v.php", line: 3, col: 1, rank_score: 80, source_kind: null, symbolic_verdict: null,
-        flow: [{ kind: "source", path: "app/v.php", line: 3, col: 1, snippet: "x", symbol: null }],
-        excerpt: { start_line: 1, lines: ["a", "b"] },
-      },
-    ],
-    ...over,
-  };
-}
+const summary = {
+  schema_version: "2",
+  nyx_version: "0.9.0",
+  scan_id: "3dce0307-1111-4222-8333-444455556666",
+  started_at: null,
+  finished_at: null,
+  duration_s: 0.6,
+  files_scanned: 102,
+  languages: ["javascript"],
+  findings: { total: 27, high: 9, medium: 12, low: 6 },
+};
 
-describe("demo result", () => {
-  it("accepts a normal result", () => {
-    expect(demoResult.safeParse(sampleResult()).success).toBe(true);
+describe("parseRepository", () => {
+  it("accepts the ways people paste a repository", () => {
+    expect(parseRepository("juice-shop/juice-shop")).toEqual({ repository: "juice-shop/juice-shop", ref: null });
+    expect(parseRepository(" https://github.com/OWASP/NodeGoat ")).toEqual({ repository: "OWASP/NodeGoat", ref: null });
+    expect(parseRepository("github.com/digininja/DVWA.git")).toEqual({ repository: "digininja/DVWA", ref: null });
+    expect(parseRepository("git@github.com:a/b.git")).toEqual({ repository: "a/b", ref: null });
+    expect(parseRepository("https://github.com/a/b/tree/release/1.2")).toEqual({ repository: "a/b", ref: "release/1.2" });
+    expect(parseRepository("https://www.github.com/a/b/?tab=readme")).toEqual({ repository: "a/b", ref: null });
   });
-  it("rejects absolute and traversal paths", () => {
-    for (const p of ["/etc/passwd", "../x", "a/../../b", "a\\b"]) expect(repoPath.safeParse(p).success).toBe(false);
+  it("rejects anything else", () => {
+    for (const bad of ["", "a", "a/b/c", "https://gitlab.com/a/b", "../x", "a/..", "-a/b", "a b/c", "a/b/tree/../../x", "x".repeat(301)]) {
+      expect(parseRepository(bad), bad).toBeNull();
+    }
   });
-  it("rejects a summary that does not match the findings", () => {
-    const r = sampleResult();
-    (r.summary as { shown: number }).shown = 2;
-    expect(demoResult.safeParse(r).success).toBe(false);
+});
+
+describe("refs and checkout names", () => {
+  it("allows ordinary branch, tag and commit names only", () => {
+    for (const ok of ["main", "v1.2.3", "feature/x", "4cc338c"]) expect(isSafeRef(ok), ok).toBe(true);
+    for (const bad of ["", "../x", "/x", "x/", "a b", "a;b", "$(x)"]) expect(isSafeRef(bad), bad).toBe(false);
   });
-  it("requires a run url for live results", () => {
-    expect(demoResult.safeParse(sampleResult({ run: { url: null, started_at: null, finished_at: null, duration_s: null } })).success).toBe(false);
-  });
-  it("rejects a non-GitHub run url", () => {
-    expect(demoResult.safeParse(sampleResult({ run: { url: "https://evil.example/actions/runs/1", started_at: null, finished_at: null, duration_s: null } })).success).toBe(false);
+  it("names the checkout after the repository", () => {
+    expect(checkoutName("OWASP/NodeGoat")).toBe("NodeGoat");
+    expect(checkoutName("a/.hidden")).toBe("hidden");
   });
 });
 
 describe("api contracts", () => {
   it("rejects unknown fields so clients cannot pass scanner arguments", () => {
-    expect(createScanRequest.safeParse({ target: "dvwa", args: "--evil" }).success).toBe(false);
+    expect(createScanRequest.safeParse({ repository: "a/b", args: "--evil" }).success).toBe(false);
   });
-  it("rejects target ids outside the pattern", () => {
-    expect(createScanRequest.safeParse({ target: "../../x" }).success).toBe(false);
+  it("parses a completion callback with a summary, and a failure without one", () => {
+    const github = { repository: "getnyx/benchmarks", run_id: 1, run_attempt: 1 };
+    expect(jobCallback.safeParse({ kind: "demo.completed", job_id: JOB, status: "success", github, summary }).success).toBe(true);
+    expect(jobCallback.safeParse({ kind: "demo.failed", job_id: JOB, status: "failure", github, summary: null }).success).toBe(true);
   });
-  it("defaults the preset", () => {
-    expect(createScanRequest.parse({ target: "dvwa" }).preset).toBe("default");
-  });
-  it("parses a callback", () => {
-    const cb = { kind: "demo.completed", job_id: JOB, status: "success", github: { repository: "getnyx/benchmarks", run_id: 1, run_attempt: 1 }, result: sampleResult() };
-    expect(jobCallback.safeParse(cb).success).toBe(true);
+  it("rejects a summary with negative counts", () => {
+    expect(demoSummary.safeParse({ ...summary, findings: { ...summary.findings, high: -1 } }).success).toBe(false);
   });
 });

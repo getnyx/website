@@ -17,7 +17,7 @@ function existsOnNewSite(p: string): boolean {
 
 describe("redirect map", () => {
   it("maps known pages", () => {
-    expect(mapPath("/scanner.html")).toBe("/nyx");
+    expect(mapPath("/scanner.html")).toBe("/");
     expect(mapPath("/agent")).toBe("/nyctos");
     expect(mapPath("/news/")).toBe("/blog");
     expect(mapPath("/news/nyx-0-9-0")).toBe("/blog/nyx-0-9-0");
@@ -46,7 +46,7 @@ describe("redirect map", () => {
   it("answers with a 301", async () => {
     const res = worker.fetch(new Request("https://www.nyxsec.dev/scanner"));
     expect(res.status).toBe(301);
-    expect(res.headers.get("location")).toBe("https://getnyx.io/nyx");
+    expect(res.headers.get("location")).toBe("https://getnyx.io/");
     expect(worker.fetch(new Request("https://nyxsec.dev/", { method: "POST" })).status).toBe(405);
   });
 });

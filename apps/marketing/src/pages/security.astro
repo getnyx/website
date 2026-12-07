@@ -2,9 +2,9 @@
 import Page from "../layouts/Page.astro";
 import { CONTACT, NYX, GITHUB } from "@getnyx/config";
 ---
-<Page title="Security: reporting vulnerabilities and how Nyx handles your code | GetNyx" description="How to report a vulnerability in Nyx, Nyctos or this website, how releases are signed, and what data the scanner and the hosted demo touch." path="/security" current="Nyx">
+<Page title="Security: reporting vulnerabilities and how Nyx handles your code | GetNyx" description="How to report a vulnerability in Nyx, Nyctos or this website, how releases are signed, and what data the scanner and the hosted demo touch." path="/security">
   <div class="nx-container max-w-3xl py-14 nx-prose">
-    <h1 class="nx-display text-4xl">Security</h1>
+    <h1 class="nx-h1">Security</h1>
     <h2>Report a vulnerability</h2>
     <p>Please report privately through GitHub Security Advisories, not in a public issue:</p>
     <ul>
@@ -18,7 +18,7 @@ import { CONTACT, NYX, GITHUB } from "@getnyx/config";
     <h2>Your code</h2>
     <p>Nyx {NYX.version} runs entirely on your machine or CI runner. It does not upload source code or findings. Dynamic verification, when enabled, runs a generated harness in a local sandbox and writes its events to a local log; uploading those events is not implemented.</p>
     <h2>The hosted demo</h2>
-    <p>The <a href="https://demo.getnyx.io">demo</a> only scans a short allowlist of public, intentionally vulnerable open-source projects at pinned commits. It never accepts your repository, your code or a URL. Scans run in isolated GitHub Actions jobs with read-only permissions and no secrets; results come back through a signed callback.</p>
+    <p>The <a href="https://demo.getnyx.io">demo</a> scans public GitHub repositories only. The API checks with GitHub that the repository is public and pins the commit; the scan runs in a GitHub Actions job in <code>getnyx/benchmarks</code> with read-only permissions and no secrets, and its results come back through a signed callback. Each scan is then opened in its own container running <code>nyx serve</code>, read-only, with no outbound network access.</p>
     <h2>Our own repositories</h2>
     <p>The benchmark and website workflows pin third-party actions to commit SHAs and run with the least permissions they need. The <a href={GITHUB.benchmarks}>benchmark harness</a> and <a href={GITHUB.website}>this website</a> are public.</p>
   </div>

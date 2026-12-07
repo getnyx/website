@@ -5,8 +5,8 @@ import { defineConfig, devices } from "@playwright/test";
  * production serves them (Workers static assets via `wrangler dev`, so _headers,
  * 404 handling and trailing-slash handling match). Build first: `pnpm build`.
  *
- * The demo runs with no API behind it, which exercises the "live scans
- * unavailable" path; preloaded results come from its own /data files.
+ * The demo runs with no API and no nyx serve behind it, so only its own pages
+ * and its read-only guard are tested here.
  */
 const sites = {
   marketing: { port: 8781, dir: "apps/marketing" },

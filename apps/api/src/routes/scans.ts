@@ -1,33 +1,41 @@
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
-import { createScanRequest, TERMINAL, JOB_ID_RE, demoConfig, type DemoConfig } from "@getnyx/schemas";
+import { createScanRequest, parseRepository, TERMINAL, JOB_ID_RE, demoConfig, type DemoConfig } from "@getnyx/schemas";
 import type { AppEnv } from "../app";
 import { liveMode, limits } from "../env";
 import { ApiError, clientIp, nowIso, parseJson, readBody } from "../http";
 import { clientKey, safeEqual, sha256Hex } from "../crypto";
 import { verifyTurnstile } from "../turnstile";
 import { hit } from "../ratelimit";
-import { ALLOWLIST, PRESETS, findTarget } from "../allowlist";
-import { countLiveSince, countOpenLive, events, findReusable, getJob, insertJob, toPublic, transition, type JobRow } from "../jobs";
+import { countLiveSince, countOpenLive, events, findReusable, getJob, insertJob, recentScans, toPublic, transition, type JobRow } from "../jobs";
 import { providerFor } from "../providers";
+import { resolveRepository } from "../repos";
 import { syncJob } from "../sync";
 
 export const scans = new Hono<AppEnv>();
 
+const demoUrl = (env: AppEnv["Bindings"]) => env.DEMO_URL ?? "https://demo.getnyx.io";
+
 scans.get("/demo/config", (c) => {
   const env = c.env;
   const mode = liveMode(env);
+  const lim = limits(env);
   const body: DemoConfig = {
     live_scans: mode,
-    reason: mode === "disabled" ? (env.LIVE_SCANS_REASON || "Live scans are switched off. The results shown are preloaded from earlier scans.") : null,
+    reason: mode === "disabled" ? (env.LIVE_SCANS_REASON || "Scanning is switched off right now. The scans below still open.") : null,
     turnstile_site_key: mode === "public" ? (env.TURNSTILE_SITE_KEY ?? null) : null,
-    presets: PRESETS,
     provider: env.DEMO_PROVIDER === "fixture" ? "fixture" : "github-actions",
+    nyx_version: env.NYX_VERSION ?? "0.9.0",
+    limits: { max_repo_mb: lim.maxRepoMb, scans_per_ip_per_hour: lim.scansPerIpPerHour },
   };
   return c.json(demoConfig.parse(body), 200, { "cache-control": "public, max-age=60" });
 });
 
-scans.get("/demo/targets", (c) => c.json({ targets: ALLOWLIST.targets }, 200, { "cache-control": "public, max-age=300" }));
+/** The latest finished scan of each repository, for the demo's front page. */
+scans.get("/demo/recent", async (c) => {
+  const rows = await recentScans(c.env.DB, 12);
+  return c.json({ scans: rows.map((r) => toPublic(r, demoUrl(c.env))) }, 200, { "cache-control": "public, max-age=30" });
+});
 
 function jobIdParam(id: string): string {
   if (!JOB_ID_RE.test(id)) throw new ApiError(404, "not_found", "No such scan.");
@@ -40,9 +48,10 @@ scans.post("/scans", async (c) => {
   if (mode === "disabled") throw new ApiError(403, "live_scans_disabled", env.LIVE_SCANS_REASON || "Live scans are switched off.");
 
   const req = createScanRequest.safeParse(parseJson(await readBody(c.req.raw, 4096)));
-  if (!req.success) throw new ApiError(400, "invalid_request", "Expected {target, preset, turnstile_token}.");
-  const target = findTarget(req.data.target);
-  if (!target) throw new ApiError(400, "unknown_target", "That project is not on the demo allowlist.");
+  if (!req.success) throw new ApiError(400, "invalid_request", "Expected {repository, ref?, turnstile_token}.");
+  const parsed = parseRepository(req.data.repository);
+  if (!parsed) throw new ApiError(400, "bad_repository", "Enter a GitHub repository as owner/name or paste its URL.");
+  const wantRef = req.data.ref?.trim() || parsed.ref;
 
   const ip = clientIp(c);
   let requester: JobRow["requester"] = "public";
@@ -56,10 +65,11 @@ scans.post("/scans", async (c) => {
   }
   if (env.DEMO_PROVIDER === "fixture") requester = "fixture";
 
-  const scanner_version = env.NYX_VERSION ?? "0.9.0";
-  const config_digest = "sha256:" + (await sha256Hex(JSON.stringify({ action: env.NYX_ACTION_REF ?? null, preset: req.data.preset, workflow: env.GITHUB_WORKFLOW ?? "demo-scan.yml" })));
-  const cache_key = await sha256Hex(JSON.stringify([target.id, target.commit, req.data.preset, scanner_version, config_digest]));
   const lim = limits(env);
+  const repo = await resolveRepository(env, c.get("fetch"), parsed.repository, wantRef, lim.maxRepoMb);
+  const scanner_version = env.NYX_VERSION ?? "0.9.0";
+  const config_digest = "sha256:" + (await sha256Hex(JSON.stringify({ nyx: scanner_version, workflow: env.GITHUB_WORKFLOW ?? "demo-scan.yml" })));
+  const cache_key = await sha256Hex(JSON.stringify([repo.repository.toLowerCase(), repo.commit, scanner_version, config_digest]));
 
   // Idempotency: the same key from the same client returns the same job.
   const idem = c.req.header("idempotency-key");
@@ -72,19 +82,19 @@ scans.post("/scans", async (c) => {
       .first<{ job_id: string }>();
     if (prior) {
       const job = await getJob(c.env.DB, prior.job_id);
-      if (job) return c.json({ job: toPublic(job) }, 200);
+      if (job) return c.json({ job: toPublic(job, demoUrl(env)) }, 200);
     }
   }
 
   // Reuse an identical finished or in-flight scan instead of running another.
   const reusable = await findReusable(c.env.DB, cache_key, lim.cacheTtlHours);
   if (reusable) {
-    if (reusable.status !== "succeeded") return c.json({ job: toPublic(reusable) }, 200);
+    if (reusable.status !== "succeeded") return c.json({ job: toPublic(reusable, demoUrl(env)) }, 200);
     const now = nowIso();
     const cached: JobRow = { ...reusable, id: crypto.randomUUID(), source: "cached", requester, created_at: now, updated_at: now };
     await insertJob(c.env.DB, cached);
     if (idemHash) await c.env.DB.prepare("INSERT OR IGNORE INTO idempotency (key_hash, job_id, created_at) VALUES (?1, ?2, ?3)").bind(idemHash, cached.id, now).run();
-    return c.json({ job: toPublic(cached) }, 200);
+    return c.json({ job: toPublic(cached, demoUrl(env)) }, 200);
   }
 
   if (requester === "public") {
@@ -92,24 +102,25 @@ scans.post("/scans", async (c) => {
     const perIp = await hit(c.env.DB, `scan:${key}`, 3600, lim.scansPerIpPerHour);
     if (!perIp.allowed) throw new ApiError(429, "rate_limited", "Too many scans from your network. Try again later.", { "retry-after": String(perIp.retryAfter) });
     const today = new Date().toISOString().slice(0, 10) + "T00:00:00.000Z";
-    if ((await countLiveSince(c.env.DB, today)) >= lim.scansPerDay) throw new ApiError(429, "daily_cap", "The demo has run its scans for today. The preloaded results are still available.", { "retry-after": "3600" });
+    if ((await countLiveSince(c.env.DB, today)) >= lim.scansPerDay) throw new ApiError(429, "daily_cap", "The demo has run all its scans for today. The scans already made still open.", { "retry-after": "3600" });
   }
 
   // Global cap on scans running at once, for every requester: the runners are shared
   // with benchmark runs. Approximate under a burst (count, then insert), which the
   // per-IP and daily limits bound.
   if (requester !== "fixture" && (await countOpenLive(c.env.DB)) >= lim.maxConcurrentScans) {
-    throw new ApiError(503, "at_capacity", "Scans are busy right now. Try again in a few minutes, or explore the preloaded results.", { "retry-after": "120" });
+    throw new ApiError(503, "at_capacity", "Two scans are already running. Try again in a few minutes.", { "retry-after": "120" });
   }
 
   const provider = providerFor(env, c.get("fetch"));
   const now = nowIso();
   const job: JobRow = {
     id: crypto.randomUUID(),
-    target: target.id,
-    repository: target.repository,
-    commit_sha: target.commit,
-    preset: req.data.preset,
+    target: repo.repository,
+    repository: repo.repository,
+    commit_sha: repo.commit,
+    ref: repo.ref,
+    preset: "default",
     scanner_version,
     config_digest,
     cache_key,
@@ -120,6 +131,8 @@ scans.post("/scans", async (c) => {
     provider_run_url: null,
     error: null,
     result_key: null,
+    bundle_key: null,
+    summary: null,
     requester,
     created_at: now,
     started_at: null,
@@ -139,21 +152,16 @@ scans.post("/scans", async (c) => {
     await transition(c.env.DB, job.id, "failed", { error: "The scan could not be started." }, "dispatch failed");
   }
   const fresh = (await getJob(c.env.DB, job.id))!;
-  return c.json({ job: toPublic(fresh) }, 202, { location: `/api/scans/${job.id}` });
+  return c.json({ job: toPublic(fresh, demoUrl(env)) }, 202, { location: `/api/scans/${job.id}` });
 });
 
-/** Development only: store the committed preloaded result, clearly labelled, as this job's result. */
+/**
+ * Development only. No scan runs: the job succeeds at once with a "fixture"
+ * bundle, and the local demo worker shows the `nyx serve` running on this
+ * machine (NYX_SERVE_ORIGIN) instead. The demo labels it as such.
+ */
 async function completeWithFixture(env: AppEnv["Bindings"], job: JobRow) {
-  const obj = await env.ARTIFACTS.get(`preloaded/${job.target}.json`);
-  if (!obj) {
-    await transition(env.DB, job.id, "failed", { error: "No local fixture for this target. Run the seed script." }, "fixture missing");
-    return;
-  }
-  const doc = (await obj.json()) as Record<string, unknown>;
-  doc.provenance = { note: "Local development fixture: this is the committed preloaded result. No scan ran.", generated_at: nowIso(), environment: "development" };
-  const key = `results/${job.id}.json`;
-  await env.ARTIFACTS.put(key, JSON.stringify(doc), { httpMetadata: { contentType: "application/json" } });
-  await transition(env.DB, job.id, "succeeded", { result_key: key }, "fixture result stored");
+  await transition(env.DB, job.id, "succeeded", { bundle_key: "fixture" }, "development fixture: no scan ran");
 }
 
 scans.get("/scans/:id", async (c) => {
@@ -161,23 +169,7 @@ scans.get("/scans/:id", async (c) => {
   let job = await getJob(c.env.DB, id);
   if (!job) throw new ApiError(404, "not_found", "No such scan.");
   if (!TERMINAL.has(job.status)) job = await syncJob(c.env, job, c.get("fetch"));
-  return c.json({ job: toPublic(job) }, 200, { "cache-control": TERMINAL.has(job.status) ? "public, max-age=300" : "no-store" });
-});
-
-scans.get("/scans/:id/results", async (c) => {
-  const id = jobIdParam(c.req.param("id"));
-  const job = await getJob(c.env.DB, id);
-  if (!job) throw new ApiError(404, "not_found", "No such scan.");
-  if (job.status !== "succeeded" || !job.result_key) throw new ApiError(409, "not_ready", "This scan has no results yet.");
-  const obj = await c.env.ARTIFACTS.get(job.result_key);
-  if (!obj) throw new ApiError(410, "expired", "The results for this scan have expired.");
-  return new Response(obj.body, {
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "public, max-age=86400, immutable",
-      "content-disposition": `inline; filename="nyx-${job.target}-${job.id.slice(0, 8)}.json"`,
-    },
-  });
+  return c.json({ job: toPublic(job, demoUrl(c.env)) }, 200, { "cache-control": TERMINAL.has(job.status) ? "public, max-age=300" : "no-store" });
 });
 
 /**

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { BASE_ENV, client, preloaded, reset, scanBody, sign, startProxy, type Proxy } from "./helpers";
+import { BASE_ENV, BUNDLE, client, commitFor, reset, scanBody, sign, signBytes, startProxy, type Proxy } from "./helpers";
 
 let proxy: Proxy;
 beforeAll(async () => {
@@ -16,21 +16,23 @@ beforeEach(async () => {
 const json = { "content-type": "application/json" };
 const admin = { ...json, authorization: "Bearer admin-token" };
 
-async function adminScan(proxyVars = {}, target = "juice-shop", preset = "default") {
-  const api = client(proxy, { LIVE_SCANS: "authorized-only", ...proxyVars });
-  const res = await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody(target, preset) });
+async function adminScan(vars = {}, repository = "juice-shop/juice-shop", script: Parameters<typeof client>[2] = {}) {
+  const api = client(proxy, { LIVE_SCANS: "authorized-only", ...vars }, script);
+  const res = await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody(repository) });
   return { api, res, body: (await res.json()) as any };
 }
 
-/** A result body that describes exactly the job, built from the committed preloaded scan. */
-function resultFor(job: any, runId: number) {
-  const r = preloaded(job.target);
-  r.origin = "github-actions";
-  r.job_id = job.id;
-  r.scanner.preset = job.preset;
-  r.run = { url: `https://github.com/getnyx/benchmarks/actions/runs/${runId}`, started_at: null, finished_at: null, duration_s: 1 };
-  return r;
-}
+const summary = {
+  schema_version: "2",
+  nyx_version: "0.9.0",
+  scan_id: "3dce0307-1111-4222-8333-444455556666",
+  started_at: "2026-12-07T10:00:00Z",
+  finished_at: "2026-12-07T10:00:01Z",
+  duration_s: 0.62,
+  files_scanned: 102,
+  languages: ["javascript"],
+  findings: { total: 27, high: 9, medium: 12, low: 6 },
+};
 
 function callback(job: any, runId: number, overrides: Record<string, unknown> = {}) {
   return JSON.stringify({
@@ -38,9 +40,19 @@ function callback(job: any, runId: number, overrides: Record<string, unknown> = 
     job_id: job.id,
     status: "success",
     github: { repository: "getnyx/benchmarks", run_id: runId, run_attempt: 1 },
-    result: resultFor(job, runId),
+    summary,
     ...overrides,
   });
+}
+
+async function uploadBundle(api: ReturnType<typeof client>, job: any, body: Uint8Array = BUNDLE) {
+  return api.request(`/internal/jobs/${job.id}/bundle`, { method: "PUT", headers: signBytes("callback-secret", body), body });
+}
+
+async function finish(api: ReturnType<typeof client>, job: any, runId = 4242) {
+  expect((await uploadBundle(api, job)).status).toBe(200);
+  const payload = callback(job, runId);
+  return api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers: sign("callback-secret", payload), body: payload });
 }
 
 describe("kill switch", () => {
@@ -71,24 +83,39 @@ describe("authorized-only mode", () => {
     expect(wrong.status).toBe(403);
   });
 
-  it("dispatches the pinned target to GitHub Actions with the admin token", async () => {
+  it("resolves the repository to one commit and dispatches it to GitHub Actions", async () => {
     const { api, res, body } = await adminScan();
     expect(res.status).toBe(202);
     expect(body.job.status).toBe("dispatched");
-    expect(body.job.commit).toBe("bbcf269708853b5b0456566e66f812e9104117cc");
+    expect(body.job.repository).toBe("juice-shop/juice-shop");
+    expect(body.job.ref).toBe("main");
+    expect(body.job.commit).toBe(commitFor("juice-shop/juice-shop", "main"));
+    expect(body.job.open_url).toBeNull();
     const dispatch = api.calls.find((c) => c.url.endsWith("/actions/workflows/demo-scan.yml/dispatches"))!;
     expect(dispatch.url).toBe("https://api.github.com/repos/getnyx/benchmarks/actions/workflows/demo-scan.yml/dispatches");
-    expect(JSON.parse(dispatch.body)).toEqual({ ref: "main", inputs: { job_id: body.job.id, target: "juice-shop", preset: "default" }, return_run_details: true });
+    expect(JSON.parse(dispatch.body)).toEqual({
+      ref: "main",
+      inputs: { job_id: body.job.id, repository: "juice-shop/juice-shop", commit: body.job.commit },
+      return_run_details: true,
+    });
+  });
+
+  it("accepts a pasted URL with a branch and uses GitHub's spelling of the name", async () => {
+    const api = client(proxy, { LIVE_SCANS: "authorized-only" }, { repos: { "Owner/Repo": { full_name: "owner/repo" } } });
+    const res = await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody("https://github.com/Owner/Repo/tree/develop") });
+    const body = (await res.json()) as any;
+    expect(res.status).toBe(202);
+    expect(body.job.repository).toBe("owner/repo");
+    expect(body.job.ref).toBe("develop");
+    expect(body.job.commit).toBe(commitFor("owner/repo", "develop"));
   });
 
   it("links the job to its run when GitHub returns the run id, then follows that run directly", async () => {
     const html = "https://github.com/getnyx/benchmarks/actions/runs/777";
-    const api = client(proxy, { LIVE_SCANS: "authorized-only" }, { dispatch: [{ status: 200, body: { workflow_run_id: 777, run_url: "https://api.github.com/repos/getnyx/benchmarks/actions/runs/777", html_url: html } }] });
-    const res = await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody() });
-    const body = (await res.json()) as any;
+    const { body } = await adminScan({}, "juice-shop/juice-shop", { dispatch: [{ status: 200, body: { workflow_run_id: 777, run_url: "https://api.github.com/repos/getnyx/benchmarks/actions/runs/777", html_url: html } }] });
     expect(body.job.status).toBe("dispatched");
     expect(body.job.provider_run_url).toBe(html);
-    const later = client(proxy, {}, { run: { id: 777, html_url: html, status: "in_progress", conclusion: null, display_title: `demo-scan ${body.job.id} juice-shop`, created_at: body.job.created_at } });
+    const later = client(proxy, {}, { run: { id: 777, html_url: html, status: "in_progress", conclusion: null, display_title: `demo-scan ${body.job.id} juice-shop/juice-shop`, created_at: body.job.created_at } });
     const status = (await (await later.request(`/api/scans/${body.job.id}`)).json()) as any;
     expect(status.job.status).toBe("running");
     expect(later.calls.some((c) => c.url === "https://api.github.com/repos/getnyx/benchmarks/actions/runs/777")).toBe(true);
@@ -96,53 +123,78 @@ describe("authorized-only mode", () => {
   });
 
   it("ignores a returned run URL that points at another repository", async () => {
-    const api = client(proxy, { LIVE_SCANS: "authorized-only" }, { dispatch: [{ status: 200, body: { workflow_run_id: 9, html_url: "https://github.com/evil/repo/actions/runs/9" } }] });
-    const body = (await (await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody() })).json()) as any;
+    const { body } = await adminScan({}, "juice-shop/juice-shop", { dispatch: [{ status: 200, body: { workflow_run_id: 9, html_url: "https://github.com/evil/repo/actions/runs/9" } }] });
     expect(body.job.status).toBe("dispatched");
     expect(body.job.provider_run_url).toBeNull();
   });
 
   it("retries a transient dispatch failure with backoff, but not a refusal", async () => {
     const flaky = client(proxy, { LIVE_SCANS: "authorized-only" }, { dispatch: ["network-error", 502, 204] });
-    const ok = (await (await flaky.request("/api/scans", { method: "POST", headers: admin, body: scanBody("juice-shop") })).json()) as any;
+    const ok = (await (await flaky.request("/api/scans", { method: "POST", headers: admin, body: scanBody("a/one") })).json()) as any;
     expect(ok.job.status).toBe("dispatched");
     expect(flaky.calls.filter((c) => c.url.endsWith("/dispatches"))).toHaveLength(3);
     const refused = client(proxy, { LIVE_SCANS: "authorized-only" }, { dispatch: [422, 204] });
-    const no = (await (await refused.request("/api/scans", { method: "POST", headers: admin, body: scanBody("nodegoat") })).json()) as any;
+    const no = (await (await refused.request("/api/scans", { method: "POST", headers: admin, body: scanBody("a/two") })).json()) as any;
     expect(no.job.status).toBe("failed");
+    expect(no.job.error).toBe("The scan could not be started.");
     expect(refused.calls.filter((c) => c.url.endsWith("/dispatches"))).toHaveLength(1);
   });
 
   it("refuses new scans while the concurrency cap is reached", async () => {
     const api = client(proxy, { LIVE_SCANS: "authorized-only", MAX_CONCURRENT_SCANS: "1" });
-    expect((await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody("juice-shop") })).status).toBe(202);
-    const busy = await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody("nodegoat") });
+    expect((await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody("a/one") })).status).toBe(202);
+    const busy = await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody("a/two") });
     expect(busy.status).toBe(503);
     expect(busy.headers.get("retry-after")).toBe("120");
     expect(((await busy.json()) as any).error.code).toBe("at_capacity");
   });
-
-  it("marks the job failed when GitHub refuses the dispatch", async () => {
-    const api = client(proxy, { LIVE_SCANS: "authorized-only" }, { dispatchStatus: 422 });
-    const res = await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody() });
-    const body = (await res.json()) as any;
-    expect(body.job.status).toBe("failed");
-    expect(body.job.error).toBe("The scan could not be started.");
-  });
 });
 
-describe("request validation", () => {
-  it("rejects targets outside the allowlist and malformed bodies", async () => {
+describe("repository checks", () => {
+  const post = async (repository: string, repos: Record<string, any> = {}, vars = {}) => {
+    const api = client(proxy, { LIVE_SCANS: "authorized-only", ...vars }, { repos });
+    const res = await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody(repository) });
+    return { res, code: res.status === 202 ? null : ((await res.json()) as any).error.code, api };
+  };
+
+  it("rejects input that is not a GitHub repository without calling GitHub", async () => {
+    for (const bad of ["torvalds", "https://gitlab.com/a/b", "a/b/c/d", "../../etc/passwd", "a/b c"]) {
+      const { res, code, api } = await post(bad);
+      expect(res.status, bad).toBe(400);
+      expect(code, bad).toBe("bad_repository");
+      expect(api.calls).toHaveLength(0);
+    }
+  });
+
+  it("refuses private, missing, oversized and empty repositories and unknown refs", async () => {
+    expect((await post("a/private", { "a/private": { private: true } })).code).toBe("repository_not_found");
+    expect((await post("a/missing", { "a/missing": { status: 404 } })).code).toBe("repository_not_found");
+    const big = await post("a/big", { "a/big": { size_kb: 900 * 1024 } }, { MAX_REPO_MB: "250" });
+    expect(big.res.status).toBe(413);
+    expect(big.code).toBe("repository_too_large");
+    expect((await post("a/empty", { "a/empty": { refs: { main: 409 } } })).code).toBe("repository_empty");
+    const api = client(proxy, { LIVE_SCANS: "authorized-only" }, { repos: { "a/b": { refs: { nope: 422 } } } });
+    const res = await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody("a/b", "tok", "nope") });
+    expect(((await res.json()) as any).error.code).toBe("ref_not_found");
+    expect(api.calls.some((c) => c.url.includes("/dispatches"))).toBe(false);
+  });
+
+  it("reports GitHub rate limiting as a temporary failure", async () => {
+    const { res, code } = await post("a/b", { "a/b": { status: 403 } });
+    expect(res.status).toBe(503);
+    expect(code).toBe("github_rate_limited");
+  });
+
+  it("rejects malformed bodies and unsafe refs", async () => {
     const api = client(proxy, { LIVE_SCANS: "authorized-only" });
-    const unknown = await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody("torvalds-linux") });
-    expect(unknown.status).toBe(400);
-    expect(((await unknown.json()) as any).error.code).toBe("unknown_target");
-    const extra = await api.request("/api/scans", { method: "POST", headers: admin, body: JSON.stringify({ target: "juice-shop", ref: "evil" }) });
+    const extra = await api.request("/api/scans", { method: "POST", headers: admin, body: JSON.stringify({ repository: "a/b", preset: "full" }) });
     expect(extra.status).toBe(400);
     const notJson = await api.request("/api/scans", { method: "POST", headers: admin, body: "{" });
     expect(notJson.status).toBe(400);
-    const huge = await api.request("/api/scans", { method: "POST", headers: admin, body: JSON.stringify({ target: "juice-shop", turnstile_token: "x".repeat(5000) }) });
+    const huge = await api.request("/api/scans", { method: "POST", headers: admin, body: JSON.stringify({ repository: "a/b", turnstile_token: "x".repeat(5000) }) });
     expect(huge.status).toBe(413);
+    const ref = await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody("a/b", "tok", "../../x") });
+    expect(ref.status).toBe(400);
     expect(api.calls).toHaveLength(0);
   });
 
@@ -159,7 +211,7 @@ describe("public mode", () => {
     const res = await api.request("/api/scans", { method: "POST", headers: json, body: scanBody() });
     expect(res.status).toBe(403);
     expect(((await res.json()) as any).error.code).toBe("turnstile_failed");
-    expect(api.calls.some((c) => c.url.includes("/dispatches"))).toBe(false);
+    expect(api.calls.some((c) => c.url.includes("/dispatches") || c.url.includes("/repos/juice-shop"))).toBe(false);
   });
 
   it("fails closed when the Turnstile secret is missing", async () => {
@@ -169,21 +221,21 @@ describe("public mode", () => {
 
   it("rate limits each network per hour", async () => {
     const api = client(proxy, { LIVE_SCANS: "public", SCANS_PER_IP_PER_HOUR: "2", MAX_CONCURRENT_SCANS: "10" }, { turnstile: true });
-    const post = (target: string, ip?: string) => api.request("/api/scans", { method: "POST", headers: json, body: scanBody(target), ip });
-    expect((await post("juice-shop")).status).toBe(202);
-    expect((await post("nodegoat")).status).toBe(202);
-    const third = await post("webgoat");
+    const post = (repository: string, ip?: string) => api.request("/api/scans", { method: "POST", headers: json, body: scanBody(repository), ip });
+    expect((await post("a/one")).status).toBe(202);
+    expect((await post("a/two")).status).toBe(202);
+    const third = await post("a/three");
     expect(third.status).toBe(429);
     expect(third.headers.get("retry-after")).toMatch(/^\d+$/);
-    expect((await post("webgoat", "198.51.100.9")).status).toBe(202);
+    expect((await post("a/three", "198.51.100.9")).status).toBe(202);
     const stored = await proxy.env.DB.prepare("SELECT key FROM rate_limits").all<{ key: string }>();
     expect(stored.results.every((r) => !r.key.includes("203.0.113.7"))).toBe(true);
   });
 
   it("stops at the daily cap", async () => {
     const api = client(proxy, { LIVE_SCANS: "public", SCANS_PER_DAY: "1" }, { turnstile: true });
-    expect((await api.request("/api/scans", { method: "POST", headers: json, body: scanBody("juice-shop") })).status).toBe(202);
-    const res = await api.request("/api/scans", { method: "POST", headers: json, body: scanBody("nodegoat"), ip: "198.51.100.9" });
+    expect((await api.request("/api/scans", { method: "POST", headers: json, body: scanBody("a/one") })).status).toBe(202);
+    const res = await api.request("/api/scans", { method: "POST", headers: json, body: scanBody("a/two"), ip: "198.51.100.9" });
     expect(res.status).toBe(429);
     expect(((await res.json()) as any).error.code).toBe("daily_cap");
   });
@@ -204,44 +256,63 @@ describe("idempotency and caching", () => {
   it("joins an identical scan that is still running instead of dispatching another", async () => {
     const api = client(proxy, { LIVE_SCANS: "authorized-only" });
     const a = (await (await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody() })).json()) as any;
-    const b = (await (await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody() })).json()) as any;
+    const b = (await (await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody("https://github.com/juice-shop/juice-shop") })).json()) as any;
     expect(b.job.id).toBe(a.job.id);
-    const c = (await (await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody("juice-shop", "full") })).json()) as any;
+    const c = (await (await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody("juice-shop/juice-shop", "tok", "develop") })).json()) as any;
     expect(c.job.id).not.toBe(a.job.id);
   });
 });
 
-describe("signed completion callback", () => {
-  it("accepts a valid result, serves it, replays harmlessly and reuses it as a cached scan", async () => {
+describe("bundle upload and completion", () => {
+  it("stores the bundle, completes with a summary, replays harmlessly and reuses the scan", async () => {
     const { api, body } = await adminScan();
     const job = body.job;
-    const payload = callback(job, 4242);
-    const headers = sign("callback-secret", payload);
-    const res = await api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers, body: payload });
-    expect(res.status).toBe(200);
+    expect((await finish(api, job)).status).toBe(200);
+    expect(await proxy.env.ARTIFACTS.head(`bundles/${job.id}.tar.gz`)).toBeTruthy();
 
     const status = (await (await api.request(`/api/scans/${job.id}`)).json()) as any;
     expect(status.job.status).toBe("succeeded");
+    expect(status.job.summary.findings.total).toBe(27);
+    expect(status.job.open_url).toBe(`http://localhost:4323/s/${job.id}`);
     expect(status.job.provider_run_url).toBe("https://github.com/getnyx/benchmarks/actions/runs/4242");
 
-    const results = await api.request(`/api/scans/${job.id}/results`);
-    expect(results.status).toBe(200);
-    const doc = (await results.json()) as any;
-    expect(doc.origin).toBe("github-actions");
-    expect(doc.job_id).toBe(job.id);
-
-    const replay = await api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers, body: payload });
-    expect(((await replay.json()) as any).replay).toBe(true);
+    const payload = callback(job, 4242);
+    const replay = await api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers: sign("callback-secret", payload), body: payload });
+    expect(((await replay.json()) as any).ignored).toBeTruthy();
 
     const again = (await (await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody() })).json()) as any;
     expect(again.job.source).toBe("cached");
     expect(again.job.status).toBe("succeeded");
     expect(again.job.id).not.toBe(job.id);
-    expect((await api.request(`/api/scans/${again.job.id}/results`)).status).toBe(200);
+    expect(again.job.open_url).toBe(`http://localhost:4323/s/${again.job.id}`);
     expect(api.calls.filter((c) => c.url.includes("/dispatches"))).toHaveLength(1);
+
+    const recent = (await (await api.request("/api/demo/recent")).json()) as any;
+    expect(recent.scans.map((s: any) => s.repository)).toEqual(["juice-shop/juice-shop"]);
   });
 
-  it("rejects bad, stale or missing signatures", async () => {
+  it("fails the job when the callback arrives without a bundle", async () => {
+    const { api, body } = await adminScan();
+    const payload = callback(body.job, 5);
+    const res = await api.request(`/internal/jobs/${body.job.id}/complete`, { method: "POST", headers: sign("callback-secret", payload), body: payload });
+    expect(res.status).toBe(409);
+    const status = (await (await api.request(`/api/scans/${body.job.id}`)).json()) as any;
+    expect(status.job.status).toBe("failed");
+    expect(status.job.open_url).toBeNull();
+  });
+
+  it("refuses unsigned, non-gzip and late bundles", async () => {
+    const { api, body } = await adminScan();
+    const job = body.job;
+    expect((await api.request(`/internal/jobs/${job.id}/bundle`, { method: "PUT", headers: { "content-type": "application/gzip" }, body: BUNDLE })).status).toBe(401);
+    expect((await api.request(`/internal/jobs/${job.id}/bundle`, { method: "PUT", headers: signBytes("other-secret", BUNDLE), body: BUNDLE })).status).toBe(401);
+    const text = new TextEncoder().encode("not a tarball");
+    expect((await uploadBundle(api, job, text)).status).toBe(422);
+    expect((await finish(api, job)).status).toBe(200);
+    expect((await uploadBundle(api, job)).status).toBe(409);
+  });
+
+  it("rejects bad, stale or missing signatures on the callback", async () => {
     const { api, body } = await adminScan();
     const payload = callback(body.job, 1);
     const wrongKey = sign("other-secret", payload);
@@ -249,32 +320,25 @@ describe("signed completion callback", () => {
     const stale = sign("callback-secret", payload, Math.floor(Date.now() / 1000) - 3600);
     expect((await api.request(`/internal/jobs/${body.job.id}/complete`, { method: "POST", headers: stale, body: payload })).status).toBe(401);
     const tampered = sign("callback-secret", payload);
-    expect((await api.request(`/internal/jobs/${body.job.id}/complete`, { method: "POST", headers: tampered, body: payload.replace("4242", "4243") + " " })).status).toBe(401);
+    expect((await api.request(`/internal/jobs/${body.job.id}/complete`, { method: "POST", headers: tampered, body: payload + " " })).status).toBe(401);
     expect((await api.request(`/internal/jobs/${body.job.id}/complete`, { method: "POST", headers: json, body: payload })).status).toBe(401);
     const missing = client(proxy, { CALLBACK_SECRET: undefined });
     expect((await missing.request(`/internal/jobs/${body.job.id}/complete`, { method: "POST", headers: sign("callback-secret", payload), body: payload })).status).toBe(503);
   });
 
-  it("rejects callbacks from another repository and results for another target", async () => {
-    const { api, body } = await adminScan();
+  it("rejects callbacks from another repository or run", async () => {
+    const { api, body } = await adminScan({}, "juice-shop/juice-shop", { dispatch: [{ status: 200, body: { workflow_run_id: 31, html_url: "https://github.com/getnyx/benchmarks/actions/runs/31" } }] });
     const job = body.job;
-    const foreign = callback(job, 7, { github: { repository: "someone/fork", run_id: 7, run_attempt: 1 } });
+    const foreign = callback(job, 31, { github: { repository: "someone/fork", run_id: 31, run_attempt: 1 } });
     expect((await api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers: sign("callback-secret", foreign), body: foreign })).status).toBe(422);
-
-    const r = resultFor(job, 7);
-    r.target = preloaded("nodegoat").target;
-    const swapped = callback(job, 7, { result: r });
-    const res = await api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers: sign("callback-secret", swapped), body: swapped });
-    expect(res.status).toBe(422);
-    const status = (await (await api.request(`/api/scans/${job.id}`)).json()) as any;
-    expect(status.job.status).toBe("failed");
-    expect((await api.request(`/api/scans/${job.id}/results`)).status).toBe(409);
+    const otherRun = callback(job, 32);
+    expect((await api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers: sign("callback-secret", otherRun), body: otherRun })).status).toBe(422);
   });
 
   it("records a failed run and ignores later callbacks", async () => {
     const { api, body } = await adminScan();
     const job = body.job;
-    const failed = JSON.stringify({ kind: "demo.failed", job_id: job.id, status: "failure", github: { repository: "getnyx/benchmarks", run_id: 9, run_attempt: 1 }, result: null });
+    const failed = JSON.stringify({ kind: "demo.failed", job_id: job.id, status: "failure", github: { repository: "getnyx/benchmarks", run_id: 9, run_attempt: 1 }, summary: null });
     expect((await api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers: sign("callback-secret", failed), body: failed })).status).toBe(200);
     const late = callback(job, 9);
     const res = await api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers: sign("callback-secret", late), body: late });
@@ -288,7 +352,7 @@ describe("status from GitHub", () => {
     const { body } = await adminScan();
     const job = body.job;
     const api = client(proxy, {}, {
-      runs: [{ id: 55, html_url: "https://github.com/getnyx/benchmarks/actions/runs/55", status: "completed", conclusion: "success", display_title: `demo-scan ${job.id} juice-shop`, created_at: job.created_at }],
+      runs: [{ id: 55, html_url: "https://github.com/getnyx/benchmarks/actions/runs/55", status: "completed", conclusion: "success", display_title: `demo-scan ${job.id} juice-shop/juice-shop`, created_at: job.created_at }],
     });
     const status = (await (await api.request(`/api/scans/${job.id}`)).json()) as any;
     expect(status.job.status).toBe("running");
@@ -298,7 +362,7 @@ describe("status from GitHub", () => {
   it("ignores runs whose title names another job", async () => {
     const { body } = await adminScan();
     const api = client(proxy, {}, {
-      runs: [{ id: 56, html_url: "https://github.com/getnyx/benchmarks/actions/runs/56", status: "completed", conclusion: "failure", display_title: "demo-scan 00000000-0000-4000-8000-000000000000 juice-shop", created_at: body.job.created_at }],
+      runs: [{ id: 56, html_url: "https://github.com/getnyx/benchmarks/actions/runs/56", status: "completed", conclusion: "failure", display_title: "demo-scan 00000000-0000-4000-8000-000000000000 juice-shop/juice-shop", created_at: body.job.created_at }],
     });
     expect(((await (await api.request(`/api/scans/${body.job.id}`)).json()) as any).job.status).toBe("dispatched");
   });
@@ -308,13 +372,11 @@ describe("server-sent events", () => {
   it("replays recorded status changes, resumes after Last-Event-ID, and ends on a final state", async () => {
     const { api, body } = await adminScan();
     const job = body.job;
-    const payload = callback(job, 77);
-    await api.request(`/internal/jobs/${job.id}/complete`, { method: "POST", headers: sign("callback-secret", payload), body: payload });
+    await finish(api, job, 77);
 
     const text = await (await api.request(`/api/scans/${job.id}/events`)).text();
     const statusEvents = (t: string) => [...t.matchAll(/event: status\ndata: .*"status":"(\w+)"/g)].map((m) => m[1]);
-    const statuses = statusEvents(text);
-    expect(statuses).toEqual(["queued", "dispatched", "succeeded"]);
+    expect(statusEvents(text)).toEqual(["queued", "dispatched", "succeeded"]);
     expect(text).toContain("event: end");
 
     const ids = [...text.matchAll(/^id: (\d+)$/gm)].map((m) => m[1]!);
@@ -330,52 +392,13 @@ describe("fixture provider", () => {
     expect(res.status).toBe(500);
   });
 
-  it("in development, stores the committed result labelled as a fixture", async () => {
-    await proxy.env.ARTIFACTS.put("preloaded/juice-shop.json", JSON.stringify(preloaded("juice-shop")));
-    const api = client(proxy, { LIVE_SCANS: "authorized-only", DEMO_PROVIDER: "fixture", ENVIRONMENT: "development" });
+  it("in development, succeeds at once and is labelled as a fixture", async () => {
+    const api = client(proxy, { LIVE_SCANS: "authorized-only", DEMO_PROVIDER: "fixture", ENVIRONMENT: "development", DEMO_URL: "http://localhost:4323" });
     const body = (await (await api.request("/api/scans", { method: "POST", headers: admin, body: scanBody() })).json()) as any;
     expect(body.job.status).toBe("succeeded");
     expect(body.job.provider).toBe("fixture");
-    const doc = (await (await api.request(`/api/scans/${body.job.id}/results`)).json()) as any;
-    expect(doc.provenance.note).toMatch(/No scan ran/);
-    expect(api.calls).toHaveLength(0);
-  });
-});
-
-describe("contact form", () => {
-  const form = { name: "Ada", email: "ada@example.com", company: "Example", repos: "11-100", message: "Interested in early access.", "cf-turnstile-response": "tok" };
-
-  it("stores a valid request after Turnstile passes", async () => {
-    const api = client(proxy, {}, { turnstile: true });
-    const res = await api.request("/api/contact", { method: "POST", headers: { ...json, accept: "application/json" }, body: JSON.stringify(form) });
-    expect(res.status).toBe(200);
-    const row = await proxy.env.DB.prepare("SELECT email FROM contact_requests").first<{ email: string }>();
-    expect(row?.email).toBe("ada@example.com");
-  });
-
-  it("redirects a plain form post back to the enterprise page", async () => {
-    const api = client(proxy, { MARKETING_URL: "https://getnyx.io" }, { turnstile: true });
-    const res = await api.request("/api/contact", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(form).toString() });
-    expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("https://getnyx.io/enterprise?sent=1");
-  });
-
-  it("rejects the honeypot, bad input and failed Turnstile", async () => {
-    const api = client(proxy, {}, { turnstile: true });
-    const honeypot = await api.request("/api/contact", { method: "POST", headers: json, body: JSON.stringify({ ...form, website: "http://spam" }) });
-    expect(honeypot.status).toBe(400);
-    const badEmail = await api.request("/api/contact", { method: "POST", headers: json, body: JSON.stringify({ ...form, email: "nope" }) });
-    expect(badEmail.status).toBe(400);
-    const denied = client(proxy, {}, { turnstile: false });
-    expect((await denied.request("/api/contact", { method: "POST", headers: json, body: JSON.stringify(form) })).status).toBe(403);
-    expect(await proxy.env.DB.prepare("SELECT count(*) AS n FROM contact_requests").first("n")).toBe(0);
-  });
-
-  it("rate limits repeated messages", async () => {
-    const api = client(proxy, { CONTACTS_PER_IP_PER_HOUR: "1" }, { turnstile: true });
-    const post = () => api.request("/api/contact", { method: "POST", headers: json, body: JSON.stringify(form) });
-    expect((await post()).status).toBe(303);
-    expect((await post()).status).toBe(429);
+    expect(body.job.open_url).toBe(`http://localhost:4323/s/${body.job.id}`);
+    expect(api.calls.some((c) => c.url.includes("/dispatches"))).toBe(false);
   });
 });
 

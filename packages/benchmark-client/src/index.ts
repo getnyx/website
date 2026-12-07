@@ -33,6 +33,37 @@ export function latestPerDataset(index: BenchmarkIndex, channel: Channel): Index
   return out.sort((a, b) => Number(a.dataset.first_party) - Number(b.dataset.first_party) || a.dataset.title.localeCompare(b.dataset.title));
 }
 
+export type BoardRow = IndexRun["scanners"][number] & { key: string; nightly: boolean; run_id: string; created_at: string };
+export type Board = { dataset: IndexRun["dataset"]; stable: IndexRun | null; nightly: IndexRun | null; rows: BoardRow[] };
+
+/**
+ * One table per dataset: every scanner from the newest stable run, plus Nyx from
+ * the newest nightly run. OpenGrep and Semgrep are pinned to releases on both
+ * channels, so their nightly rows would repeat the stable ones and are left out.
+ * A dataset with only nightly runs shows the whole nightly run.
+ */
+export function boards(index: BenchmarkIndex): Board[] {
+  const stable = new Map(latestPerDataset(index, "stable").map((r) => [r.dataset.id, r]));
+  const nightly = new Map(latestPerDataset(index, "nightly").map((r) => [r.dataset.id, r]));
+  const ids = [...new Set([...stable.keys(), ...nightly.keys()])];
+  const row = (r: IndexRun, s: IndexRun["scanners"][number], isNightly: boolean): BoardRow => ({
+    ...s,
+    key: `${isNightly ? "nightly" : "stable"}:${s.id}`,
+    nightly: isNightly,
+    run_id: r.run_id,
+    created_at: r.created_at,
+  });
+  return ids
+    .map((id) => {
+      const st = stable.get(id) ?? null;
+      const ni = nightly.get(id) ?? null;
+      const rows: BoardRow[] = st ? st.scanners.map((s) => row(st, s, false)) : [];
+      if (ni) for (const s of ni.scanners) if (!st || s.id === "nyx") rows.push(row(ni, s, true));
+      return { dataset: (st ?? ni)!.dataset, stable: st, nightly: ni, rows };
+    })
+    .sort((a, b) => Number(a.dataset.first_party) - Number(b.dataset.first_party) || a.dataset.title.localeCompare(b.dataset.title));
+}
+
 export function datasets(index: BenchmarkIndex): { id: string; title: string; first_party: boolean }[] {
   const m = new Map<string, { id: string; title: string; first_party: boolean }>();
   for (const r of index.runs) m.set(r.dataset.id, { id: r.dataset.id, title: r.dataset.title, first_party: r.dataset.first_party });

@@ -1,5 +1,3 @@
-import type { APIContext } from "astro";
-export function GET({ site }: APIContext) {
-  const base = site!.toString().replace(/\/$/, "");
-  return new Response(`User-agent: *\nAllow: /\nDisallow: /404\n\nSitemap: ${base}/sitemap-index.xml\n`, { headers: { "content-type": "text/plain; charset=utf-8" } });
+export function GET() {
+  return new Response("User-agent: *\nAllow: /$\nDisallow: /s/\nDisallow: /_demo/\n", { headers: { "content-type": "text/plain; charset=utf-8" } });
 }

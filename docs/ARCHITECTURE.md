@@ -4,25 +4,25 @@
 
 ```
                  getnyx/nyx, getnyx/nyctos            getnyx/benchmarks
-                 (docs/ folders)                      results/, demo/allowlist.json
-                        │ sync:docs                     │ sync:benchmarks, sync:demo
+                 (docs/ folders)                      results/, demo-scan.yml
+                        │ sync:docs                     │ sync:benchmarks
                         ▼                               ▼
    ┌──────────────── getnyx/website (this repo) ─────────────────┐
-   │ data/benchmarks   data/demo   apps/marketing/src/content    │
+   │ data/benchmarks   apps/marketing/src/content                │
    │                                                             │
-   │ apps/marketing ─┐                                           │
-   │ apps/benchmark ─┼─ astro build (static) ─► Workers assets   │
-   │ apps/demo ──────┘                                           │
+   │ apps/marketing ─┬─ astro build (static) ─► Workers assets   │
+   │ apps/benchmark ─┘                                           │
+   │ apps/demo ────────── Worker + static landing page           │
+   │                      + one Container per scan (nyx serve)   │
    │ apps/api ─────────── Hono on Workers ─► D1 + R2             │
    │ apps/redirects ───── Worker on nyxsec.dev                   │
    └─────────────────────────────────────────────────────────────┘
 ```
 
-The three sites are fully static. They are built from files in this repository
-and served as Workers static assets, so a page never depends on the API being up.
-Only two features talk to the API: the enterprise contact form and live demo
-scans. Both degrade to a clear message when the API is unreachable or switched
-off.
+The marketing and benchmark sites are fully static. They are built from files in
+this repository and served as Workers static assets, so a page never depends on
+the API being up. Only the demo talks to the API, and its landing page says so
+plainly when the API is unreachable or scanning is switched off.
 
 ## Data flow
 
@@ -33,62 +33,69 @@ an HMAC signature, so the API can serve `/api/benchmarks`. The sites themselves
 read `data/benchmarks/`, which `sync-benchmarks.yml` refreshes as a pull request.
 A number reaches a page only after a person merges that pull request.
 
+Two channels are published: stable (the latest Nyx release) and nightly (Nyx
+built from `master`, with the commit recorded in the index). The leaderboard shows
+every stable scanner and, under it, the nightly Nyx row with its difference from
+stable Nyx.
+
 Every headline claim on the marketing site is computed from that data at build
 time (`packages/benchmark-client`). First-party datasets, such as the Nyx corpus,
 are shown but never feed a headline.
 
-**Demo, preloaded.** Results for the allowlisted targets were produced by
-running Nyx at a pinned version on each target at its pinned commit, then
-normalized by `scripts/demo_normalize.py` in getnyx/benchmarks. `sync:demo`
-refuses any result whose repository or commit differs from the allowlist. Each
-target page shows Nyx's own SARIF file for download.
+**Demo.** The demo shows Nyx's own browser UI (`nyx serve`) on any public GitHub
+repository. Scans are off unless `LIVE_SCANS` is `authorized-only` or `public`.
 
-**Demo, live.** Live scans are off unless `LIVE_SCANS` is `authorized-only` or
-`public`:
-
-1. The browser posts `{target, preset}` to `POST /api/scans`, with a Turnstile
-   token (public mode) or the maintainer token (authorized-only mode) and an
+1. The visitor enters `owner/name` or a GitHub URL on demo.getnyx.io. The page
+   posts `{repository, ref?, turnstile_token}` to `POST /api/scans` with an
    idempotency key.
-2. The API checks the kill switch, the allowlist, Turnstile, the per-IP and daily
-   limits, then the cache (a finished scan of the same target, commit, preset
-   and Nyx version within `CACHE_TTL_HOURS`), then any in-flight job for the
-   same key. Only after all of that does it dispatch `demo-scan.yml` in
-   getnyx/benchmarks through the GitHub API.
-3. The workflow checks out the pinned commit, runs Nyx with no secrets in the
-   job, normalizes the output, and a separate job in the `demo-callback`
-   environment posts the result to `POST /internal/jobs/:id/complete`, signed
-   with `CALLBACK_SECRET`, timestamped and carrying a delivery id.
-4. The API verifies the signature, timestamp window, delivery id (no replays),
-   repository and target, stores the result in R2 and marks the job succeeded.
-   GitHub's own run status can mark a job failed or timed out, never succeeded.
-5. The browser follows `GET /api/scans/:id/events` (server-sent events). The
-   stream replays recorded `job_events` rows only. There is no simulated
-   progress: if nothing happened, nothing is shown.
+2. The API checks the kill switch and Turnstile, then asks the GitHub API for the
+   repository: it must be public and no larger than `MAX_REPO_MB`, and the ref
+   is resolved to a commit. A finished scan of the same commit and Nyx version
+   within `CACHE_TTL_HOURS`, or one still running, is reused. Only then do the
+   per-IP, daily and concurrency limits apply, and the API dispatches
+   `demo-scan.yml` in getnyx/benchmarks.
+3. The workflow checks the inputs again, downloads that commit as a tarball (no
+   git, no submodules, symlinks removed) and runs `nyx serve` on it with dynamic
+   verification off, so the code is read and never run. The scan job holds no
+   secrets and `contents: read` only.
+4. A separate job in the `demo-callback` environment uploads Nyx's packed state
+   (`PUT /internal/jobs/:id/bundle`, stored in R2) and then calls
+   `POST /internal/jobs/:id/complete`. Both are signed with `CALLBACK_SECRET`,
+   timestamped and carry a delivery id. GitHub's own run status can mark a job
+   failed or timed out, never succeeded.
+5. The landing page follows `GET /api/scans/:id/events` (server-sent events),
+   which replays recorded `job_events` rows only. When the job succeeds the page
+   goes to `demo.getnyx.io/s/<id>`.
+6. The demo worker sets the `nyx_demo_scan` cookie and starts that scan's
+   Container. The container downloads the same commit and the packed state,
+   runs `nyx serve` behind nginx, and becomes ready once Nyx answers
+   `/api/health`. From then on every request is passed to that Nyx, with a thin
+   bar added to its pages naming the repository and commit. Only `GET` and
+   `HEAD` reach Nyx, so the demo is read-only.
 
 A cron trigger every five minutes reconciles open jobs with GitHub, times out
-stuck jobs, and deletes expired idempotency keys (1 day), delivery ids (30 days),
-rate-limit hashes (1 day) and contact requests (12 months).
+stuck jobs, and deletes expired idempotency keys (1 day), delivery ids (30 days)
+and rate-limit hashes (1 day).
 
-**Triage.** The demo's triage state lives in `sessionStorage` for that tab. It is
-never sent anywhere.
+In local development there are no containers: the demo worker's dev environment
+shows whatever `nyx serve` is running on port 9750. See DEVELOPMENT.md.
 
 ## D1 tables
 
 `jobs`, `job_events`, `idempotency`, `deliveries`, `rate_limits`,
-`contact_requests`, `benchmark_publications`. See
-`apps/api/migrations/0001_init.sql`.
+`benchmark_publications`. See `apps/api/migrations/`.
 
 ## Threat model
 
 | Asset | Threat | Control |
 |---|---|---|
-| GitHub Actions minutes and the benchmarks repo | Scan flood, or scanning arbitrary repositories | Off by default; allowlist of pinned commits; Turnstile; per-IP and daily caps; cache and in-flight joining; idempotency keys; global kill switch (`LIVE_SCANS=disabled`) |
+| GitHub Actions minutes and the benchmarks repo | Scan flood | Off by default; Turnstile; public repositories only, size cap checked by the API and again by the workflow; per-IP, daily and concurrency caps; cache and in-flight joining; idempotency keys; global kill switch (`LIVE_SCANS=disabled`) |
 | `GITHUB_TOKEN` held by the API | Token theft, then abuse of the org | Fine-grained token limited to `actions: write` on getnyx/benchmarks; it can only dispatch workflows that already exist on `main` |
 | Scan results shown as Nyx output | Forged results posted to the callback | HMAC over timestamp and body, five-minute window, single-use delivery id, job id must be open and target must match; GitHub status alone never marks success |
-| Scan runner | Malicious code in a target repository | Targets are reviewed, pinned training apps; the scan job has no secrets and `contents: read`; the callback job never checks out target code |
-| Visitors | XSS through finding text or file paths | All result text is rendered as text by React; CSP `default-src 'self'`; result documents are schema-validated by `packages/schemas` before use |
-| Visitors | Tracking | No analytics, no cookies; IP addresses are only kept as a keyed hash for 24 hours for rate limiting |
-| Contact form | Spam, data exposure | Turnstile, honeypot, per-IP limit, strict size and UTF-8 checks; stored in D1 only, deleted after 12 months |
+| Scan runner | Malicious code in the scanned repository | Nyx only reads the code (dynamic verification off); tarball download with symlinks removed and file and size limits; the scan job has no secrets and `contents: read`; the callback job never checks out scanned code |
+| Demo containers | A visitor changing state, or reaching other scans | Only `GET` and `HEAD` are passed to Nyx; one container per scan, started for that scan's cookie only; the container fetches its inputs from the demo worker, not the internet |
+| Visitors | XSS through finding text or file paths | Findings are rendered by Nyx's own UI; the demo's landing page renders API text as text; CSP `default-src 'self'` on the landing page |
+| Visitors | Tracking | No analytics; one functional cookie on the demo naming the scan being viewed; IP addresses are only kept as a keyed hash for 24 hours for rate limiting |
 | Benchmark credibility | Tuned or cherry-picked numbers | Results are produced in a separate repo by workflows anyone can read and rerun; publication validates bundles and digests; first-party datasets never drive headlines; every run has reproduction commands |
 | nyxsec.dev rankings | Broken links after the move | Explicit 301 map tested against the old sitemap; deployed only after getnyx.io is verified |
 | Supply chain | Compromised action or dependency | Every action pinned to a commit SHA; `pnpm install --frozen-lockfile`; least-privilege `permissions` per job; deploy credentials only in GitHub environments |

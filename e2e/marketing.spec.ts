@@ -11,7 +11,7 @@ test.describe("getnyx.io", () => {
     await expect(page.locator('a[href^="https://benchmark.getnyx.io"]').first()).toBeVisible();
   });
 
-  for (const path of ["/nyx", "/nyctos", "/benchmarks", "/compare/semgrep", "/compare/opengrep", "/languages", "/architecture", "/security", "/enterprise", "/docs", "/blog", "/changelog", "/download", "/privacy", "/terms"]) {
+  for (const path of ["/nyctos", "/security", "/docs", "/blog", "/download", "/privacy", "/terms"]) {
     test(`${path} renders with one h1 and a self canonical`, async ({ page }) => {
       const res = await page.goto(url("marketing", path));
       expect(res?.status()).toBe(200);
@@ -20,10 +20,12 @@ test.describe("getnyx.io", () => {
     });
   }
 
-  test("there is no CodeQL comparison page", async ({ page }) => {
-    const res = await page.goto(url("marketing", "/compare/codeql"));
-    expect(res?.status()).toBe(404);
-  });
+  for (const gone of ["/nyx", "/architecture", "/languages", "/compare/semgrep", "/benchmarks", "/changelog", "/enterprise"]) {
+    test(`${gone} is gone`, async ({ page }) => {
+      const res = await page.goto(url("marketing", gone));
+      expect(res?.status()).toBe(404);
+    });
+  }
 
   test("unknown pages return a real 404", async ({ page }) => {
     const res = await page.goto(url("marketing", "/no-such-page"));
@@ -32,9 +34,9 @@ test.describe("getnyx.io", () => {
   });
 
   test("trailing slashes redirect to the canonical URL", async ({ request }) => {
-    const res = await request.get(url("marketing", "/nyx/"), { maxRedirects: 0 });
+    const res = await request.get(url("marketing", "/download/"), { maxRedirects: 0 });
     expect([301, 307, 308]).toContain(res.status());
-    expect(res.headers()["location"]).toMatch(/\/nyx$/);
+    expect(res.headers()["location"]).toMatch(/\/download$/);
   });
 
   test("security headers are served", async ({ request }) => {
@@ -42,12 +44,6 @@ test.describe("getnyx.io", () => {
     const h = res.headers();
     expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
     expect(h["x-content-type-options"]).toBe("nosniff");
-  });
-
-  test("enterprise form says it is unavailable when no Turnstile key was built in", async ({ page }) => {
-    await page.goto(url("marketing", "/enterprise"));
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nyx for teams");
-    await expect(page.getByText(/early access/i).first()).toBeVisible();
   });
 
   test("docs search loads Pagefind and finds the CLI page", async ({ page }) => {
