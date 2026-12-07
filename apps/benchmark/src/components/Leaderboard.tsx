@@ -150,7 +150,7 @@ export default function Leaderboard({ index }: Props) {
                           {SHOWN.map((m) => (
                             <td key={m.key} className={`num${m.key === metric ? " font-semibold" : ""}`}>
                               {fmtRate(s.metrics[m.key])}
-                              {m.key === metric && d && <span className="ml-1 text-xs font-normal text-muted">({d})</span>}
+                              {m.key === metric && d && <span className="block text-xs font-normal text-muted">{d}</span>}
                             </td>
                           ))}
                           <td className="num text-fg-2">
@@ -165,11 +165,6 @@ export default function Leaderboard({ index }: Props) {
                 </table>
               </div>
               {!nightlyNyx && <p className="nx-hint mt-2">No nightly run on this dataset yet.</p>}
-              {nightlyNyx && b.stable && (
-                <p className="nx-hint mt-2">
-                  The nightly row is Nyx built from master; the bracket shows the change from Nyx {stableNyx?.version ?? "stable"}.
-                </p>
-              )}
             </section>
           );
         })}
