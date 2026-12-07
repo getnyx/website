@@ -1,0 +1,26 @@
+---
+import BaseHead from "./BaseHead.astro";
+import SiteHeader from "./SiteHeader.astro";
+import SiteFooter from "./SiteFooter.astro";
+type HeadProps = import("astro/types").ComponentProps<typeof BaseHead>;
+interface Props extends HeadProps {
+  current?: string;
+  product?: string;
+  bare?: boolean;
+}
+const { current, product, bare = false, ...head } = Astro.props;
+---
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <BaseHead {...head} />
+    <slot name="head" />
+  </head>
+  <body class="bg-bg text-fg">
+    <SiteHeader current={current} product={product} />
+    <main id="main" tabindex="-1" class:list={[!bare && "pb-8"]}>
+      <slot />
+    </main>
+    <SiteFooter />
+  </body>
+</html>

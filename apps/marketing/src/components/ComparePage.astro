@@ -1,0 +1,81 @@
+---
+import Page from "../layouts/Page.astro";
+import BenchmarkTable from "./BenchmarkTable.astro";
+import { latestStableRuns } from "../lib/data";
+import { duels } from "../lib/compare";
+import { fmtRate, fmtSeconds, fmtInt } from "@getnyx/ui/react";
+import { siteUrl } from "@getnyx/config";
+
+interface Props {
+  otherId: "semgrep" | "opengrep";
+  otherName: string;
+  path: string;
+  facts: { label: string; nyx: string; other: string }[];
+  sources: { label: string; href: string }[];
+}
+const { otherId, otherName, path, facts, sources } = Astro.props;
+const runs = latestStableRuns();
+const d = duels(runs, otherId);
+const bench = siteUrl("benchmark", import.meta.env);
+const third = d.filter((x) => !x.run.dataset.first_party);
+---
+<Page
+  title={`Nyx vs ${otherName}: benchmark results and differences | GetNyx`}
+  description={`How Nyx compares with ${otherName} on published, reproducible benchmarks: precision, recall, F1, false positives and scan time, including where ${otherName} does better.`}
+  path={path}
+  current="Nyx"
+>
+  <div class="nx-container max-w-5xl py-14">
+    <p class="nx-eyebrow">Comparison</p>
+    <h1 class="nx-display mt-2 text-4xl">Nyx vs {otherName}</h1>
+    <p class="mt-4 text-lg text-fg-2">
+      Both are open-source command-line scanners you can run in CI. This page sticks to what we measured and what each project documents.
+      The {otherName} results below are for {otherName} with its public rule repository at a pinned commit, not any commercial edition or hosted rule pack.
+    </p>
+
+    <h2 class="mt-12 text-2xl font-semibold">Results by dataset</h2>
+    <ul class="mt-4 space-y-3">
+      {d.map((x) => (
+        <li class="nx-panel p-4">
+          <p class="font-semibold">{x.run.dataset.title}{x.run.dataset.first_party && <span class="nx-badge ml-2">first-party</span>}</p>
+          <p class="mt-1 text-fg-2">
+            {x.ahead.length > 0 && <>Nyx is ahead on {x.ahead.join(", ")}. </>}
+            {x.behind.length > 0 && <>{otherName} is ahead on {x.behind.join(", ")}. </>}
+            F1 {fmtRate(x.nyx.metrics.overall.f1)} vs {fmtRate(x.other.metrics.overall.f1)};
+            false positives {fmtInt(x.nyx.metrics.overall.fp)} vs {fmtInt(x.other.metrics.overall.fp)};
+            median scan {fmtSeconds(x.nyx.timing?.scan_seconds_median ?? null)} vs {fmtSeconds(x.other.timing?.scan_seconds_median ?? null)}.
+          </p>
+        </li>
+      ))}
+    </ul>
+    {third.some((x) => x.behind.length > 0) && (
+      <p class="mt-4 text-fg-2">
+        {otherName} wins some metrics on third-party data. We publish those results as they are; open the runs to see the cases each scanner missed.
+      </p>
+    )}
+
+    <h2 class="mt-12 text-2xl font-semibold">Full tables</h2>
+    <div class="mt-4 space-y-8">
+      {runs.map((r) => <BenchmarkTable run={r} compact />)}
+    </div>
+    <p class="mt-4 text-sm text-muted">Timings come from the run's own machine and are comparable within a run, not across runs. <a class="nx-link" href="/benchmarks#method">How we measure</a> · <a class="nx-link" href={bench}>Benchmark dashboard</a></p>
+
+    <h2 class="mt-12 text-2xl font-semibold">Differences in approach</h2>
+    <div class="nx-table-wrap mt-4">
+      <table class="nx-table">
+        <caption>Documented properties of each tool. Sources are listed below the table.</caption>
+        <thead><tr><th scope="col"></th><th scope="col">Nyx</th><th scope="col">{otherName}</th></tr></thead>
+        <tbody>
+          {facts.map((f) => <tr><th scope="row">{f.label}</th><td>{f.nyx}</td><td>{f.other}</td></tr>)}
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 text-sm text-muted">Sources: {sources.map((s, i) => <>{i > 0 && " · "}<a class="nx-link" href={s.href}>{s.label}</a></>)}</p>
+
+    <h2 class="mt-12 text-2xl font-semibold">When to pick which</h2>
+    <p class="mt-3 text-fg-2">
+      If you write custom pattern rules today, {otherName}'s YAML rule language is a strength Nyx does not try to match: Nyx ships compiled, framework-aware sources and sinks, and you extend it by declaring your own sources, sanitizers and sinks in its configuration rather than writing patterns.
+      If you want cross-file dataflow and an evidence trail for each finding without writing rules, try Nyx on your own code and compare. Running both in CI is cheap.
+    </p>
+  </div>
+</Page>

@@ -1,0 +1,49 @@
+---
+/** One benchmark run as a real HTML table, readable without JavaScript and by crawlers. */
+import type { BenchmarkRun } from "@getnyx/benchmark-client";
+import { fmtRate, fmtSeconds, fmtBytes, fmtInt } from "@getnyx/ui/react";
+import { siteUrl } from "@getnyx/config";
+interface Props { run: BenchmarkRun; compact?: boolean }
+const { run, compact = false } = Astro.props;
+const bench = siteUrl("benchmark", import.meta.env);
+const rows = [...run.scanners].sort((a, b) => (b.metrics.overall.f1 ?? -1) - (a.metrics.overall.f1 ?? -1));
+---
+<div class="nx-table-wrap">
+  <table class="nx-table">
+    <caption>
+      {run.dataset.title}: {fmtInt(run.dataset.case_count)} cases ({fmtInt(run.dataset.vulnerable)} vulnerable, {fmtInt(run.dataset.safe)} safe).
+      {run.dataset.first_party && " First-party dataset maintained by the Nyx project."}
+      {" "}Run <a class="nx-link" href={`${bench}/runs/${run.run_id}`}>{run.run_id}</a>.
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">Scanner</th>
+        <th scope="col" class="num">Precision</th>
+        <th scope="col" class="num">Recall</th>
+        <th scope="col" class="num">F1</th>
+        <th scope="col" class="num">FP rate</th>
+        {!compact && <th scope="col" class="num">TP</th>}
+        {!compact && <th scope="col" class="num">FP</th>}
+        {!compact && <th scope="col" class="num">FN</th>}
+        <th scope="col" class="num">Median scan</th>
+        {!compact && <th scope="col" class="num">Peak memory</th>}
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((s) => (
+        <tr>
+          <th scope="row">{s.name} <span class="text-muted font-normal">{s.version}</span>{s.status !== "ok" && <span class="nx-badge ml-2">{s.status}</span>}</th>
+          <td class="num">{fmtRate(s.metrics.overall.precision)}</td>
+          <td class="num">{fmtRate(s.metrics.overall.recall)}</td>
+          <td class="num font-semibold">{fmtRate(s.metrics.overall.f1)}</td>
+          <td class="num">{fmtRate(s.metrics.overall.fpr)}</td>
+          {!compact && <td class="num">{fmtInt(s.metrics.overall.tp)}</td>}
+          {!compact && <td class="num">{fmtInt(s.metrics.overall.fp)}</td>}
+          {!compact && <td class="num">{fmtInt(s.metrics.overall.fn)}</td>}
+          <td class="num">{fmtSeconds(s.timing?.scan_seconds_median ?? null)}</td>
+          {!compact && <td class="num">{fmtBytes(s.memory?.peak_rss_bytes ?? null)}</td>}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>

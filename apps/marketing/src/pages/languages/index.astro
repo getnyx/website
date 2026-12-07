@@ -1,0 +1,28 @@
+---
+import Page from "../../layouts/Page.astro";
+import { languages } from "../../lib/languages";
+const langs = languages();
+---
+<Page title="Supported languages: Python, JavaScript, TypeScript, Go, Java and more | Nyx" description="Which languages Nyx analyzes, how mature each one is, and which frameworks, sink classes and test cases back it. Generated from the Nyx repository." path="/languages" current="Nyx">
+  <div class="nx-container max-w-5xl py-14">
+    <h1 class="nx-display text-4xl">Languages</h1>
+    <p class="mt-4 max-w-3xl text-lg text-fg-2">This table is generated from Nyx's own <a class="nx-link" href="/docs/nyx/language-maturity">language maturity document</a>, so it never claims more than the project does. Stable languages have broad framework models and a scored corpus; preview languages work but have gaps.</p>
+    <div class="nx-table-wrap mt-10">
+      <table class="nx-table">
+        <caption>Languages supported by Nyx, with coverage counts from the Nyx repository</caption>
+        <thead><tr><th scope="col">Language</th><th scope="col">Tier</th><th scope="col" class="num">Sink classes</th><th scope="col" class="num">Scored cases</th><th scope="col">Frameworks and libraries</th></tr></thead>
+        <tbody>
+          {langs.map((l) => (
+            <tr>
+              <th scope="row"><a class="nx-link" href={`/languages/${l.slug}`}>{l.name}</a></th>
+              <td><span class:list={["nx-badge", l.tier === "Preview" && "nx-sev-medium"]}>{l.tier}</span></td>
+              <td class="num">{l.sinkClasses ?? "n/a"}</td>
+              <td class="num">{l.scoredCases ?? "n/a"}</td>
+              <td class="text-sm text-fg-2">{l.frameworks || "n/a"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</Page>

@@ -1,0 +1,57 @@
+---
+/** One row per category, language or suite; each scanner gets recall, FP rate and F1 on that slice. */
+import type { BenchmarkRun } from "@getnyx/benchmark-client";
+import { fmtRate, fmtInt } from "@getnyx/ui/react";
+interface Props { run: BenchmarkRun; by: "by_category" | "by_language" | "by_suite"; caption: string; labels?: Record<string, string> }
+const { run, by, caption, labels = {} } = Astro.props;
+const keys = [...new Set(run.scanners.flatMap((s) => Object.keys(s.metrics[by])))].sort();
+const vulnerable = (k: string) => {
+  const m = run.scanners[0]?.metrics[by][k];
+  return m ? m.tp + m.fn : null;
+};
+const safe = (k: string) => {
+  const m = run.scanners[0]?.metrics[by][k];
+  return m ? m.fp + m.tn : null;
+};
+---
+{keys.length > 0 && (
+  <div class="nx-table-wrap">
+    <table class="nx-table">
+      <caption>{caption}</caption>
+      <thead>
+        <tr>
+          <th scope="col" rowspan="2">Slice</th>
+          <th scope="col" rowspan="2" class="num">Cases (vuln / safe)</th>
+          {run.scanners.map((s) => <th scope="colgroup" colspan="3" class="text-center">{s.name}</th>)}
+        </tr>
+        <tr>
+          {run.scanners.map(() => (
+            <>
+              <th scope="col" class="num">Recall</th>
+              <th scope="col" class="num">FP rate</th>
+              <th scope="col" class="num">F1</th>
+            </>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {keys.map((k) => (
+          <tr>
+            <th scope="row">{labels[k] ?? k.replace(/_/g, " ")}</th>
+            <td class="num">{fmtInt(vulnerable(k))} / {fmtInt(safe(k))}</td>
+            {run.scanners.map((s) => {
+              const m = s.metrics[by][k];
+              return (
+                <>
+                  <td class="num">{fmtRate(m?.recall ?? null)}</td>
+                  <td class="num">{fmtRate(m?.fpr ?? null)}</td>
+                  <td class="num font-semibold">{fmtRate(m?.f1 ?? null)}</td>
+                </>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+)}

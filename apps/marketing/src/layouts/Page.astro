@@ -1,0 +1,28 @@
+---
+/** Marketing page shell: one canonical URL per page, built from the configured site. */
+import Layout from "@getnyx/ui/astro/Layout.astro";
+import "../styles/global.css";
+import { siteUrl } from "@getnyx/config";
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  current?: string;
+  product?: string;
+  type?: "website" | "article";
+  image?: string;
+  published?: string;
+  modified?: string;
+  noindex?: boolean;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+}
+const { path, image, ...rest } = Astro.props;
+const base = siteUrl("marketing", import.meta.env);
+const canonical = base + (path === "/" ? "/" : path.replace(/\/$/, ""));
+const og = image ? new URL(image, base + "/").toString() : `${base}/og/default.png`;
+---
+<Layout {...rest} canonical={canonical} image={og} rss={{ title: "GetNyx blog", href: `${base}/rss.xml` }}>
+  <slot name="head" slot="head" />
+  <slot />
+</Layout>

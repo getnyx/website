@@ -1,0 +1,22 @@
+---
+import Page from "../layouts/Page.astro";
+import { CONTACT, NYX, NYCTOS } from "@getnyx/config";
+const updated = "2026-12-07";
+---
+<Page title="Terms of use | GetNyx" description="Terms for using getnyx.io, the hosted demo and the benchmark site. The Nyx and Nyctos software are covered by their own open-source licences." path="/terms">
+  <div class="nx-container max-w-3xl py-14 nx-prose">
+    <h1 class="nx-display text-4xl">Terms of use</h1>
+    <p class="text-muted">Last updated <time datetime={updated}>{updated}</time>.</p>
+    <h2>The software</h2>
+    <p>Nyx is licensed under {NYX.license} and Nyctos under {NYCTOS.license}. Those licences, not these terms, govern your use of the software, including its warranty disclaimers.</p>
+    <h2>The websites and demo</h2>
+    <ul>
+      <li>The sites are provided as is, without warranty. Benchmark results describe specific versions, datasets and machines; they are not a guarantee of how any tool performs on your code.</li>
+      <li>The demo scans only the listed public projects. Do not try to make it scan anything else, overload it, or get around its limits or spam checks. We may disable live scans at any time.</li>
+      <li>Findings shown in the demo are scanner output on intentionally vulnerable projects. They are not security advice about those projects or yours.</li>
+      <li>Content is © the Nyx project contributors unless marked otherwise. Product names belong to their owners; their mention here does not imply endorsement.</li>
+    </ul>
+    <h2>Contact</h2>
+    <p><a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a></p>
+  </div>
+</Page>

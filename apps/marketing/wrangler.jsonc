@@ -1,0 +1,16 @@
+// getnyx.io: static assets only, served by Workers. Not deployed yet.
+// The site has no server code; redirects for old nyxsec.dev URLs live in apps/redirects.
+{
+  "name": "getnyx-marketing",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "assets": { "directory": "./dist", "not_found_handling": "404-page", "html_handling": "drop-trailing-slash" },
+  "env": {
+    "preview": { "name": "getnyx-marketing-preview", "workers_dev": true },
+    "production": {
+      "name": "getnyx-marketing",
+      // www.getnyx.io is a zone-level Single Redirect to the apex (docs/DEPLOYMENT.md), not a second copy of the site.
+      "routes": [{ "pattern": "getnyx.io", "custom_domain": true }]
+    }
+  }
+}

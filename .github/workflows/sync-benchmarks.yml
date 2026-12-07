@@ -1,0 +1,47 @@
+name: sync-benchmarks
+
+# Pulls published benchmark runs from getnyx/benchmarks into data/benchmarks and
+# opens a pull request when anything changed. The sites only show data that a
+# person merged. Runs daily and on demand.
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the sync branch
+      pull-requests: write # open the pull request
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: getnyx/benchmarks
+          path: .benchmarks
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: BENCHMARKS_REPO=.benchmarks node scripts/sync-benchmarks.mjs
+      - name: Open a pull request if the data changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [[ -z "$(git status --porcelain data/benchmarks)" ]]; then echo "no change"; exit 0; fi
+          branch="sync/benchmarks-$(date -u +%Y%m%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add data/benchmarks
+          git commit -m "Sync benchmark results from getnyx/benchmarks@$(git -C .benchmarks rev-parse --short HEAD)"
+          git push --force origin "$branch"
+          gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Sync benchmark results" -f head="$branch" -f base=main \
+            -f body="Automated sync from getnyx/benchmarks. Check the run pages in the preview deploy before merging." || true

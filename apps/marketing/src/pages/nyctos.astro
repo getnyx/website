@@ -1,0 +1,41 @@
+---
+import Page from "../layouts/Page.astro";
+import CodeSnippet from "../components/CodeSnippet.astro";
+import { Image } from "astro:assets";
+import ws from "../assets/screens/nyctos-workspace.png";
+import { NYCTOS, GITHUB } from "@getnyx/config";
+const stages = [
+  ["Scope", "Loads the project's repositories, target URLs, launch profile and earlier findings."],
+  ["Static scan", "Runs Nyx over the source tree."],
+  ["Explore", "Maps routes, forms, authentication and APIs from the running app and the code."],
+  ["Verify", "Sends targeted checks to the local app and keeps the request, response and trace as proof."],
+  ["Attack pass (opt-in)", "A destructive phase for disposable local state: focused passes on business logic, payments, auth, data access and more."],
+  ["Triage", "Stores verified vulnerabilities with confidence, evidence and the run they came from."],
+];
+---
+<Page title="Nyctos: local live pentesting from the Nyx project (early)" description={`Nyctos runs a live pentest against a development app you control and keeps proof for each finding. Version ${NYCTOS.version}, early stage, ${NYCTOS.license}.`} path="/nyctos" current="Nyctos">
+  <div class="nx-container max-w-5xl py-16">
+    <p class="nx-eyebrow">Nyctos {NYCTOS.version} · early</p>
+    <h1 class="nx-display mt-3 text-4xl sm:text-5xl">Nyctos: prove it against the running app</h1>
+    <p class="mt-6 max-w-3xl text-lg text-fg-2">
+      Static analysis gives you leads. Nyctos takes them to a development copy of your app that you control, probes it, and promotes a finding only when it can attach live evidence.
+      Everything runs locally and the API binds to loopback by default.
+    </p>
+    <p class="nx-panel mt-6 px-4 py-3 text-fg-2">
+      Nyctos is early-stage software, published until recently as {NYCTOS.formerName}; the binary is still <code>{NYCTOS.binary}</code>.
+      Interfaces change between releases. Never point it at systems you do not own: its attack phase is built to break things.
+    </p>
+    <h2 class="mt-12 text-2xl font-semibold">What a run does</h2>
+    <ol class="mt-4 grid gap-3 md:grid-cols-2">
+      {stages.map(([t, d], i) => <li class="nx-panel p-4"><p class="font-semibold">{i + 1}. {t}</p><p class="mt-1 text-sm text-fg-2">{d}</p></li>)}
+    </ol>
+    <figure class="mt-10">
+      <Image src={ws} alt="Nyctos project workspace showing a live pentest, verified risk, target status and recent activity." widths={[700, 1100, 1600]} sizes="(min-width: 1024px) 960px, 100vw" class="rounded-lg border border-line" />
+    </figure>
+    <h2 class="mt-12 text-2xl font-semibold">Try it</h2>
+    <div class="mt-4 max-w-2xl">
+      <CodeSnippet code={`${NYCTOS.binary} doctor\n${NYCTOS.binary} scan ./apps/web --target-url http://127.0.0.1:3000\n${NYCTOS.binary} serve`} />
+    </div>
+    <p class="mt-4"><a class="nx-link" href="/docs/nyctos/install">Install</a> · <a class="nx-link" href="/docs/nyctos/quickstart">Quickstart</a> · <a class="nx-link" href={GITHUB.nyctos}>Source on GitHub</a></p>
+  </div>
+</Page>

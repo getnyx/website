@@ -1,0 +1,31 @@
+---
+import { render } from "astro:content";
+import Docs from "../../layouts/Docs.astro";
+import { docsFor, PRODUCT_TITLE, type Product } from "../../lib/docs";
+
+export async function getStaticPaths() {
+  const out = [];
+  for (const product of ["nyx", "nyctos"] as Product[]) {
+    const docs = await docsFor(product);
+    for (const d of docs) out.push({ params: { slug: d.id }, props: { product, id: d.id, docs } });
+  }
+  return out;
+}
+const { product, id, docs } = Astro.props;
+const entry = docs.find((d) => d.id === id)!;
+const { Content, headings } = await render(entry);
+const title = `${entry.data.title} · ${PRODUCT_TITLE[product]} docs`;
+const description = (entry.data.description || `${entry.data.title} in the ${PRODUCT_TITLE[product]} documentation.`).slice(0, 158);
+const metaDescription = description.length < 50 ? `${description} From the ${PRODUCT_TITLE[product]} documentation.` : description;
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  headline: entry.data.title,
+  about: PRODUCT_TITLE[product],
+  isBasedOn: entry.data.source,
+};
+---
+<Docs product={product} docs={docs} current={entry} title={title} description={metaDescription} path={`/docs/${id}`} headings={headings} jsonLd={jsonLd}>
+  <h1>{entry.data.title}</h1>
+  <Content />
+</Docs>

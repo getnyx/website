@@ -1,0 +1,28 @@
+{
+  "name": "@getnyx/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./styles/theme.css": "./src/styles/theme.css",
+    "./react": "./src/react/index.ts",
+    "./astro/*": "./src/astro/*",
+    "./assets/*": "./src/assets/*"
+  },
+  "scripts": { "test": "vitest run --passWithNoTests", "typecheck": "tsc -p ." },
+  "peerDependencies": { "react": "^19", "astro": "*" },
+  "dependencies": {
+    "@getnyx/config": "workspace:*",
+    "@fontsource/playfair-display": "5.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/react": "16.3.3",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "jsdom": "31.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

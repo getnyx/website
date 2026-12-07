@@ -1,0 +1,23 @@
+---
+import Page from "../../layouts/Page.astro";
+import { getCollection } from "astro:content";
+import { fmtDate } from "@getnyx/ui/react";
+const posts = (await getCollection("blog")).sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+---
+<Page title="Blog: Nyx releases and engineering notes | GetNyx" description="Release notes and engineering write-ups from the Nyx project: what changed in each version and why." path="/blog" current="Blog">
+  <div class="nx-container max-w-3xl py-14">
+    <h1 class="nx-display text-4xl">Blog</h1>
+    <p class="mt-4 text-lg text-fg-2">Release notes and engineering write-ups. Also available as an <a class="nx-link" href="/rss.xml">RSS feed</a>.</p>
+    <ol class="mt-10 divide-y divide-line">
+      {posts.map((p) => (
+        <li class="py-6">
+          <article>
+            <p class="text-sm text-muted"><time datetime={p.data.date.toISOString().slice(0, 10)}>{fmtDate(p.data.date.toISOString())}</time>{p.data.product === "nyctos" && " · Nyctos"}</p>
+            <h2 class="mt-1 text-xl font-semibold"><a class="no-underline hover:underline" href={`/blog/${p.id}`}>{p.data.title}</a></h2>
+            {p.data.description !== p.data.title && <p class="mt-2 text-fg-2">{p.data.description}</p>}
+          </article>
+        </li>
+      ))}
+    </ol>
+  </div>
+</Page>

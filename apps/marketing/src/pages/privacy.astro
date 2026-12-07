@@ -1,0 +1,26 @@
+---
+import Page from "../layouts/Page.astro";
+import { CONTACT } from "@getnyx/config";
+const updated = "2026-12-07";
+---
+<Page title="Privacy notice | GetNyx" description="What getnyx.io, the demo and the benchmark site collect, why, and for how long. No analytics cookies, no tracking." path="/privacy">
+  <div class="nx-container max-w-3xl py-14 nx-prose">
+    <h1 class="nx-display text-4xl">Privacy notice</h1>
+    <p class="text-muted">Last updated <time datetime={updated}>{updated}</time>.</p>
+    <p>This notice covers getnyx.io, demo.getnyx.io, benchmark.getnyx.io and api.getnyx.io, run by the maintainers of the Nyx project. Questions: <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>.</p>
+    <h2>The Nyx and Nyctos software</h2>
+    <p>The scanner and Nyctos run on your own machines. They do not send us your code, findings or usage data.</p>
+    <h2>What the websites collect</h2>
+    <ul>
+      <li><strong>No analytics and no tracking cookies.</strong> Your light or dark theme choice is kept in your browser's local storage and never sent to us.</li>
+      <li><strong>Hosting logs.</strong> The sites run on Cloudflare, which processes IP addresses and request details to serve pages and stop abuse, under its own privacy policy.</li>
+      <li><strong>Spam checks.</strong> The contact form and live demo scans use Cloudflare Turnstile, which inspects your browser to tell people from bots.</li>
+      <li><strong>Contact form.</strong> Your name, email, company, the number of repositories you selected and your message are stored so we can reply. We delete them within 12 months, or sooner if you ask.</li>
+      <li><strong>Demo scans.</strong> When live scans are enabled, we record which allowlisted project was scanned, when, and the result. To enforce rate limits we keep a keyed hash of your IP address for 24 hours; we do not store the address itself.</li>
+    </ul>
+    <h2>Who else sees it</h2>
+    <p>Cloudflare hosts the sites and data. Demo scans run on GitHub Actions in a public repository, so a scan's target, time and logs are public; nothing about you is passed to those jobs. We do not sell or share data with anyone else.</p>
+    <h2>Your choices</h2>
+    <p>Email us to see, correct or delete what we hold about you. If you are in the EU or UK you can also complain to your data protection authority.</p>
+  </div>
+</Page>

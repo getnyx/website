@@ -1,0 +1,35 @@
+---
+/** Benchmark dashboard shell: canonical URLs on benchmark.getnyx.io. */
+import Layout from "@getnyx/ui/astro/Layout.astro";
+import "../styles/global.css";
+import { siteUrl } from "@getnyx/config";
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  noindex?: boolean;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+}
+const { path, ...rest } = Astro.props;
+const base = siteUrl("benchmark", import.meta.env);
+const marketing = siteUrl("marketing", import.meta.env);
+const canonical = base + (path === "/" ? "/" : path.replace(/\/$/, ""));
+const links = [
+  { href: "/", label: "Leaderboard" },
+  { href: "/runs", label: "All runs" },
+  { href: "/methodology", label: "Methodology" },
+  { href: "/reproduce", label: "Reproduce" },
+];
+const here = path === "/" ? "/" : "/" + path.split("/")[1];
+---
+<Layout {...rest} canonical={canonical} image={`${marketing}/og/default.png`} current="Benchmarks" product="Benchmarks" siteName="Nyx benchmarks">
+  <nav aria-label="Benchmarks" class="border-b border-line">
+    <ul class="nx-container flex gap-1 overflow-x-auto py-2 text-sm">
+      {links.map((l) => (
+        <li><a href={l.href} aria-current={here === l.href ? "page" : undefined} class:list={["block rounded px-3 py-1.5 no-underline hover:text-fg", here === l.href ? "bg-surface-2 text-fg" : "text-muted"]}>{l.label}</a></li>
+      ))}
+    </ul>
+  </nav>
+  <slot />
+</Layout>

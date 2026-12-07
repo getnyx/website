@@ -1,0 +1,5273 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "properties": {
+        "chains": [
+          {
+            "implied_impact": "rce",
+            "members": [
+              {
+                "cap_bits": 256,
+                "finding_id": "taint-2-0-8-3593c4ed1bc3149e-u",
+                "location": {
+                  "col": 7,
+                  "file": "src/main/java/org/owasp/webgoat/lessons/csrf/CSRFFeedback.java",
+                  "line": 54
+                },
+                "rule_id": "taint-unsanitised-flow (source 42:3)",
+                "stable_hash": 3154600187013295150
+              }
+            ],
+            "score": 20.0,
+            "severity": "critical",
+            "sink": {
+              "cap_bits": 256,
+              "col": 0,
+              "file": "src/main/java/org/owasp/webgoat/lessons/csrf/CSRFFeedback.java",
+              "function_name": "CSRFFeedback::completed",
+              "line": 0
+            },
+            "stable_hash": 10072379116570296328
+          },
+          {
+            "implied_impact": "rce",
+            "members": [
+              {
+                "cap_bits": 256,
+                "finding_id": "taint-1-0-9-47e62bb90df39920-u",
+                "location": {
+                  "col": 18,
+                  "file": "src/main/java/org/owasp/webgoat/lessons/deserialization/InsecureDeserializationTask.java",
+                  "line": 45
+                },
+                "rule_id": "taint-unsanitised-flow (source 32:3)",
+                "stable_hash": 1735297179429714712
+              }
+            ],
+            "score": 20.0,
+            "severity": "critical",
+            "sink": {
+              "cap_bits": 256,
+              "col": 0,
+              "file": "src/main/java/org/owasp/webgoat/lessons/deserialization/InsecureDeserializationTask.java",
+              "function_name": "InsecureDeserializationTask::completed",
+              "line": 0
+            },
+            "stable_hash": 5052013910386713547
+          }
+        ]
+      },
+      "results": [
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/jwt/JWTVotesEndpoint.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@GetMapping(\"/JWT/votings/login\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 109
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/jwt/JWTVotesEndpoint.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "Jwts.builder()"
+                            },
+                            "startColumn": 11,
+                            "startLine": 116
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/jwt/JWTVotesEndpoint.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "Cookie cookie = new Cookie(\"access_token\", token);"
+                            },
+                            "startColumn": 23,
+                            "startLine": 120
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/jwt/JWTVotesEndpoint.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "response.addCookie(cookie);"
+                            },
+                            "startColumn": 7,
+                            "startLine": 121
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/jwt/JWTVotesEndpoint.java"
+                },
+                "region": {
+                  "startColumn": 7,
+                  "startLine": 121
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from Jwts → response.addCookie"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "GET",
+              "route": "/JWT/votings/login",
+              "transitive": false
+            },
+            "finding_id": "taint-3-0-8-b4d8f92f5d6624c0-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/spoofcookie/SpoofCookieAssignment.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(path = \"/SpoofCookie/login\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 41
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/spoofcookie/SpoofCookieAssignment.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return credentialsLoginFlow(username, password, request.isSecure(), response);"
+                            },
+                            "startColumn": 14,
+                            "startLine": 52
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/spoofcookie/SpoofCookieAssignment.java"
+                },
+                "region": {
+                  "startColumn": 14,
+                  "startLine": 52
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from username → credentialsLoginFlow"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SpoofCookie/login",
+              "transitive": false
+            },
+            "finding_id": "taint-1-0-3-e18be8c29f055d3b-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/hijacksession/HijackSessionAssignment.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(path = \"/HijackSession/login\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 42
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/hijacksession/HijackSessionAssignment.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "provider.authenticate("
+                            },
+                            "startColumn": 11,
+                            "startLine": 54
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/hijacksession/HijackSessionAssignment.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "setCookie(response, authentication.getId(), request.isSecure());"
+                            },
+                            "startColumn": 7,
+                            "startLine": 56
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/hijacksession/HijackSessionAssignment.java"
+                },
+                "region": {
+                  "startColumn": 7,
+                  "startLine": 56
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from Authentication → setCookie"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/HijackSession/login",
+              "transitive": false
+            },
+            "finding_id": "taint-2-0-5-eb2e24944cdfdbaa-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/Ping.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@GetMapping"
+                            },
+                            "startColumn": 3,
+                            "startLine": 24
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/Ping.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "File logFile = new File(webGoatHomeDirectory, \"/XXE/log\" + username + \".txt\");"
+                            },
+                            "startColumn": 20,
+                            "startLine": 32
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/Ping.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "try (PrintWriter pw = new PrintWriter(logFile)) {"
+                            },
+                            "startColumn": 29,
+                            "startLine": 34
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/Ping.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "pw.println(logLine);"
+                            },
+                            "startColumn": 9,
+                            "startLine": 35
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/Ping.java"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 35
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from webGoatHomeDirectory → pw.println"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "GET",
+              "route": "",
+              "transitive": false
+            },
+            "finding_id": "taint-1-0-6-dc62fd5f3aaeb001-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/challenges/challenge5/Assignment5.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(\"/challenge/5\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 32
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/challenges/challenge5/Assignment5.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "connection.prepareStatement("
+                            },
+                            "startColumn": 11,
+                            "startLine": 44
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/challenges/challenge5/Assignment5.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "ResultSet resultSet = statement.executeQuery();"
+                            },
+                            "startColumn": 29,
+                            "startLine": 50
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/challenges/challenge5/Assignment5.java"
+                },
+                "region": {
+                  "startColumn": 29,
+                  "startLine": 50
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from username_login → statement.executeQuery"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/challenge/5",
+              "transitive": false
+            },
+            "finding_id": "taint-1-0-13-3cb3c418a52cf3dc-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/deserialization/InsecureDeserializationTask.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(\"/InsecureDeserialization/task\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 32
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/deserialization/InsecureDeserializationTask.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "new ObjectInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(b64token)))) {"
+                            },
+                            "startColumn": 9,
+                            "startLine": 43
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/deserialization/InsecureDeserializationTask.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "Object o = ois.readObject();"
+                            },
+                            "startColumn": 18,
+                            "startLine": 45
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/deserialization/InsecureDeserializationTask.java"
+                },
+                "region": {
+                  "startColumn": 18,
+                  "startLine": 45
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from Base64 → ois.readObject"
+          },
+          "properties": {
+            "category": "Security",
+            "chain_member_of": 5052013910386713547,
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/InsecureDeserialization/task",
+              "transitive": false
+            },
+            "finding_id": "taint-1-0-9-47e62bb90df39920-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson3.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(\"/SqlInjection/attack3\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 35
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson3.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return injectableQuery(query);"
+                            },
+                            "startColumn": 12,
+                            "startLine": 38
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson3.java"
+                },
+                "region": {
+                  "startColumn": 12,
+                  "startLine": 38
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from query → injectableQuery"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/attack3",
+              "transitive": false
+            },
+            "finding_id": "taint-2-0-2-583cdfef314ccc8e-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson4.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(\"/SqlInjection/attack4\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 36
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson4.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return injectableQuery(query);"
+                            },
+                            "startColumn": 12,
+                            "startLine": 39
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson4.java"
+                },
+                "region": {
+                  "startColumn": 12,
+                  "startLine": 39
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from query → injectableQuery"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/attack4",
+              "transitive": false
+            },
+            "finding_id": "taint-2-0-2-583cdfef314ccc8e-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson5a.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(\"/SqlInjection/assignment5a\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 37
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson5a.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return injectableQuery(account + \" \" + operator + \" \" + injection);"
+                            },
+                            "startColumn": 12,
+                            "startLine": 41
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson5a.java"
+                },
+                "region": {
+                  "startColumn": 12,
+                  "startLine": 41
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from account → injectableQuery"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/assignment5a",
+              "transitive": false
+            },
+            "finding_id": "taint-2-0-2-686d7081e560ee6d-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson5b.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(\"/SqlInjection/assignment5b\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 37
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson5b.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return injectableQuery(login_count, userid);"
+                            },
+                            "startColumn": 12,
+                            "startLine": 41
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson5b.java"
+                },
+                "region": {
+                  "startColumn": 12,
+                  "startLine": 41
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from userid → injectableQuery"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/assignment5b",
+              "transitive": false
+            },
+            "finding_id": "taint-2-0-2-b16b23ef2daca8c6-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson2.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(\"/SqlInjection/attack2\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 40
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson2.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return injectableQuery(query);"
+                            },
+                            "startColumn": 12,
+                            "startLine": 43
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson2.java"
+                },
+                "region": {
+                  "startColumn": 12,
+                  "startLine": 43
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from query → injectableQuery"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/attack2",
+              "transitive": false
+            },
+            "finding_id": "taint-2-0-2-583cdfef314ccc8e-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson10.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(\"/SqlInjection/attack10\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 41
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson10.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return injectableQueryAvailability(action_string);"
+                            },
+                            "startColumn": 12,
+                            "startLine": 44
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson10.java"
+                },
+                "region": {
+                  "startColumn": 12,
+                  "startLine": 44
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from action_string → injectableQueryAvailability"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/attack10",
+              "transitive": false
+            },
+            "finding_id": "taint-2-0-2-6f97578dfd700c40-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/csrf/CSRFFeedback.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping("
+                            },
+                            "startColumn": 3,
+                            "startLine": 42
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/csrf/CSRFFeedback.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "objectMapper.readValue(feedback.getBytes(), Map.class);"
+                            },
+                            "startColumn": 7,
+                            "startLine": 54
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/csrf/CSRFFeedback.java"
+                },
+                "region": {
+                  "startColumn": 7,
+                  "startLine": 54
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from feedback → objectMapper.readValue"
+          },
+          "properties": {
+            "category": "Security",
+            "chain_member_of": 10072379116570296328,
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/csrf/feedback/message",
+              "transitive": false
+            },
+            "finding_id": "taint-2-0-8-3593c4ed1bc3149e-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/advanced/SqlInjectionLesson6a.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(\"/SqlInjectionAdvanced/attack6a\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 42
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/advanced/SqlInjectionLesson6a.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return injectableQuery(userId);"
+                            },
+                            "startColumn": 12,
+                            "startLine": 45
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/advanced/SqlInjectionLesson6a.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "ResultSet results = statement.executeQuery(query);"
+                            },
+                            "startColumn": 27,
+                            "startLine": 72
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/advanced/SqlInjectionLesson6a.java"
+                },
+                "region": {
+                  "startColumn": 27,
+                  "startLine": 72
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from userId → ResultSet results = statement.executeQuery(query)…"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjectionAdvanced/attack6a",
+              "transitive": false
+            },
+            "finding_id": "taint-2-0-2-3080ab9dcceb7cc4-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson9.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(\"/SqlInjection/attack9\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 42
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson9.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return injectableQueryIntegrity(name, auth_tan);"
+                            },
+                            "startColumn": 12,
+                            "startLine": 45
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson8.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "statement.executeUpdate(logQuery);"
+                            },
+                            "startColumn": 7,
+                            "startLine": 142
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson8.java"
+                },
+                "region": {
+                  "startColumn": 7,
+                  "startLine": 142
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from name → statement.executeUpdate(logQuery)…"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/attack8",
+              "transitive": false
+            },
+            "finding_id": "taint-2-0-2-b6b859dbb1b02423-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/mitigation/Servers.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)"
+                            },
+                            "startColumn": 3,
+                            "startLine": 43
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/mitigation/Servers.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "connection.prepareStatement("
+                            },
+                            "startColumn": 11,
+                            "startLine": 50
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/mitigation/Servers.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "try (var rs = statement.executeQuery()) {"
+                            },
+                            "startColumn": 23,
+                            "startLine": 54
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/mitigation/Servers.java"
+                },
+                "region": {
+                  "startColumn": 23,
+                  "startLine": 54
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from column → statement.executeQuery"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "GET",
+              "route": "SqlInjectionMitigations/servers",
+              "transitive": false
+            },
+            "finding_id": "taint-2-0-5-834b44184cddd406-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/advanced/SqlInjectionChallenge.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PutMapping(\"/SqlInjectionAdvanced/register\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 46
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/advanced/SqlInjectionChallenge.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "String checkUserQuery ="
+                            },
+                            "startColumn": 9,
+                            "startLine": 58
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/advanced/SqlInjectionChallenge.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "ResultSet resultSet = statement.executeQuery(checkUserQuery);"
+                            },
+                            "startColumn": 31,
+                            "startLine": 61
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/advanced/SqlInjectionChallenge.java"
+                },
+                "region": {
+                  "startColumn": 31,
+                  "startLine": 61
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from username → statement.executeQuery"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "PUT",
+              "route": "/SqlInjectionAdvanced/register",
+              "transitive": false
+            },
+            "finding_id": "taint-2-0-7-cea256bd167c4246-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/pathtraversal/ProfileZipSlip.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping("
+                            },
+                            "startColumn": 3,
+                            "startLine": 51
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/pathtraversal/ProfileZipSlip.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return processZipUpload(file, username);"
+                            },
+                            "startColumn": 14,
+                            "startLine": 61
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/pathtraversal/ProfileZipSlip.java"
+                },
+                "region": {
+                  "startColumn": 14,
+                  "startLine": 61
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from file → processZipUpload"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/PathTraversal/zip-slip",
+              "transitive": false
+            },
+            "finding_id": "taint-2-0-5-ba32711c85a8d4ae-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson5.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(\"/SqlInjection/attack5\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 53
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson5.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return injectableQuery(query);"
+                            },
+                            "startColumn": 12,
+                            "startLine": 57
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson5.java"
+                },
+                "region": {
+                  "startColumn": 12,
+                  "startLine": 57
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from query → injectableQuery"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/attack5",
+              "transitive": false
+            },
+            "finding_id": "taint-3-0-3-2d315ecef5192c42-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/pathtraversal/ProfileZipSlip.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "var tmpZipDirectory = Files.createTempDirectory(username);"
+                            },
+                            "startColumn": 27,
+                            "startLine": 67
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/pathtraversal/ProfileZipSlip.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "var uploadedZipFile = tmpZipDirectory.resolve(file.getOriginalFilename());"
+                            },
+                            "startColumn": 29,
+                            "startLine": 72
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/pathtraversal/ProfileZipSlip.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "ZipFile zip = new ZipFile(uploadedZipFile.toFile());"
+                            },
+                            "startColumn": 21,
+                            "startLine": 75
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/pathtraversal/ProfileZipSlip.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "Enumeration<? extends ZipEntry> entries = zip.entries();"
+                            },
+                            "startColumn": 49,
+                            "startLine": 76
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/pathtraversal/ProfileZipSlip.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "ZipEntry e = entries.nextElement();"
+                            },
+                            "startColumn": 22,
+                            "startLine": 78
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/pathtraversal/ProfileZipSlip.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "InputStream is = zip.getInputStream(e);"
+                            },
+                            "startColumn": 26,
+                            "startLine": 80
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/pathtraversal/ProfileZipSlip.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "Files.copy(is, f.toPath(), StandardCopyOption.REPLACE_EXISTING);"
+                            },
+                            "startColumn": 9,
+                            "startLine": 81
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/pathtraversal/ProfileZipSlip.java"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 81
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from zip.getInputStream → Files.copy"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/PathTraversal/zip-slip",
+              "transitive": false
+            },
+            "finding_id": "taint-3-12-13-9722f4e4c2eaca0b-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/webwolf/FileServer.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(value = \"/fileupload\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 72
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/webwolf/FileServer.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "var destinationFile = destinationDir.toPath().resolve(multipartFile.getOriginalFilename());"
+                            },
+                            "startColumn": 29,
+                            "startLine": 91
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/webwolf/FileServer.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "Files.deleteIfExists(destinationFile);"
+                            },
+                            "startColumn": 7,
+                            "startLine": 92
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/webwolf/FileServer.java"
+                },
+                "region": {
+                  "startColumn": 7,
+                  "startLine": 92
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from multipartFile → Files.deleteIfExists"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "GET",
+              "route": "/file-server-location",
+              "transitive": false
+            },
+            "finding_id": "taint-2-0-14-54dcc324689e8714-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/webwolf/FileServer.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(value = \"/fileupload\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 72
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/webwolf/FileServer.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "var destinationFile = destinationDir.toPath().resolve(multipartFile.getOriginalFilename());"
+                            },
+                            "startColumn": 29,
+                            "startLine": 91
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/webwolf/FileServer.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "Files.copy(is, destinationFile);"
+                            },
+                            "startColumn": 7,
+                            "startLine": 93
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/webwolf/FileServer.java"
+                },
+                "region": {
+                  "startColumn": 7,
+                  "startLine": 93
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from multipartFile → Files.copy"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "GET",
+              "route": "/file-server-location",
+              "transitive": false
+            },
+            "finding_id": "taint-2-0-15-c2e78c8843016ce7-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/webwolf/jwt/JWTController.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping("
+                            },
+                            "startColumn": 3,
+                            "startLine": 25
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/webwolf/jwt/JWTController.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "var jwt = formData.getFirst(\"token\");"
+                            },
+                            "startColumn": 15,
+                            "startLine": 30
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/webwolf/jwt/JWTController.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return JWTToken.decode(jwt, secretKey, jwks);"
+                            },
+                            "startColumn": 12,
+                            "startLine": 33
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/webwolf/jwt/JWTToken.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "var token = parseToken(cleanedToken);"
+                            },
+                            "startColumn": 17,
+                            "startLine": 56
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/webwolf/jwt/JWTToken.java"
+                },
+                "region": {
+                  "startColumn": 17,
+                  "startLine": 56
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from getFirst → var token = parseToken(cleanedToken)…"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/OpenRedirect/task3",
+              "transitive": true
+            },
+            "finding_id": "taint-2-0-5-37f4fec01373c847-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/webwolf/jwt/JWTController.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping("
+                            },
+                            "startColumn": 3,
+                            "startLine": 36
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/webwolf/jwt/JWTController.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "var header = formData.getFirst(\"header\");"
+                            },
+                            "startColumn": 18,
+                            "startLine": 41
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/webwolf/jwt/JWTController.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return JWTToken.encode(header, payload, secretKey);"
+                            },
+                            "startColumn": 12,
+                            "startLine": 44
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/webwolf/jwt/JWTToken.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": ".header(write(header, headers))"
+                            },
+                            "startColumn": 21,
+                            "startLine": 90
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/webwolf/jwt/JWTToken.java"
+                },
+                "region": {
+                  "startColumn": 21,
+                  "startLine": 90
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from getFirst → .header(write(header, headers))"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/OpenRedirect/task3",
+              "transitive": true
+            },
+            "finding_id": "taint-3-0-5-ff2e3aedbd055088-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/openredirect/OpenRedirectTask4.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(\"/OpenRedirect/task4\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 41
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/openredirect/OpenRedirectTask4.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "String firstDecoded = URLDecoder.decode(target, StandardCharsets.UTF_8);"
+                            },
+                            "startColumn": 27,
+                            "startLine": 49
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/webwolf/jwt/JWTToken.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "builder.header(write(header, headers));"
+                            },
+                            "startColumn": 22,
+                            "startLine": 128
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/webwolf/jwt/JWTToken.java"
+                },
+                "region": {
+                  "startColumn": 22,
+                  "startLine": 128
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from target → builder.header(write(header, headers))…"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/OpenRedirect/task3",
+              "transitive": true
+            },
+            "finding_id": "taint-1-0-7-d43ac9efef01745b-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/ContentTypeAssignment.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(path = \"/xxe/content-type\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 45
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/ContentTypeAssignment.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "Comment comment = comments.parseXml(commentStr, false);"
+                            },
+                            "startColumn": 27,
+                            "startLine": 60
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/CommentsCache.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "var xsr = xif.createXMLStreamReader(new StringReader(xml));"
+                            },
+                            "startColumn": 15,
+                            "startLine": 86
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/CommentsCache.java"
+                },
+                "region": {
+                  "startColumn": 15,
+                  "startLine": 86
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from commentStr → var xsr = xif.createXMLStreamReader(new StringReader(xml))…"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/xxe/blind",
+              "transitive": true
+            },
+            "finding_id": "taint-2-0-10-feb309d44b845bd8-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/SimpleXXE.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(path = \"/xxe/simple\", consumes = ALL_VALUE, produces = APPLICATION_JSON_VALUE)"
+                            },
+                            "startColumn": 3,
+                            "startLine": 48
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/SimpleXXE.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "var comment = comments.parseXml(commentStr, false);"
+                            },
+                            "startColumn": 21,
+                            "startLine": 54
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/CommentsCache.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "var xsr = xif.createXMLStreamReader(new StringReader(xml));"
+                            },
+                            "startColumn": 15,
+                            "startLine": 86
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/CommentsCache.java"
+                },
+                "region": {
+                  "startColumn": 15,
+                  "startLine": 86
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from commentStr → var xsr = xif.createXMLStreamReader(new StringReader(xml))…"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/xxe/blind",
+              "transitive": true
+            },
+            "finding_id": "taint-2-0-3-62eb555da8575d59-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/BlindSendFileAssignment.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(path = \"/xxe/blind\", consumes = ALL_VALUE, produces = APPLICATION_JSON_VALUE)"
+                            },
+                            "startColumn": 3,
+                            "startLine": 67
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/BlindSendFileAssignment.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "Comment comment = comments.parseXml(commentStr, false);"
+                            },
+                            "startColumn": 25,
+                            "startLine": 79
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/CommentsCache.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "var xsr = xif.createXMLStreamReader(new StringReader(xml));"
+                            },
+                            "startColumn": 15,
+                            "startLine": 86
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/xxe/CommentsCache.java"
+                },
+                "region": {
+                  "startColumn": 15,
+                  "startLine": 86
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from commentStr → var xsr = xif.createXMLStreamReader(new StringReader(xml))…"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/xxe/blind",
+              "transitive": true
+            },
+            "finding_id": "taint-3-0-7-173b3bcf11d8cc86-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/resources/webgoat/static/js/libs/jquery-ui-1.10.4.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "beforeShowSettings = beforeShow ? beforeShow.apply(input, [input, inst]) : {};"
+                            },
+                            "startColumn": 80,
+                            "startLine": 8306
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/resources/webgoat/static/js/libs/jquery-ui-1.10.4.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "extendRemove(inst.settings, beforeShowSettings);"
+                            },
+                            "startColumn": 3,
+                            "startLine": 8310
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/jquery-ui-1.10.4.js"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 8310
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from beforeShowSettings → extendRemove"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-546-0-28-11c0a072f9ec1383-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/commandinjection/CommandInjectionCatService.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "for (CatDefinition cat : CAT_LIBRARY) {"
+                            },
+                            "startColumn": 5,
+                            "startLine": 88
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/commandinjection/CommandInjectionCatService.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "try (InputStream in = new ClassPathResource(cat.resourcePath()).getInputStream()) {"
+                            },
+                            "startColumn": 31,
+                            "startLine": 91
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/commandinjection/CommandInjectionCatService.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "Files.copy(in, imageTarget, REPLACE_EXISTING);"
+                            },
+                            "startColumn": 11,
+                            "startLine": 92
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/commandinjection/CommandInjectionCatService.java"
+                },
+                "region": {
+                  "startColumn": 11,
+                  "startLine": 92
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from new ClassPathResource(cat.resourcePath())… → Files.copy"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-1-14-15-7d72141f91d17e2b-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/resources/lessons/securitymisconfiguration/js/security-misconfiguration-task2.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "configButton.addEventListener('click', async () => {"
+                            },
+                            "startColumn": 44,
+                            "startLine": 25
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/resources/lessons/securitymisconfiguration/js/security-misconfiguration-task2.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "const url = new URL(configButton.getAttribute('data-url'), window.location.origin);"
+                            },
+                            "startColumn": 21,
+                            "startLine": 30
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/resources/lessons/securitymisconfiguration/js/security-misconfiguration-task2.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "url.searchParams.set('token', tokenField.value || '');"
+                            },
+                            "startColumn": 9,
+                            "startLine": 31
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/lessons/securitymisconfiguration/js/security-misconfiguration-task2.js"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 31
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised environment config flows from configButton.getAttribute → url.searchParams.set"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-3-6-7-bb0af865cff6e440-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/resources/lessons/securitymisconfiguration/js/security-misconfiguration-task2.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "configButton.addEventListener('click', async () => {"
+                            },
+                            "startColumn": 44,
+                            "startLine": 25
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/resources/lessons/securitymisconfiguration/js/security-misconfiguration-task2.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "const url = new URL(configButton.getAttribute('data-url'), window.location.origin);"
+                            },
+                            "startColumn": 21,
+                            "startLine": 30
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/resources/lessons/securitymisconfiguration/js/security-misconfiguration-task2.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "const response = await fetch(url, { method: 'GET' });"
+                            },
+                            "startColumn": 32,
+                            "startLine": 32
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/lessons/securitymisconfiguration/js/security-misconfiguration-task2.js"
+                },
+                "region": {
+                  "startColumn": 32,
+                  "startLine": 32
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised environment config flows from configButton.getAttribute → fetch"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-3-6-8-0af6c0c031bb0ee4-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/resources/webgoat/static/js/libs/jquery-ui-1.10.4.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "(function( $, undefined ) {"
+                            },
+                            "startColumn": 2,
+                            "startLine": 13785
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/resources/webgoat/static/js/libs/jquery-ui-1.10.4.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$.widget( \"ui.tabs\", {"
+                            },
+                            "startColumn": 22,
+                            "startLine": 13800
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/resources/webgoat/static/js/libs/jquery-ui-1.10.4.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$.widget( \"ui.tabs\", {"
+                            },
+                            "startColumn": 1,
+                            "startLine": 13800
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/jquery-ui-1.10.4.js"
+                },
+                "region": {
+                  "startColumn": 1,
+                  "startLine": 13800
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from this.options → $.widget"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-871-5-6-73ef18279124b930-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/deserialization/InsecureDeserializationTask.java"
+                },
+                "region": {
+                  "startColumn": 22,
+                  "startLine": 45
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "ObjectInputStream.readObject() performs unsafe deserialization"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/InsecureDeserialization/task",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.deser.readobject",
+          "ruleIndex": 1
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/container/controller/StartLesson.java"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 30
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "operation `course.getLessons.stream.filter.findFirst` uses scoped identifier input without a preceding ownership or membership check"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "GET",
+              "route": "*.lesson",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.auth.missing_ownership_check",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/jwt/claimmisuse/JWTHeaderJKUEndpoint.java"
+                },
+                "region": {
+                  "startColumn": 19,
+                  "startLine": 58
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "operation `jwkProvider.get` uses scoped identifier input without a preceding ownership or membership check"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/JWT/jku/follow/{user}",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.auth.missing_ownership_check",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/webauthn/GoatBankCeremonyEndpoints.java"
+                },
+                "region": {
+                  "startColumn": 11,
+                  "startLine": 108
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "operation `lessonState.forUser.tomsSecurityKey.create` uses scoped identifier input without a preceding ownership or membership check"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/WebAuthn/registration/options",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.auth.missing_ownership_check",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/webauthn/GoatBankCeremonyEndpoints.java"
+                },
+                "region": {
+                  "startColumn": 11,
+                  "startLine": 140
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "operation `lessonState.forUser.tomsSecurityKey.get` uses scoped identifier input without a preceding ownership or membership check"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/WebAuthn/registration/options",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.auth.missing_ownership_check",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/webauthn/SecurityKeyCeremonyEndpoints.java"
+                },
+                "region": {
+                  "startColumn": 7,
+                  "startLine": 148
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "operation `state.addSecurityKey` uses scoped identifier input without a preceding ownership or membership check"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/WebAuthn/securitykey/registration/options",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.auth.missing_ownership_check",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/webauthn/WebAuthnRegistrationAssignment.java"
+                },
+                "region": {
+                  "startColumn": 7,
+                  "startLine": 119
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "operation `state.addBankCredential` uses scoped identifier input without a preceding ownership or membership check"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/WebAuthn/registration/finish",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.auth.missing_ownership_check",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/dummy/insecure/framework/VulnerableTaskHolder.java"
+                },
+                "region": {
+                  "startColumn": 29,
+                  "startLine": 67
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Runtime.getRuntime().exec() runs a shell command"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "java.cmdi.runtime_exec",
+          "ruleIndex": 3
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/deserialization/SerializationHelper.java"
+                },
+                "region": {
+                  "startColumn": 20,
+                  "startLine": 23
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "ObjectInputStream.readObject() performs unsafe deserialization"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "java.deser.readobject",
+          "ruleIndex": 1
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson5.java"
+                },
+                "region": {
+                  "startColumn": 7,
+                  "startLine": 81
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "resource `stmt` is never closed"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/attack5",
+              "transitive": false
+            }
+          },
+          "ruleId": "state-resource-leak",
+          "ruleIndex": 4
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/passwordreset/ResetLinkAssignmentForgotPassword.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "@PostMapping(\"/PasswordReset/ForgotPassword/create-password-reset-link\")"
+                            },
+                            "startColumn": 3,
+                            "startLine": 61
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/passwordreset/ResetLinkAssignmentForgotPassword.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "String host = request.getHeader(HttpHeaders.HOST);"
+                            },
+                            "startColumn": 19,
+                            "startLine": 67
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/java/org/owasp/webgoat/lessons/passwordreset/ResetLinkAssignmentForgotPassword.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "sendMailToUser(email, host, resetLink);"
+                            },
+                            "startColumn": 9,
+                            "startLine": 76
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/passwordreset/ResetLinkAssignmentForgotPassword.java"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 76
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "sensitive data flows from request.getHeader → sendMailToUser"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/PasswordReset/ForgotPassword/create-password-reset-link",
+              "transitive": false
+            },
+            "finding_id": "taint-3-4-11-5f3bd62c63d3d205-u"
+          },
+          "ruleId": "taint-data-exfiltration",
+          "ruleIndex": 5
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/container/LessonDataSource.java"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 27
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "resource `targetConnection` is never closed"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "GET",
+              "route": "application/json",
+              "transitive": true
+            }
+          },
+          "ruleId": "state-resource-leak",
+          "ruleIndex": 4
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/resources/webgoat/static/js/libs/worker-html.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "ace.define(\"ace/mode/html/saxparser\",[], function(require, exports, module) {"
+                            },
+                            "startColumn": 42,
+                            "startLine": 1405
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/main/resources/webgoat/static/js/libs/worker-html.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "ace.define(\"ace/mode/html/saxparser\",[], function(require, exports, module) {"
+                            },
+                            "startColumn": 1,
+                            "startLine": 1405
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/worker-html.js"
+                },
+                "region": {
+                  "startColumn": 1,
+                  "startLine": 1405
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from module.exports → ace.define"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-0-21-22-e9a312a5234c2f9e-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/pathtraversal/ProfileUploadRetrieval.java"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 64
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "`FileOutputStream` acquires stream/connection but not all exit paths release it"
+          },
+          "properties": {
+            "category": "Reliability",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/PathTraversal/random",
+              "transitive": false
+            }
+          },
+          "ruleId": "cfg-resource-leak",
+          "ruleIndex": 6
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/jwt/claimmisuse/JWTHeaderKIDEndpoint.java"
+                },
+                "region": {
+                  "startColumn": 27,
+                  "startLine": 72
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `connection.executeQuery` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/JWT/kid/follow/{user}",
+              "transitive": false
+            }
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 7
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/advanced/SqlInjectionLesson6a.java"
+                },
+                "region": {
+                  "startColumn": 7,
+                  "startLine": 72
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `statement.executeQuery` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjectionAdvanced/attack6a",
+              "transitive": false
+            }
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 7
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson10.java"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 56
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `statement.executeQuery` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/attack10",
+              "transitive": false
+            }
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 7
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson2.java"
+                },
+                "region": {
+                  "startColumn": 7,
+                  "startLine": 49
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `statement.executeQuery` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/attack2",
+              "transitive": false
+            }
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 7
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson3.java"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 47
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `statement.executeUpdate` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/attack3",
+              "transitive": false
+            }
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 7
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson4.java"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 46
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `statement.executeUpdate` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/attack4",
+              "transitive": false
+            }
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 7
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson5.java"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 65
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `statement.executeQuery` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/attack5",
+              "transitive": false
+            }
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 7
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson8.java"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 62
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `statement.executeQuery` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/attack8",
+              "transitive": false
+            }
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 7
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson8.java"
+                },
+                "region": {
+                  "startColumn": 7,
+                  "startLine": 142
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `statement.executeUpdate` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/attack8",
+              "transitive": false
+            }
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 7
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/sqlinjection/introduction/SqlInjectionLesson9.java"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 94
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `statement.executeQuery` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/SqlInjection/attack9",
+              "transitive": false
+            }
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 7
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/commandinjection/CommandExecutionService.java"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 42
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `ProcessBuilder` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/CommandInjection/task5/evaluate",
+              "transitive": true
+            }
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 7
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/cryptography/HashingAssignment.java"
+                },
+                "region": {
+                  "startColumn": 40,
+                  "startLine": 39
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Cipher/MessageDigest.getInstance with a broken algorithm (DES/RC4/MD5/SHA-1)"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "GET",
+              "route": "/crypto/hashing/md5",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.crypto.weak_algorithm",
+          "ruleIndex": 8
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/jwt/claimmisuse/JWTHeaderKIDEndpoint.java"
+                },
+                "region": {
+                  "startColumn": 36,
+                  "startLine": 75
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "SQL execute with concatenated string argument"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/JWT/kid/follow/{user}",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.sqli.execute_concat",
+          "ruleIndex": 9
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/dummy/insecure/framework/VulnerableTaskHolder.java"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 68
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "resource `in` is never closed"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "state-resource-leak",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/container/users/UserService.java"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 78
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `jdbcTemplate.execute` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 7
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/container/lessons/LessonConnectionInvocationHandler.java"
+                },
+                "region": {
+                  "startColumn": 21,
+                  "startLine": 35
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Method.invoke() is a reflective method invocation"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "java.reflection.method_invoke",
+          "ruleIndex": 10
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/ace.js"
+                },
+                "region": {
+                  "startColumn": 20,
+                  "startLine": 657
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Assignment to __proto__ causes prototype pollution"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "js.prototype.proto_assignment",
+          "ruleIndex": 11
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/ace.js"
+                },
+                "region": {
+                  "startColumn": 20,
+                  "startLine": 661
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Assignment to __proto__ causes prototype pollution"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "js.prototype.proto_assignment",
+          "ruleIndex": 11
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/ace.js"
+                },
+                "region": {
+                  "startColumn": 19,
+                  "startLine": 696
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Assignment to __proto__ causes prototype pollution"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "js.prototype.proto_assignment",
+          "ruleIndex": 11
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/ace.js"
+                },
+                "region": {
+                  "startColumn": 20,
+                  "startLine": 711
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Assignment to __proto__ causes prototype pollution"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "js.prototype.proto_assignment",
+          "ruleIndex": 11
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/ace.js"
+                },
+                "region": {
+                  "startColumn": 24,
+                  "startLine": 757
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Assignment to __proto__ causes prototype pollution"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "js.prototype.proto_assignment",
+          "ruleIndex": 11
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/ace.js"
+                },
+                "region": {
+                  "startColumn": 24,
+                  "startLine": 760
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Assignment to __proto__ causes prototype pollution"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "js.prototype.proto_assignment",
+          "ruleIndex": 11
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/ace.js"
+                },
+                "region": {
+                  "startColumn": 22,
+                  "startLine": 6756
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Assignment to __proto__ causes prototype pollution"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "js.prototype.proto_assignment",
+          "ruleIndex": 11
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/worker-html.js"
+                },
+                "region": {
+                  "startColumn": 20,
+                  "startLine": 11313
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Assignment to __proto__ causes prototype pollution"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "js.prototype.proto_assignment",
+          "ruleIndex": 11
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/worker-html.js"
+                },
+                "region": {
+                  "startColumn": 20,
+                  "startLine": 11317
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Assignment to __proto__ causes prototype pollution"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "js.prototype.proto_assignment",
+          "ruleIndex": 11
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/worker-html.js"
+                },
+                "region": {
+                  "startColumn": 19,
+                  "startLine": 11352
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Assignment to __proto__ causes prototype pollution"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "js.prototype.proto_assignment",
+          "ruleIndex": 11
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/worker-html.js"
+                },
+                "region": {
+                  "startColumn": 20,
+                  "startLine": 11367
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Assignment to __proto__ causes prototype pollution"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "js.prototype.proto_assignment",
+          "ruleIndex": 11
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/worker-html.js"
+                },
+                "region": {
+                  "startColumn": 24,
+                  "startLine": 11413
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Assignment to __proto__ causes prototype pollution"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "js.prototype.proto_assignment",
+          "ruleIndex": 11
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/webgoat/static/js/libs/worker-html.js"
+                },
+                "region": {
+                  "startColumn": 24,
+                  "startLine": 11416
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Assignment to __proto__ causes prototype pollution"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "js.prototype.proto_assignment",
+          "ruleIndex": 11
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/container/lessons/LessonConnectionInvocationHandler.java"
+                },
+                "region": {
+                  "startColumn": 19,
+                  "startLine": 31
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "SQL execute with concatenated string argument"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "java.sqli.execute_concat",
+          "ruleIndex": 9
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/container/users/UserService.java"
+                },
+                "region": {
+                  "startColumn": 18,
+                  "startLine": 78
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "SQL execute with concatenated string argument"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "java.sqli.execute_concat",
+          "ruleIndex": 9
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/test/java/org/owasp/webgoat/lessons/jwt/JWTRefreshEndpointTest.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "mockMvc"
+                            },
+                            "startColumn": 9,
+                            "startLine": 59
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/test/java/org/owasp/webgoat/lessons/jwt/JWTRefreshEndpointTest.java"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "tokens = objectMapper.readValue(result.getResponse().getContentAsString(), Map.class);"
+                            },
+                            "startColumn": 14,
+                            "startLine": 67
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/test/java/org/owasp/webgoat/lessons/jwt/JWTRefreshEndpointTest.java"
+                },
+                "region": {
+                  "startColumn": 14,
+                  "startLine": 67
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised file system data flows from objectMapper.readValue → objectMapper.readValue"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-2-5-11-5ebe28214da02bfd-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/test/java/org/owasp/webgoat/container/lessons/CourseConfigurationPathTest.java"
+                },
+                "region": {
+                  "startColumn": 56,
+                  "startLine": 137
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Class.forName() performs dynamic class loading"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/lesson/answer",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.reflection.class_forname",
+          "ruleIndex": 12
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/challenges/challenge1/ImageServlet.java"
+                },
+                "region": {
+                  "startColumn": 41,
+                  "startLine": 21
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "new Random() (java.util.Random) is not cryptographically secure"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "GET",
+              "route": "/challenge/logo",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.crypto.insecure_random",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/cryptography/EncodingAssignment.java"
+                },
+                "region": {
+                  "startColumn": 41,
+                  "startLine": 37
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "new Random() (java.util.Random) is not cryptographically secure"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "GET",
+              "route": "/crypto/encoding/basic",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.crypto.insecure_random",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/cryptography/HashingAssignment.java"
+                },
+                "region": {
+                  "startColumn": 35,
+                  "startLine": 37
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "new Random() (java.util.Random) is not cryptographically secure"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "GET",
+              "route": "/crypto/hashing/md5",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.crypto.insecure_random",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/csrf/CSRFGetFlag.java"
+                },
+                "region": {
+                  "startColumn": 29,
+                  "startLine": 39
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "new Random() (java.util.Random) is not cryptographically secure"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/csrf/basic-get-flag",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.crypto.insecure_random",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/httpbasics/HttpBasicsExternal.java"
+                },
+                "region": {
+                  "startColumn": 27,
+                  "startLine": 35
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "new Random() (java.util.Random) is not cryptographically secure"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/HttpBasics/externalcheck",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.crypto.insecure_random",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/jwt/JWTSecretKeyEndpoint.java"
+                },
+                "region": {
+                  "startColumn": 43,
+                  "startLine": 38
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "new Random() (java.util.Random) is not cryptographically secure"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "GET",
+              "route": "/JWT/secret/gettoken",
+              "transitive": false
+            }
+          },
+          "ruleId": "java.crypto.insecure_random",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/hijacksession/cas/HijackSessionAuthenticationProvider.java"
+                },
+                "region": {
+                  "startColumn": 32,
+                  "startLine": 25
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "new Random() (java.util.Random) is not cryptographically secure"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Spring",
+              "method": "POST",
+              "route": "/HijackSession/login",
+              "transitive": true
+            }
+          },
+          "ruleId": "java.crypto.insecure_random",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/owasp/webgoat/lessons/challenges/challenge7/PasswordResetLink.java"
+                },
+                "region": {
+                  "startColumn": 25,
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "new Random() (java.util.Random) is not cryptographically secure"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "java.crypto.insecure_random",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/resources/lessons/jwt/js/jwt-refresh.js"
+                },
+                "region": {
+                  "startColumn": 43,
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Hardcoded secret/password/API key in source code"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "js.secrets.hardcoded_secret",
+          "ruleIndex": 14
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://nyxsec.dev/scanner",
+          "name": "nyx",
+          "rules": [
+            {
+              "id": "taint-unsanitised-flow",
+              "shortDescription": {
+                "text": "Unsanitised data flows from source to sink"
+              }
+            },
+            {
+              "id": "java.deser.readobject",
+              "shortDescription": {
+                "text": "ObjectInputStream.readObject() performs unsafe deserialization"
+              }
+            },
+            {
+              "id": "java.auth.missing_ownership_check",
+              "shortDescription": {
+                "text": "java.auth.missing_ownership_check"
+              }
+            },
+            {
+              "id": "java.cmdi.runtime_exec",
+              "shortDescription": {
+                "text": "Runtime.getRuntime().exec() runs a shell command"
+              }
+            },
+            {
+              "id": "state-resource-leak",
+              "shortDescription": {
+                "text": "Resource acquired but never closed"
+              }
+            },
+            {
+              "id": "taint-data-exfiltration",
+              "shortDescription": {
+                "text": "Sensitive data flows into the payload of an outbound network request"
+              }
+            },
+            {
+              "id": "cfg-resource-leak",
+              "shortDescription": {
+                "text": "Resource acquired but not released on all exit paths"
+              }
+            },
+            {
+              "id": "cfg-unguarded-sink",
+              "shortDescription": {
+                "text": "Dangerous sink reachable without prior guard or sanitizer"
+              }
+            },
+            {
+              "id": "java.crypto.weak_algorithm",
+              "shortDescription": {
+                "text": "Cipher/MessageDigest.getInstance with a broken algorithm (DES/RC4/MD5/SHA-1)"
+              }
+            },
+            {
+              "id": "java.sqli.execute_concat",
+              "shortDescription": {
+                "text": "SQL execute with concatenated string argument"
+              }
+            },
+            {
+              "id": "java.reflection.method_invoke",
+              "shortDescription": {
+                "text": "Method.invoke() is a reflective method invocation"
+              }
+            },
+            {
+              "id": "js.prototype.proto_assignment",
+              "shortDescription": {
+                "text": "Assignment to __proto__ causes prototype pollution"
+              }
+            },
+            {
+              "id": "java.reflection.class_forname",
+              "shortDescription": {
+                "text": "Class.forName() performs dynamic class loading"
+              }
+            },
+            {
+              "id": "java.crypto.insecure_random",
+              "shortDescription": {
+                "text": "new Random() (java.util.Random) is not cryptographically secure"
+              }
+            },
+            {
+              "id": "js.secrets.hardcoded_secret",
+              "shortDescription": {
+                "text": "Hardcoded secret/password/API key in source code"
+              }
+            }
+          ],
+          "version": "0.9.0"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

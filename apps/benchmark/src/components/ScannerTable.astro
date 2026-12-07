@@ -1,0 +1,53 @@
+---
+/** Every scanner in one run, as a real table: the canonical, crawlable view of a result. */
+import type { BenchmarkRun } from "@getnyx/benchmark-client";
+import { fmtRate, fmtSeconds, fmtBytes, fmtInt } from "@getnyx/ui/react";
+interface Props { run: BenchmarkRun; caption?: string }
+const { run, caption } = Astro.props;
+const rows = [...run.scanners].sort((a, b) => (b.metrics.overall.f1 ?? -1) - (a.metrics.overall.f1 ?? -1));
+---
+<div class="nx-table-wrap">
+  <table class="nx-table">
+    <caption>{caption ?? `${run.dataset.title}: ${fmtInt(run.dataset.case_count)} cases (${fmtInt(run.dataset.vulnerable)} vulnerable, ${fmtInt(run.dataset.safe)} safe), sorted by F1.`}</caption>
+    <thead>
+      <tr>
+        <th scope="col">Scanner</th>
+        <th scope="col" class="num">Precision</th>
+        <th scope="col" class="num">Recall</th>
+        <th scope="col" class="num">F1</th>
+        <th scope="col" class="num">FP rate</th>
+        <th scope="col" class="num">TP</th>
+        <th scope="col" class="num">FP</th>
+        <th scope="col" class="num">TN</th>
+        <th scope="col" class="num">FN</th>
+        <th scope="col" class="num">Errors</th>
+        <th scope="col" class="num">Median scan</th>
+        <th scope="col" class="num">Peak memory</th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((s) => {
+        const m = s.metrics.overall;
+        return (
+          <tr>
+            <th scope="row">
+              <a class="nx-link" href={`#scanner-${s.id}`}>{s.name}</a> <span class="text-muted font-normal">{s.version}</span>
+              {s.status !== "ok" && <span class="nx-badge ml-2">{s.status}</span>}
+            </th>
+            <td class="num">{fmtRate(m.precision)}</td>
+            <td class="num">{fmtRate(m.recall)}</td>
+            <td class="num font-semibold">{fmtRate(m.f1)}</td>
+            <td class="num">{fmtRate(m.fpr)}</td>
+            <td class="num">{fmtInt(m.tp)}</td>
+            <td class="num">{fmtInt(m.fp)}</td>
+            <td class="num">{fmtInt(m.tn)}</td>
+            <td class="num">{fmtInt(m.fn)}</td>
+            <td class="num">{fmtInt(m.errors)}</td>
+            <td class="num">{fmtSeconds(s.timing.scan_seconds_median)}</td>
+            <td class="num">{fmtBytes(s.memory.peak_rss_bytes)}</td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
+</div>

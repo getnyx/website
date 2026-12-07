@@ -1,0 +1,65 @@
+/** Worker bindings, variables and secrets. See wrangler.jsonc and docs/DEPLOYMENT.md. */
+export interface Env {
+  DB: D1Database;
+  ARTIFACTS: R2Bucket;
+
+  ENVIRONMENT: "development" | "preview" | "production";
+  /** Kill switch. "disabled" (default), "authorized-only" (admin token), or "public" (Turnstile). */
+  LIVE_SCANS?: string;
+  LIVE_SCANS_REASON?: string;
+  /** "github-actions" or, in development only, "fixture". */
+  DEMO_PROVIDER?: string;
+  GITHUB_OWNER?: string;
+  GITHUB_REPO?: string;
+  GITHUB_WORKFLOW?: string;
+  GITHUB_REF?: string;
+  NYX_VERSION?: string;
+  NYX_ACTION_REF?: string;
+  TURNSTILE_SITE_KEY?: string;
+  ALLOWED_ORIGINS?: string;
+  MARKETING_URL?: string;
+  SCANS_PER_IP_PER_HOUR?: string;
+  SCANS_PER_DAY?: string;
+  CONTACTS_PER_IP_PER_HOUR?: string;
+  CACHE_TTL_HOURS?: string;
+  JOB_TIMEOUT_MINUTES?: string;
+  MAX_CONCURRENT_SCANS?: string;
+
+  /** Secrets (wrangler secret put). Never logged, never returned. */
+  GITHUB_TOKEN?: string;
+  CALLBACK_SECRET?: string;
+  INGEST_SECRET?: string;
+  TURNSTILE_SECRET?: string;
+  ADMIN_TOKEN?: string;
+  IP_HASH_KEY?: string;
+}
+
+export type LiveMode = "disabled" | "authorized-only" | "public";
+
+export function liveMode(env: Env): LiveMode {
+  const v = env.LIVE_SCANS;
+  return v === "authorized-only" || v === "public" ? v : "disabled";
+}
+
+const int = (v: string | undefined, d: number, min = 0, max = 1e9) => {
+  const n = Number.parseInt(v ?? "", 10);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d;
+};
+
+export function limits(env: Env) {
+  return {
+    scansPerIpPerHour: int(env.SCANS_PER_IP_PER_HOUR, 3, 0, 100),
+    scansPerDay: int(env.SCANS_PER_DAY, 50, 0, 10_000),
+    contactsPerIpPerHour: int(env.CONTACTS_PER_IP_PER_HOUR, 5, 0, 100),
+    cacheTtlHours: int(env.CACHE_TTL_HOURS, 24 * 7, 0, 24 * 365),
+    jobTimeoutMinutes: int(env.JOB_TIMEOUT_MINUTES, 20, 5, 120),
+    maxConcurrentScans: int(env.MAX_CONCURRENT_SCANS, 2, 1, 20),
+  };
+}
+
+export function allowedOrigins(env: Env): string[] {
+  return (env.ALLOWED_ORIGINS ?? "https://getnyx.io,https://demo.getnyx.io,https://benchmark.getnyx.io")
+    .split(",")
+    .map((s) => s.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+}

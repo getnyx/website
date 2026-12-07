@@ -1,0 +1,44 @@
+---
+import Page from "../layouts/Page.astro";
+import { targets, preloaded } from "../lib/data";
+import { fmtInt } from "@getnyx/ui/react";
+import { siteUrl } from "@getnyx/config";
+const list = targets().map((t) => ({ t, r: preloaded(t.id) }));
+const marketing = siteUrl("marketing", import.meta.env);
+---
+<Page title="Nyx demo: explore real scan results on vulnerable apps" description="Browse unedited Nyx findings on OWASP Juice Shop, NodeGoat, WebGoat and other intentionally vulnerable apps: source-to-sink flows, code, rules and SARIF." path="/">
+  <script is:inline>
+    // Old links used ?target=<id>&finding=<id> on the home page.
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var t = q.get("target");
+      if (t && /^[a-z0-9-]{1,40}$/.test(t)) {
+        q.delete("target");
+        var s = q.toString();
+        location.replace("/targets/" + t + (s ? "?" + s : ""));
+      }
+    })();
+  </script>
+  <section class="nx-container py-10">
+    <p class="nx-eyebrow">Demo</p>
+    <h1 class="nx-display mt-2 text-4xl">See what Nyx finds in real vulnerable code</h1>
+    <p class="text-fg-2 mt-4 max-w-3xl text-lg">
+      Each project below is an intentionally vulnerable application published for security training. Nyx scanned it at a pinned commit;
+      the findings are shown exactly as Nyx reported them, including the ones that turn out to be noise.
+    </p>
+    <p class="text-muted mt-2 max-w-3xl text-sm">Nothing you do here is uploaded. Triage notes stay in your browser tab. To scan your own code, <a class="nx-link" href={`${marketing}/download`}>install Nyx</a>; it runs locally.</p>
+  </section>
+  <section class="nx-container pb-16" aria-label="Projects">
+    <ul class="grid gap-4 md:grid-cols-2">
+      {list.map(({ t, r }) => (
+        <li class="nx-panel p-5">
+          <h2 class="text-xl font-semibold"><a class="nx-link" href={`/targets/${t.id}`}>{t.title}</a></h2>
+          <p class="text-fg-2 mt-1 text-sm">{t.description}</p>
+          <p class="text-muted mt-3 text-sm">
+            {t.languages.join(", ")} · {t.license} · {fmtInt(r.summary.total)} findings ({fmtInt(r.summary.by_severity.High ?? 0)} high) · <span class="font-mono">{t.repository}@{t.commit.slice(0, 7)}</span>
+          </p>
+        </li>
+      ))}
+    </ul>
+  </section>
+</Page>

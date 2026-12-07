@@ -1,0 +1,51 @@
+---
+import Page from "../../layouts/Page.astro";
+import Explorer from "../../components/Explorer";
+import { targets, preloaded } from "../../lib/data";
+import { fmtInt } from "@getnyx/ui/react";
+import { siteUrl } from "@getnyx/config";
+
+export function getStaticPaths() {
+  return targets().map((t) => ({ params: { id: t.id } }));
+}
+const t = targets().find((x) => x.id === Astro.params.id)!;
+const r = preloaded(t.id);
+const api = siteUrl("api", import.meta.env);
+const docsBase = siteUrl("marketing", import.meta.env);
+const top = [...r.findings].sort((a, b) => (b.rank_score ?? -1) - (a.rank_score ?? -1)).slice(0, 10);
+const rules = Object.entries(r.summary.by_rule).sort((a, b) => b[1] - a[1]);
+---
+<Page title={`Nyx findings in ${t.title}: ${fmtInt(r.summary.total)} results with code flows`} description={`Unedited Nyx ${r.scanner.version} results for ${t.title} (${t.repository} at ${t.commit.slice(0, 7)}): ${fmtInt(r.summary.by_severity.High ?? 0)} high-severity findings, source-to-sink flows, rules and SARIF.`} path={`/targets/${t.id}`}>
+  <section class="nx-container py-8">
+    <nav aria-label="Breadcrumb" class="text-muted text-sm"><a class="nx-link" href="/">All projects</a></nav>
+    <h1 class="nx-display mt-3 text-3xl sm:text-4xl">{t.title}</h1>
+    <p class="text-fg-2 mt-2 max-w-3xl">{t.description}</p>
+    <p class="text-muted mt-1 text-sm">
+      <a class="nx-link" href={`https://github.com/${t.repository}/tree/${t.commit}`}>{t.repository}</a> at <span class="font-mono">{t.commit.slice(0, 7)}</span> · {t.license} · {t.languages.join(", ")}
+    </p>
+  </section>
+  <section class="nx-container pb-16">
+    <Explorer client:load target={{ id: t.id, title: t.title, repository: t.repository, commit: t.commit, license: t.license, description: t.description }} dataUrl={`/data/${t.id}.json`} sarifUrl={`/data/${t.id}.sarif`} api={api} docsBase={docsBase} />
+    <noscript>
+      <div class="nx-panel mt-6 p-5">
+        <p>The interactive explorer needs JavaScript. Here are the ten findings Nyx ranked highest, and the full result as <a class="nx-link" href={`/data/${t.id}.json`}>JSON</a> or <a class="nx-link" href={`/data/${t.id}.sarif`}>SARIF</a>.</p>
+      </div>
+    </noscript>
+    <details class="mt-10">
+      <summary class="cursor-pointer font-semibold">Summary as text</summary>
+      <div class="nx-table-wrap mt-3">
+        <table class="nx-table">
+          <caption>Findings per rule in this result.</caption>
+          <thead><tr><th scope="col">Rule</th><th scope="col" class="num">Findings</th></tr></thead>
+          <tbody>{rules.map(([k, n]) => <tr><th scope="row"><code>{k}</code></th><td class="num">{n}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <h2 class="mt-6 font-semibold">Ten highest-ranked findings</h2>
+      <ol class="mt-2 grid gap-2 text-sm">
+        {top.map((f) => (
+          <li><a class="nx-link" href={`/targets/${t.id}?finding=${encodeURIComponent(f.id)}`}>{f.title ?? f.rule}</a> <span class="text-muted">({f.severity}, {f.path}{f.line !== null && `:${f.line}`})</span></li>
+        ))}
+      </ol>
+    </details>
+  </section>
+</Page>

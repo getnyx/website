@@ -1,0 +1,80 @@
+// getnyx API worker (api.getnyx.io). Nothing here is deployed yet.
+// Account-specific ids (D1 database_id) are filled in during provisioning:
+// see docs/DEPLOYMENT.md, step "Provision D1 and R2". Secrets are set with
+// `wrangler secret put <NAME> --env <env>` and never committed.
+{
+  "name": "getnyx-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "observability": { "enabled": true },
+
+  "env": {
+    // Local development with `wrangler dev --env dev` (Miniflare, local D1/R2).
+    "dev": {
+      "name": "getnyx-api-dev",
+      "workers_dev": true,
+      "d1_databases": [
+        { "binding": "DB", "database_name": "getnyx-dev", "database_id": "local-dev", "migrations_dir": "migrations" }
+      ],
+      "r2_buckets": [{ "binding": "ARTIFACTS", "bucket_name": "getnyx-artifacts-dev" }],
+      "vars": {
+        "ENVIRONMENT": "development",
+        "LIVE_SCANS": "authorized-only",
+        "DEMO_PROVIDER": "fixture",
+        "ALLOWED_ORIGINS": "http://localhost:4321,http://localhost:4322,http://localhost:4323",
+        "MARKETING_URL": "http://localhost:4321"
+      }
+    },
+
+    "preview": {
+      "name": "getnyx-api-preview",
+      "workers_dev": true,
+      "d1_databases": [
+        { "binding": "DB", "database_name": "getnyx-preview", "database_id": "SET_DURING_PROVISIONING", "migrations_dir": "migrations" }
+      ],
+      "r2_buckets": [{ "binding": "ARTIFACTS", "bucket_name": "getnyx-artifacts-preview" }],
+      "triggers": { "crons": ["*/5 * * * *"] },
+      "vars": {
+        "ENVIRONMENT": "preview",
+        "LIVE_SCANS": "disabled",
+        "DEMO_PROVIDER": "github-actions",
+        "GITHUB_OWNER": "getnyx",
+        "GITHUB_REPO": "benchmarks",
+        "GITHUB_WORKFLOW": "demo-scan.yml",
+        "GITHUB_REF": "main",
+        "ALLOWED_ORIGINS": "https://getnyx.io,https://demo.getnyx.io,https://benchmark.getnyx.io",
+        "MARKETING_URL": "https://getnyx.io"
+      }
+    },
+
+    "production": {
+      "name": "getnyx-api",
+      "routes": [{ "pattern": "api.getnyx.io", "custom_domain": true }],
+      "d1_databases": [
+        { "binding": "DB", "database_name": "getnyx-production", "database_id": "SET_DURING_PROVISIONING", "migrations_dir": "migrations" }
+      ],
+      "r2_buckets": [{ "binding": "ARTIFACTS", "bucket_name": "getnyx-artifacts" }],
+      "triggers": { "crons": ["*/5 * * * *"] },
+      "vars": {
+        "ENVIRONMENT": "production",
+        // Kill switch. Stays "disabled" until the owner turns live scans on.
+        "LIVE_SCANS": "disabled",
+        "LIVE_SCANS_REASON": "Live scans are paused. Preloaded results are still available.",
+        "DEMO_PROVIDER": "github-actions",
+        "GITHUB_OWNER": "getnyx",
+        "GITHUB_REPO": "benchmarks",
+        "GITHUB_WORKFLOW": "demo-scan.yml",
+        "GITHUB_REF": "main",
+        "SCANS_PER_IP_PER_HOUR": "3",
+        "SCANS_PER_DAY": "50",
+        "CONTACTS_PER_IP_PER_HOUR": "5",
+        "CACHE_TTL_HOURS": "168",
+        "JOB_TIMEOUT_MINUTES": "20",
+        "MAX_CONCURRENT_SCANS": "2",
+        "ALLOWED_ORIGINS": "https://getnyx.io,https://demo.getnyx.io,https://benchmark.getnyx.io",
+        "MARKETING_URL": "https://getnyx.io"
+      }
+    }
+  }
+}

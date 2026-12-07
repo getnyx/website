@@ -1,0 +1,13 @@
+---
+/** A copyable shell snippet. The command is plain text; the copy button is a small island. */
+import { CopyButton } from "@getnyx/ui/react";
+interface Props { code: string; title?: string; lang?: string }
+const { code, title = "Terminal" } = Astro.props;
+---
+<figure class="nx-code">
+  <figcaption class="nx-code-title">
+    <span>{title}</span>
+    <CopyButton client:visible text={code} />
+  </figcaption>
+  <pre><code>{code}</code></pre>
+</figure>

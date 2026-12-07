@@ -1,0 +1,29 @@
+{
+  "name": "getnyx-website",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:marketing": "pnpm --filter @getnyx/marketing dev",
+    "dev:benchmark": "pnpm --filter @getnyx/benchmark dev",
+    "dev:demo": "pnpm --filter @getnyx/demo dev",
+    "dev:api": "pnpm --filter @getnyx/api dev",
+    "build": "pnpm -r --filter './apps/*' build",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck && tsc -p tsconfig.e2e.json",
+    "e2e": "playwright test",
+    "sync:docs": "node scripts/sync-docs.mjs",
+    "sync:benchmarks": "node scripts/sync-benchmarks.mjs",
+    "sync:demo": "node scripts/sync-demo.mjs",
+    "check:dist": "node scripts/check-dist.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,60 @@
+---
+import Page from "../../layouts/Page.astro";
+import ScannerTable from "../../components/ScannerTable.astro";
+import { LineChart, fmtDate, fmtRate } from "@getnyx/ui/react";
+import { history } from "@getnyx/benchmark-client";
+import { datasetSummaries, index, run as loadRun } from "../../lib/data";
+
+export function getStaticPaths() {
+  return datasetSummaries().map((d) => ({ params: { id: d.id } }));
+}
+const { id } = Astro.params;
+const summary = datasetSummaries().find((d) => d.id === id)!;
+const newest = loadRun(summary.runs[0]!.run_id);
+const ds = newest.dataset;
+const channels = (["stable", "nightly"] as const).filter((c) => summary.runs.some((r) => r.channel === c));
+const histories = channels.map((c) => ({ channel: c, series: history(index(), ds.id, c, "f1") }));
+---
+<Page title={`${ds.title}: Nyx, OpenGrep and Semgrep CE benchmark history`} description={`Results over time for ${ds.title} (${ds.case_count} cases): precision, recall, F1 and false-positive rate per scanner and release.`} path={`/datasets/${ds.id}`}>
+  <section class="nx-container py-10">
+    <nav aria-label="Breadcrumb" class="text-muted text-sm"><a class="nx-link" href="/">Leaderboard</a></nav>
+    <h1 class="nx-display mt-3 text-4xl">{ds.title}</h1>
+    {ds.first_party && <p class="mt-2"><span class="nx-badge">first-party dataset</span> Maintained in the Nyx repository; shown for regression tracking.</p>}
+    <p class="text-fg-2 mt-4 max-w-3xl">{ds.description}</p>
+    <p class="text-muted mt-2 text-sm">Source: <a class="nx-link break-all" href={ds.upstream}>{ds.upstream}</a>. Licence: {ds.license}.</p>
+
+    <h2 class="mt-10 text-2xl font-semibold">Newest run</h2>
+    <p class="text-muted mt-1 text-sm">{fmtDate(newest.created_at)}, {newest.channel} channel. <a class="nx-link" href={`/runs/${newest.run_id}`}>Full results, cases and downloads</a></p>
+    {newest.label && <p class="nx-hint mt-1">{newest.label}</p>}
+    <div class="mt-4"><ScannerTable run={newest} /></div>
+
+    <h2 class="mt-10 text-2xl font-semibold">History</h2>
+    {histories.map(({ channel, series }) => {
+      const list = [...series.entries()];
+      const points = list[0]?.[1].length ?? 0;
+      return (
+        <section class="mt-4" aria-label={`${channel} history`}>
+          <h3 class="text-lg font-semibold capitalize">{channel}</h3>
+          {points < 2 ? (
+            <p class="text-fg-2 mt-1">One {channel} run so far, so there is no trend to show yet. Later runs will be plotted here.</p>
+          ) : (
+            <div class="mt-3 max-w-3xl">
+              <LineChart title={`F1 over ${channel} runs on ${ds.title}`} yLabel="F1" series={list.map(([name, pts]) => ({ name, points: pts.map((p) => ({ x: `${fmtDate(p.created_at)} (${p.version})`, y: p.value })) }))} />
+            </div>
+          )}
+          <div class="nx-table-wrap mt-3">
+            <table class="nx-table">
+              <caption>F1 per {channel} run, oldest first.</caption>
+              <thead><tr><th scope="col">Scanner</th><th scope="col">Version</th><th scope="col">Date</th><th scope="col" class="num">F1</th><th scope="col">Run</th></tr></thead>
+              <tbody>
+                {list.flatMap(([name, pts]) => pts.map((p) => (
+                  <tr><th scope="row">{name}</th><td>{p.version}</td><td>{fmtDate(p.created_at)}</td><td class="num">{p.status === "failed" ? "failed" : fmtRate(p.value)}</td><td><a class="nx-link font-mono text-xs" href={`/runs/${p.run_id}`}>{p.run_id}</a></td></tr>
+                )))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      );
+    })}
+  </section>
+</Page>

@@ -1,0 +1,7 @@
+---
+/** Renders short upstream prose: paragraphs and `code` spans only, as text nodes (no HTML injection). */
+interface Props { text: string }
+const paras = Astro.props.text.split(/\n\s*\n/).map((p) => p.replace(/\s*\n\s*/g, " ").trim()).filter(Boolean);
+const parts = (p: string) => p.split(/(`[^`]+`)/g).map((t) => (t.startsWith("`") && t.endsWith("`") ? { code: true, t: t.slice(1, -1) } : { code: false, t }));
+---
+{paras.map((p) => <p>{parts(p.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")).map((x) => (x.code ? <code>{x.t}</code> : x.t))}</p>)}

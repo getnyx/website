@@ -1,0 +1,939 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "properties": {
+        "chains": []
+      },
+      "results": [
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "app/routes/contributions.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "const preTax = eval(req.body.preTax);"
+                            },
+                            "startColumn": 29,
+                            "startLine": 32
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "app/routes/contributions.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "const preTax = eval(req.body.preTax);"
+                            },
+                            "startColumn": 24,
+                            "startLine": 32
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/routes/contributions.js"
+                },
+                "region": {
+                  "startColumn": 24,
+                  "startLine": 32
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from req.body.preTax → eval"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Express",
+              "method": "GET",
+              "route": "(unrouted)",
+              "transitive": true
+            },
+            "finding_id": "taint-4-2-3-f7bf614a8c3b4e37-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "app/routes/contributions.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "const afterTax = eval(req.body.afterTax);"
+                            },
+                            "startColumn": 31,
+                            "startLine": 33
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "app/routes/contributions.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "const afterTax = eval(req.body.afterTax);"
+                            },
+                            "startColumn": 26,
+                            "startLine": 33
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/routes/contributions.js"
+                },
+                "region": {
+                  "startColumn": 26,
+                  "startLine": 33
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from req.body.afterTax → eval"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Express",
+              "method": "GET",
+              "route": "(unrouted)",
+              "transitive": true
+            },
+            "finding_id": "taint-4-4-5-43e2ef2283d016f5-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "app/routes/contributions.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "const roth = eval(req.body.roth);"
+                            },
+                            "startColumn": 27,
+                            "startLine": 34
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "app/routes/contributions.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "const roth = eval(req.body.roth);"
+                            },
+                            "startColumn": 22,
+                            "startLine": 34
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/routes/contributions.js"
+                },
+                "region": {
+                  "startColumn": 22,
+                  "startLine": 34
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from req.body.roth → eval"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Express",
+              "method": "GET",
+              "route": "(unrouted)",
+              "transitive": true
+            },
+            "finding_id": "taint-4-6-7-a8ee1358b089a2b0-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "Gruntfile.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "var finalEnv = process.env.NODE_ENV || arg || \"development\";"
+                            },
+                            "startColumn": 9,
+                            "startLine": 159
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "Gruntfile.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "var cmd = process.platform === \"win32\" ? \"NODE_ENV=\" + finalEnv + \" & \" : \"NODE_ENV=\" + finalEnv + \" \";"
+                            },
+                            "startColumn": 111,
+                            "startLine": 163
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "Gruntfile.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "exec("
+                            },
+                            "startColumn": 9,
+                            "startLine": 165
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Gruntfile.js"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 165
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised environment config flows from process.env.NODE_ENV → exec"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-3-2-9-beda7974e818bd17-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/routes/contributions.js"
+                },
+                "region": {
+                  "startColumn": 24,
+                  "startLine": 32
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "eval() runs dynamic code"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Express",
+              "method": "GET",
+              "route": "(unrouted)",
+              "transitive": true
+            }
+          },
+          "ruleId": "js.code_exec.eval",
+          "ruleIndex": 1
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/routes/contributions.js"
+                },
+                "region": {
+                  "startColumn": 26,
+                  "startLine": 33
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "eval() runs dynamic code"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Express",
+              "method": "GET",
+              "route": "(unrouted)",
+              "transitive": true
+            }
+          },
+          "ruleId": "js.code_exec.eval",
+          "ruleIndex": 1
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/routes/contributions.js"
+                },
+                "region": {
+                  "startColumn": 22,
+                  "startLine": 34
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "eval() runs dynamic code"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Express",
+              "method": "GET",
+              "route": "(unrouted)",
+              "transitive": true
+            }
+          },
+          "ruleId": "js.code_exec.eval",
+          "ruleIndex": 1
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/routes/contributions.js"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 17
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "operation `contributionsDAO.getByUserId` uses scoped identifier input without a preceding ownership or membership check"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Express",
+              "method": "GET",
+              "route": "(unrouted)",
+              "transitive": true
+            }
+          },
+          "ruleId": "js.auth.missing_ownership_check",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/routes/contributions.js"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 65
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "operation `contributionsDAO.update` uses scoped identifier input without a preceding ownership or membership check"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Express",
+              "method": "GET",
+              "route": "(unrouted)",
+              "transitive": true
+            }
+          },
+          "ruleId": "js.auth.missing_ownership_check",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/routes/profile.js"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "operation `profile.getByUserId` uses scoped identifier input without a preceding ownership or membership check"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Express",
+              "method": "GET",
+              "route": "(unrouted)",
+              "transitive": true
+            }
+          },
+          "ruleId": "js.auth.missing_ownership_check",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/routes/profile.js"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 82
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "operation `profile.updateUser` uses scoped identifier input without a preceding ownership or membership check"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Express",
+              "method": "GET",
+              "route": "(unrouted)",
+              "transitive": true
+            }
+          },
+          "ruleId": "js.auth.missing_ownership_check",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/routes/session.js"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "operation `allocationsDAO.update` uses scoped identifier input without a preceding ownership or membership check"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Express",
+              "method": "GET",
+              "route": "(unrouted)",
+              "transitive": true
+            }
+          },
+          "ruleId": "js.auth.missing_ownership_check",
+          "ruleIndex": 2
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "app/routes/index.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return res.redirect(req.query.url);"
+                            },
+                            "startColumn": 29,
+                            "startLine": 72
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "app/routes/index.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return res.redirect(req.query.url);"
+                            },
+                            "startColumn": 16,
+                            "startLine": 72
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/routes/index.js"
+                },
+                "region": {
+                  "startColumn": 16,
+                  "startLine": 72
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from req.query.url → res.redirect"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Express",
+              "method": "GET",
+              "route": "(unrouted)",
+              "transitive": false
+            },
+            "finding_id": "taint-2-2-3-14e984fe53475bac-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "source"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "app/routes/session.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "this.handleLoginRequest = (req, res, next) => {"
+                            },
+                            "startColumn": 31,
+                            "startLine": 53
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "app/routes/session.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "const {"
+                            },
+                            "startColumn": 9,
+                            "startLine": 54
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "app/routes/session.js"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "userDAO.validateLogin(userName, password, (err, user) => {"
+                            },
+                            "startColumn": 9,
+                            "startLine": 58
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/routes/session.js"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 58
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from req.body → userDAO.validateLogin"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Express",
+              "method": "GET",
+              "route": "(unrouted)",
+              "transitive": true
+            },
+            "finding_id": "taint-8-2-3-7ef3f1827b6293e6-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/data/user-dao.js"
+                },
+                "region": {
+                  "startColumn": 33,
+                  "startLine": 51
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Math.random() is not cryptographically secure"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Express",
+              "method": "GET",
+              "route": "(unrouted)",
+              "transitive": true
+            }
+          },
+          "ruleId": "js.crypto.math_random",
+          "ruleIndex": 3
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app/routes/session.js"
+                },
+                "region": {
+                  "startColumn": 36,
+                  "startLine": 16
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Math.random() is not cryptographically secure"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Express",
+              "method": "GET",
+              "route": "(unrouted)",
+              "transitive": true
+            }
+          },
+          "ruleId": "js.crypto.math_random",
+          "ruleIndex": 3
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "config/env/all.js"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 8
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Hardcoded cryptographic key/secret in source config"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "js.crypto.hardcoded_key",
+          "ruleIndex": 4
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "artifacts/db-reset.js"
+                },
+                "region": {
+                  "startColumn": 44,
+                  "startLine": 113
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Math.random() is not cryptographically secure"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "js.crypto.math_random",
+          "ruleIndex": 3
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://nyxsec.dev/scanner",
+          "name": "nyx",
+          "rules": [
+            {
+              "id": "taint-unsanitised-flow",
+              "shortDescription": {
+                "text": "Unsanitised data flows from source to sink"
+              }
+            },
+            {
+              "id": "js.code_exec.eval",
+              "shortDescription": {
+                "text": "eval() runs dynamic code"
+              }
+            },
+            {
+              "id": "js.auth.missing_ownership_check",
+              "shortDescription": {
+                "text": "js.auth.missing_ownership_check"
+              }
+            },
+            {
+              "id": "js.crypto.math_random",
+              "shortDescription": {
+                "text": "Math.random() is not cryptographically secure"
+              }
+            },
+            {
+              "id": "js.crypto.hardcoded_key",
+              "shortDescription": {
+                "text": "Hardcoded cryptographic key/secret in source config"
+              }
+            }
+          ],
+          "version": "0.9.0"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

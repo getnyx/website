@@ -1,0 +1,12 @@
+// demo.getnyx.io: static assets only, served by Workers. Not deployed yet.
+// Live scans go through the API worker (api.getnyx.io), which is off by default.
+{
+  "name": "getnyx-demo",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "assets": { "directory": "./dist", "not_found_handling": "404-page", "html_handling": "drop-trailing-slash" },
+  "env": {
+    "preview": { "name": "getnyx-demo-preview", "workers_dev": true },
+    "production": { "name": "getnyx-demo", "routes": [{ "pattern": "demo.getnyx.io", "custom_domain": true }] }
+  }
+}

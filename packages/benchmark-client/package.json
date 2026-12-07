@@ -1,0 +1,10 @@
+{
+  "name": "@getnyx/benchmark-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./node": "./src/node.ts" },
+  "scripts": { "test": "vitest run", "typecheck": "tsc -p ." },
+  "dependencies": { "@getnyx/schemas": "workspace:*" },
+  "devDependencies": { "vitest": "5.1.2", "typescript": "5.9.3", "@types/node": "22.20.7" }
+}

@@ -1,0 +1,25 @@
+---
+import Page from "../layouts/Page.astro";
+import { CONTACT, NYX, GITHUB } from "@getnyx/config";
+---
+<Page title="Security: reporting vulnerabilities and how Nyx handles your code | GetNyx" description="How to report a vulnerability in Nyx, Nyctos or this website, how releases are signed, and what data the scanner and the hosted demo touch." path="/security" current="Nyx">
+  <div class="nx-container max-w-3xl py-14 nx-prose">
+    <h1 class="nx-display text-4xl">Security</h1>
+    <h2>Report a vulnerability</h2>
+    <p>Please report privately through GitHub Security Advisories, not in a public issue:</p>
+    <ul>
+      <li>Nyx: <a href={CONTACT.nyxAdvisories}>open a private advisory</a></li>
+      <li>Nyctos: <a href={CONTACT.nyctosAdvisories}>open a private advisory</a></li>
+      <li>This website, the demo and the benchmark service: <a href={CONTACT.websiteAdvisories}>open a private advisory</a></li>
+    </ul>
+    <p>If you cannot use GitHub, write to <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>. Include the version, how to reproduce it and the impact you expect. Please give us a reasonable time to fix it before you disclose.</p>
+    <h2>Release integrity</h2>
+    <p>Nyx release archives are built by GitHub Actions and published with <code>SHA256SUMS</code>, Sigstore bundles and GitHub build attestations. The <a href="/download">download page</a> shows how to verify them.</p>
+    <h2>Your code</h2>
+    <p>Nyx {NYX.version} runs entirely on your machine or CI runner. It does not upload source code or findings. Dynamic verification, when enabled, runs a generated harness in a local sandbox and writes its events to a local log; uploading those events is not implemented.</p>
+    <h2>The hosted demo</h2>
+    <p>The <a href="https://demo.getnyx.io">demo</a> only scans a short allowlist of public, intentionally vulnerable open-source projects at pinned commits. It never accepts your repository, your code or a URL. Scans run in isolated GitHub Actions jobs with read-only permissions and no secrets; results come back through a signed callback.</p>
+    <h2>Our own repositories</h2>
+    <p>The benchmark and website workflows pin third-party actions to commit SHAs and run with the least permissions they need. The <a href={GITHUB.benchmarks}>benchmark harness</a> and <a href={GITHUB.website}>this website</a> are public.</p>
+  </div>
+</Page>

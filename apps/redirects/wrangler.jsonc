@@ -1,0 +1,12 @@
+// nyxsec.dev → getnyx.io. Deploying this changes production routing for nyxsec.dev:
+// do it only after getnyx.io is live and verified (see docs/SEO-MIGRATION.md).
+{
+  "name": "nyxsec-redirects",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "nyxsec.dev/*", "zone_name": "nyxsec.dev" },
+    { "pattern": "www.nyxsec.dev/*", "zone_name": "nyxsec.dev" }
+  ]
+}

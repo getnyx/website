@@ -1,0 +1,15 @@
+{
+  "generated_at": "2026-12-07T17:18:46.803Z",
+  "sources": {
+    "nyx": {
+      "repository": "https://github.com/getnyx/nyx",
+      "commit": "4cc338c001f3583f6d3fb52ec8aff5d16650df28",
+      "pages": 19
+    },
+    "nyctos": {
+      "repository": "https://github.com/getnyx/nyctos",
+      "commit": "b327aca26c7253f5c7b558da9d9fa58dda375bf9",
+      "pages": 20
+    }
+  }
+}

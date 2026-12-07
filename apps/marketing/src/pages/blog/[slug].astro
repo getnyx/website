@@ -1,0 +1,38 @@
+---
+import Page from "../../layouts/Page.astro";
+import { getCollection, render } from "astro:content";
+import { fmtDate } from "@getnyx/ui/react";
+import { siteUrl } from "@getnyx/config";
+export async function getStaticPaths() {
+  const posts = (await getCollection("blog")).sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+  return posts.map((post, i) => ({ params: { slug: post.id }, props: { post, newer: posts[i - 1], older: posts[i + 1] } }));
+}
+const { post, newer, older } = Astro.props;
+const { Content } = await render(post);
+const iso = post.data.date.toISOString();
+// Several post teasers are one short line; search snippets need a bit more.
+const metaDescription = post.data.description.length < 50 ? `${post.data.description} What changed, from the GetNyx blog.` : post.data.description;
+const base = siteUrl("marketing", import.meta.env);
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  headline: post.data.title,
+  description: metaDescription,
+  datePublished: iso,
+  url: `${base}/blog/${post.id}`,
+  author: { "@type": "Organization", name: "Nyx project" },
+  publisher: { "@type": "Organization", name: "GetNyx" },
+  ...(post.data.image ? { image: `${base}${post.data.image}` } : {}),
+};
+---
+<Page title={`${post.data.title} | GetNyx blog`} description={metaDescription} path={`/blog/${post.id}`} type="article" published={iso} image={post.data.image} current="Blog" jsonLd={jsonLd}>
+  <article class="nx-container max-w-3xl py-14">
+    <p class="text-sm text-muted"><a class="nx-link" href="/blog">Blog</a> · <time datetime={iso.slice(0, 10)}>{fmtDate(iso)}</time></p>
+    <h1 class="nx-display mt-3 text-4xl leading-tight">{post.data.title}</h1>
+    <div class="nx-prose mt-10"><Content /></div>
+    <nav aria-label="More posts" class="mt-14 flex justify-between gap-4 border-t border-line pt-6 text-sm">
+      {older ? <a class="nx-link" href={`/blog/${older.id}`} rel="prev">← {older.data.title}</a> : <span></span>}
+      {newer ? <a class="nx-link text-right" href={`/blog/${newer.id}`} rel="next">{newer.data.title} →</a> : <span></span>}
+    </nav>
+  </article>
+</Page>

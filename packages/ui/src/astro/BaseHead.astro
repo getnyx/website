@@ -1,0 +1,59 @@
+---
+/**
+ * Every page's <head>: unique title and description, canonical URL, Open Graph
+ * and Twitter metadata, optional JSON-LD, theme bootstrap without a flash.
+ */
+interface Props {
+  title: string;
+  description: string;
+  canonical: string;
+  image?: string;
+  type?: "website" | "article";
+  noindex?: boolean;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  siteName?: string;
+  published?: string;
+  modified?: string;
+  rss?: { title: string; href: string };
+}
+const { title, description, canonical, image, type = "website", noindex = false, jsonLd, siteName = "GetNyx", published, modified, rss } = Astro.props;
+const ld = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+// JSON-LD is serialized from trusted page data; "<" is escaped so content can never close the script element.
+const ldText = ld.map((x) => JSON.stringify(x).replace(/</g, "\\u003c"));
+---
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{title}</title>
+<meta name="description" content={description} />
+<link rel="canonical" href={canonical} />
+{noindex && <meta name="robots" content="noindex" />}
+<meta name="color-scheme" content="dark light" />
+<meta name="theme-color" content="#15130f" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#f9f8f4" media="(prefers-color-scheme: light)" />
+<meta property="og:type" content={type} />
+<meta property="og:site_name" content={siteName} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonical} />
+{image && <meta property="og:image" content={image} />}
+{published && <meta property="article:published_time" content={published} />}
+{modified && <meta property="article:modified_time" content={modified} />}
+<meta name="twitter:card" content={image ? "summary_large_image" : "summary"} />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+{image && <meta name="twitter:image" content={image} />}
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+<link rel="apple-touch-icon" href="/favicon-180.png" />
+{rss && <link rel="alternate" type="application/rss+xml" title={rss.title} href={rss.href} />}
+<script is:inline>
+  (function () {
+    try {
+      var t = localStorage.getItem("nx-theme");
+      if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      document.documentElement.dataset.theme = t;
+    } catch (e) {
+      document.documentElement.dataset.theme = "dark";
+    }
+  })();
+</script>
+{ldText.map((t) => <script type="application/ld+json" set:html={t} />)}

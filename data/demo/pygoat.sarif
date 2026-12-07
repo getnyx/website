@@ -1,0 +1,2008 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "properties": {
+        "chains": []
+      },
+      "results": [
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/auth_failure_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return render_template(\"lab1.html\")"
+                            },
+                            "startColumn": 12,
+                            "startLine": 114
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/auth_failure_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "email = request.form.get(\"email\")"
+                            },
+                            "startColumn": 17,
+                            "startLine": 96
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/auth_failure_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "response.set_cookie(\"email\", email)"
+                            },
+                            "startColumn": 17,
+                            "startLine": 112
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/auth_failure_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 17,
+                  "startLine": 112
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from request.form.get → response.set_cookie"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            },
+            "finding_id": "taint-3-3-15-0348ca78335ded66-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/auth_failure_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "session_id = request.cookies.get(\"session_id\")"
+                            },
+                            "startColumn": 26,
+                            "startLine": 184
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/auth_failure_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "session_data = base64.b64decode(session_id).decode()"
+                            },
+                            "startColumn": 36,
+                            "startLine": 188
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/auth_failure_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return render_template(\"lab3.html\")"
+                            },
+                            "startColumn": 20,
+                            "startLine": 200
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/auth_failure_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "username = request.form.get(\"username\")"
+                            },
+                            "startColumn": 20,
+                            "startLine": 211
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/auth_failure_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "response = make_response("
+                            },
+                            "startColumn": 24,
+                            "startLine": 224
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/auth_failure_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "response.set_cookie(\"session_id\", session_id)"
+                            },
+                            "startColumn": 13,
+                            "startLine": 227
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/auth_failure_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 13,
+                  "startLine": 227
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from request.form.get → response.set_cookie"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            },
+            "finding_id": "taint-6-27-35-8d62cb2911444298-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/broken_access_lab/main.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "password = request.form.get(\"password\")"
+                            },
+                            "startColumn": 20,
+                            "startLine": 44
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/broken_access_lab/main.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "if username in users and users[username].password == password:"
+                            },
+                            "startColumn": 8,
+                            "startLine": 46
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/broken_access_lab/main.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "username = request.form.get(\"username\")"
+                            },
+                            "startColumn": 20,
+                            "startLine": 43
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/broken_access_lab/main.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "if username in users and users[username].password == password:"
+                            },
+                            "startColumn": 8,
+                            "startLine": 46
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/broken_access_lab/main.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "response = make_response("
+                            },
+                            "startColumn": 20,
+                            "startLine": 48
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/broken_access_lab/main.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "response.set_cookie(\"admin\", \"0\" if not user.is_admin else \"1\", max_age=200)"
+                            },
+                            "startColumn": 9,
+                            "startLine": 60
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/broken_access_lab/main.py"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 60
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from request.form.get → response.set_cookie"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            },
+            "finding_id": "taint-3-7-14-ab4ea50df58fb7da-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/ssrf_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "file = request.form.get(\"blog\")"
+                            },
+                            "startColumn": 16,
+                            "startLine": 18
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/ssrf_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "file_path = os.path.join(os.path.dirname(__file__), file)"
+                            },
+                            "startColumn": 25,
+                            "startLine": 21
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/ssrf_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "with open(file_path, \"r\") as f:"
+                            },
+                            "startColumn": 18,
+                            "startLine": 22
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/ssrf_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 18,
+                  "startLine": 22
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from request.form.get → open"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            },
+            "finding_id": "taint-2-3-6-5b7e0494dab49451-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/command_injection_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "domain = request.form.get(\"domain\", \"\")"
+                            },
+                            "startColumn": 18,
+                            "startLine": 19
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/command_injection_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "command = f\"dig {domain}\""
+                            },
+                            "startColumn": 13,
+                            "startLine": 25
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/command_injection_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "process = subprocess.Popen("
+                            },
+                            "startColumn": 23,
+                            "startLine": 29
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/command_injection_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 23,
+                  "startLine": 29
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from request.form.get → subprocess.Popen"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            },
+            "finding_id": "taint-2-4-10-cf3a914793e60b65-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/ssrf_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "url = request.form.get(\"url\")"
+                            },
+                            "startColumn": 15,
+                            "startLine": 35
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/ssrf_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "response = requests.get(url)"
+                            },
+                            "startColumn": 24,
+                            "startLine": 37
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/ssrf_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 24,
+                  "startLine": 37
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from request.form.get → requests.get"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            },
+            "finding_id": "taint-3-3-4-ac19457b17809371-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/command_injection_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "expression = request.form.get(\"val\", \"\")"
+                            },
+                            "startColumn": 26,
+                            "startLine": 48
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/command_injection_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "output = eval(expression)"
+                            },
+                            "startColumn": 22,
+                            "startLine": 49
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/command_injection_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 22,
+                  "startLine": 49
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from request.form.get → eval"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            },
+            "finding_id": "taint-3-4-5-252d2b1c1482a3cd-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/insec_des_lab/main.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return render_template(\"result.html\", message=message)"
+                            },
+                            "startColumn": 16,
+                            "startLine": 52
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/insec_des_lab/main.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "serialized_data = request.form.get(\"serialized_data\", \"\")"
+                            },
+                            "startColumn": 27,
+                            "startLine": 37
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/insec_des_lab/main.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "decoded_data = base64.b64decode(serialized_data)"
+                            },
+                            "startColumn": 24,
+                            "startLine": 38
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/insec_des_lab/main.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "user = pickle.loads(decoded_data)"
+                            },
+                            "startColumn": 16,
+                            "startLine": 40
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/insec_des_lab/main.py"
+                },
+                "region": {
+                  "startColumn": 16,
+                  "startLine": 40
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from request.form.get → pickle.loads"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            },
+            "finding_id": "taint-4-2-4-ff4cc4d9ceca7c3d-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/a9_uckv_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "file = request.files[\"file\"]"
+                            },
+                            "startColumn": 5,
+                            "startLine": 54
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/a9_uckv_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "data = yaml.load(file.stream, Loader=yaml.Loader)"
+                            },
+                            "startColumn": 20,
+                            "startLine": 62
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/a9_uckv_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 20,
+                  "startLine": 62
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from request.files → yaml.load"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            },
+            "finding_id": "taint-6-7-15-fa7513a54d8f35f5-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/a9_uckv_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "file = request.files[\"image\"]"
+                            },
+                            "startColumn": 5,
+                            "startLine": 79
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/a9_uckv_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "img = Image.open(file)"
+                            },
+                            "startColumn": 19,
+                            "startLine": 89
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/a9_uckv_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 19,
+                  "startLine": 89
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from request.files → Image.open"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            },
+            "finding_id": "taint-7-7-16-be240f4b7ea87f12-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/a9_uckv_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "expression = request.form.get(\"expression\", \"\")"
+                            },
+                            "startColumn": 18,
+                            "startLine": 80
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/a9_uckv_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "output = ImageMath.eval(expression, img=img, r=r, g=g, b=b)"
+                            },
+                            "startColumn": 22,
+                            "startLine": 94
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/a9_uckv_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 22,
+                  "startLine": 94
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from request.form.get → ImageMath.eval"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            },
+            "finding_id": "taint-7-8-19-4947dff3c4006c7d-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/xxe_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "doc = parseString(request.data.decode(\"utf-8\"), parser=parser)"
+                            },
+                            "startColumn": 31,
+                            "startLine": 61
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/xxe_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "doc = parseString(request.data.decode(\"utf-8\"), parser=parser)"
+                            },
+                            "startColumn": 19,
+                            "startLine": 61
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/xxe_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 19,
+                  "startLine": 61
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from request.data.decode → parseString"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            },
+            "finding_id": "taint-5-6-7-75355c59509a86b1-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/xss_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "current = request.cookies.get(\"theme\", \"light\")"
+                            },
+                            "startColumn": 15,
+                            "startLine": 85
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/xss_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "resp.set_cookie(\"theme\", \"dark\" if current == \"light\" else \"light\")"
+                            },
+                            "startColumn": 5,
+                            "startLine": 86
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/xss_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 86
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised cookie value flows from request.cookies.get → resp.set_cookie"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            },
+            "finding_id": "taint-5-3-4-9608087e586f3c51-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/software_integrity_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "token = request.cookies.get(\"token\")"
+                            },
+                            "startColumn": 13,
+                            "startLine": 33
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/software_integrity_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "token = base64.b64decode(token)"
+                            },
+                            "startColumn": 21,
+                            "startLine": 43
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dockerized_labs/software_integrity_lab/app.py"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "admin = pickle.loads("
+                            },
+                            "startColumn": 21,
+                            "startLine": 44
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/software_integrity_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 21,
+                  "startLine": 44
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised cookie value flows from request.cookies.get → pickle.loads"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            },
+            "finding_id": "taint-2-4-11-3a9561547b31041d-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/software_integrity_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 9,
+                  "startLine": 40
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `response.set_cookie` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            }
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 1
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/command_injection_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 22,
+                  "startLine": 49
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "eval() runs dynamic code"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            }
+          },
+          "ruleId": "py.code_exec.eval",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/insec_des_lab/main.py"
+                },
+                "region": {
+                  "startColumn": 16,
+                  "startLine": 40
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "pickle.loads/load deserializes arbitrary objects"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            }
+          },
+          "ruleId": "py.deser.pickle_loads",
+          "ruleIndex": 3
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/software_integrity_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 21,
+                  "startLine": 44
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "pickle.loads/load deserializes arbitrary objects"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            }
+          },
+          "ruleId": "py.deser.pickle_loads",
+          "ruleIndex": 3
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/a9_uckv_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 20,
+                  "startLine": 62
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "yaml.load() without SafeLoader instantiates arbitrary objects"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            }
+          },
+          "ruleId": "py.deser.yaml_load",
+          "ruleIndex": 4
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/command_injection_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 23,
+                  "startLine": 29
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "subprocess call with shell=True"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            }
+          },
+          "ruleId": "py.cmdi.subprocess_shell",
+          "ruleIndex": 5
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "challenge/views.py"
+                },
+                "region": {
+                  "startColumn": 19,
+                  "startLine": 610
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "operation `Lab.objects.get` uses scoped identifier input without a preceding ownership or membership check"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Django",
+              "method": "GET",
+              "route": "",
+              "transitive": false
+            }
+          },
+          "ruleId": "py.auth.missing_ownership_check",
+          "ruleIndex": 6
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "challenge/views.py"
+                },
+                "region": {
+                  "startColumn": 19,
+                  "startLine": 667
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "operation `Lab.objects.get` uses scoped identifier input without a preceding ownership or membership check"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Django",
+              "method": "GET",
+              "route": "",
+              "transitive": false
+            }
+          },
+          "ruleId": "py.auth.missing_ownership_check",
+          "ruleIndex": 6
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "scoring/services.py"
+                },
+                "region": {
+                  "startColumn": 21,
+                  "startLine": 18
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "operation `LabCompletion.objects.get_or_create` uses scoped identifier input without a preceding ownership or membership check"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Django",
+              "method": "GET",
+              "route": "",
+              "transitive": true
+            }
+          },
+          "ruleId": "py.auth.missing_ownership_check",
+          "ruleIndex": 6
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "scoring/services.py"
+                },
+                "region": {
+                  "startColumn": 21,
+                  "startLine": 35
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "operation `LabCompletion.objects.get_or_create` uses scoped identifier input without a preceding ownership or membership check"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Django",
+              "method": "GET",
+              "route": "",
+              "transitive": true
+            }
+          },
+          "ruleId": "py.auth.missing_ownership_check",
+          "ruleIndex": 6
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/a9_uckv_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 13,
+                  "startLine": 89
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "resource `img` is never closed"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            }
+          },
+          "ruleId": "state-resource-leak",
+          "ruleIndex": 7
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/sql_injection_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 13,
+                  "startLine": 55
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "resource `conn` may not be closed on all paths"
+          },
+          "properties": {
+            "category": "Reliability",
+            "confidence": "Low",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            }
+          },
+          "ruleId": "state-resource-leak-possible",
+          "ruleIndex": 8
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/broken_auth_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 21,
+                  "startLine": 103
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "hashlib.md5() uses a weak hash algorithm"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            }
+          },
+          "ruleId": "py.crypto.md5",
+          "ruleIndex": 9
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dockerized_labs/crypto_failure_lab/app.py"
+                },
+                "region": {
+                  "startColumn": 25,
+                  "startLine": 38
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "hashlib.md5() uses a weak hash algorithm"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "exposure": {
+              "auth_required": false,
+              "framework": "Flask",
+              "method": "GET",
+              "route": "/",
+              "transitive": false
+            }
+          },
+          "ruleId": "py.crypto.md5",
+          "ruleIndex": 9
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://nyxsec.dev/scanner",
+          "name": "nyx",
+          "rules": [
+            {
+              "id": "taint-unsanitised-flow",
+              "shortDescription": {
+                "text": "Unsanitised data flows from source to sink"
+              }
+            },
+            {
+              "id": "cfg-unguarded-sink",
+              "shortDescription": {
+                "text": "Dangerous sink reachable without prior guard or sanitizer"
+              }
+            },
+            {
+              "id": "py.code_exec.eval",
+              "shortDescription": {
+                "text": "eval() runs dynamic code"
+              }
+            },
+            {
+              "id": "py.deser.pickle_loads",
+              "shortDescription": {
+                "text": "pickle.loads/load deserializes arbitrary objects"
+              }
+            },
+            {
+              "id": "py.deser.yaml_load",
+              "shortDescription": {
+                "text": "yaml.load() without SafeLoader instantiates arbitrary objects"
+              }
+            },
+            {
+              "id": "py.cmdi.subprocess_shell",
+              "shortDescription": {
+                "text": "subprocess call with shell=True"
+              }
+            },
+            {
+              "id": "py.auth.missing_ownership_check",
+              "shortDescription": {
+                "text": "py.auth.missing_ownership_check"
+              }
+            },
+            {
+              "id": "state-resource-leak",
+              "shortDescription": {
+                "text": "Resource acquired but never closed"
+              }
+            },
+            {
+              "id": "state-resource-leak-possible",
+              "shortDescription": {
+                "text": "Resource may not be closed on all paths"
+              }
+            },
+            {
+              "id": "py.crypto.md5",
+              "shortDescription": {
+                "text": "hashlib.md5() uses a weak hash algorithm"
+              }
+            }
+          ],
+          "version": "0.9.0"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

@@ -1,0 +1,5 @@
+# Copy to .dev.vars for `wrangler dev --env dev`. Local values only; never real secrets.
+ADMIN_TOKEN=local-dev-admin
+CALLBACK_SECRET=local-dev-callback
+INGEST_SECRET=local-dev-ingest
+IP_HASH_KEY=local-dev-ip-key

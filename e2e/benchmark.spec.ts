@@ -1,0 +1,47 @@
+import { expect, test } from "@playwright/test";
+import { url } from "../playwright.config";
+
+test.describe("benchmark.getnyx.io", () => {
+  test("leaderboard filters are reflected in the URL", async ({ page }) => {
+    await page.goto(url("benchmark"));
+    await expect(page.locator("h1")).toHaveCount(1);
+    const dataset = page.getByLabel("Dataset");
+    const options = await dataset.locator("option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+    const pick = options.find((v) => v !== "all")!;
+    await dataset.selectOption(pick);
+    await expect(page).toHaveURL(new RegExp(`dataset=${pick}`));
+    await page.reload();
+    await expect(page.getByLabel("Dataset")).toHaveValue(pick);
+  });
+
+  test("every run in the list has a permalink with reproduction steps", async ({ page }) => {
+    await page.goto(url("benchmark", "/runs"));
+    const first = page.locator('a[href^="/runs/"]').first();
+    const href = await first.getAttribute("href");
+    await first.click();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page.getByRole("heading", { name: /Reproduce/i })).toBeVisible();
+    await expect(page.locator("pre").first()).toBeVisible();
+  });
+
+  test("case explorer filters by outcome and keeps the filter in the hash", async ({ page }) => {
+    await page.goto(url("benchmark", "/runs"));
+    await page.locator('a[href^="/runs/"]').first().click();
+    const outcome = page.getByLabel("Outcome");
+    await outcome.selectOption({ index: 1 });
+    await expect(page).toHaveURL(/#cases\?/);
+  });
+
+  test("run data files are downloadable with CORS", async ({ request }) => {
+    const res = await request.get(url("benchmark", "/data/index.json"));
+    expect(res.status()).toBe(200);
+    expect(res.headers()["access-control-allow-origin"]).toBe("*");
+    const index = await res.json();
+    expect(Array.isArray(index.runs)).toBe(true);
+  });
+
+  test("methodology page has exactly one h1", async ({ page }) => {
+    await page.goto(url("benchmark", "/methodology"));
+    await expect(page.locator("h1")).toHaveCount(1);
+  });
+});

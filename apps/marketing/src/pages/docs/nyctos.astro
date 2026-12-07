@@ -1,0 +1,19 @@
+---
+import Docs from "../../layouts/Docs.astro";
+import { docsFor, groups, hrefOf } from "../../lib/docs";
+const product = "nyctos" as const;
+const docs = await docsFor(product);
+const name = "Nyctos";
+---
+<Docs product={product} docs={docs} title={`${name} documentation | GetNyx`} description={`Everything about installing, running and configuring ${name}, generated from its repository.`} path={`/docs/${product}`}>
+  <h1>{name} documentation</h1>
+  <p>Start with <a href={hrefOf(docs[0]!)}>{docs[0]!.data.title}</a>, or pick a page below.</p>
+  {groups(docs).map((g) => (
+    <>
+      <h2>{g.section}</h2>
+      <ul>
+        {g.pages.map((d) => <li><a href={hrefOf(d)}>{d.data.title}</a>{d.data.description && <> · <span class="text-fg-2">{d.data.description.split(/(?<=\.)\s/)[0]}</span></>}</li>)}
+      </ul>
+    </>
+  ))}
+</Docs>

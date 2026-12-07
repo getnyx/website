@@ -1,0 +1,5648 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "properties": {
+        "chains": []
+      },
+      "results": [
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/open_redirect/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header (\"location: \" . $_GET['redirect']);"
+                            },
+                            "startColumn": 11,
+                            "startLine": 11
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/open_redirect/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header (\"location: \" . $_GET['redirect']);"
+                            },
+                            "startColumn": 3,
+                            "startLine": 11
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/open_redirect/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 11
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → header"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-9-10-eebb672aebf938dd-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/open_redirect/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header (\"location: \" . $_GET['redirect']);"
+                            },
+                            "startColumn": 10,
+                            "startLine": 4
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/open_redirect/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header (\"location: \" . $_GET['redirect']);"
+                            },
+                            "startColumn": 2,
+                            "startLine": 4
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/open_redirect/source/low.php"
+                },
+                "region": {
+                  "startColumn": 2,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → header"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-4-5-e720e056c41af7a6-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/open_redirect/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header (\"location: \" . $_GET['redirect']);"
+                            },
+                            "startColumn": 11,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/open_redirect/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header (\"location: \" . $_GET['redirect']);"
+                            },
+                            "startColumn": 3,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/open_redirect/source/high.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → header"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-5-6-ad39494395dddfc4-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/view_source_all.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$id = $_GET['id'];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 12
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/view_source_all.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$lowsrc = @file_get_contents(\"./{$id}/source/low.php\");"
+                            },
+                            "startColumn": 13,
+                            "startLine": 14
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/view_source_all.php"
+                },
+                "region": {
+                  "startColumn": 13,
+                  "startLine": 14
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → file_get_contents"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-0-8-9-f7f72c5ba7438a1c-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/view_source_all.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$id = $_GET['id'];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 12
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/view_source_all.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$medsrc = @file_get_contents(\"./{$id}/source/medium.php\");"
+                            },
+                            "startColumn": 13,
+                            "startLine": 18
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/view_source_all.php"
+                },
+                "region": {
+                  "startColumn": 13,
+                  "startLine": 18
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → file_get_contents"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-0-8-12-10e48faa39ff772d-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/view_source_all.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$id = $_GET['id'];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 12
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/view_source_all.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$highsrc = @file_get_contents(\"./{$id}/source/high.php\");"
+                            },
+                            "startColumn": 14,
+                            "startLine": 22
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/view_source_all.php"
+                },
+                "region": {
+                  "startColumn": 14,
+                  "startLine": 22
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → file_get_contents"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-0-8-15-5e4ac51270bd0a9f-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/view_source_all.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$id = $_GET['id'];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 12
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/view_source_all.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$impsrc = @file_get_contents(\"./{$id}/source/impossible.php\");"
+                            },
+                            "startColumn": 13,
+                            "startLine": 26
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/view_source_all.php"
+                },
+                "region": {
+                  "startColumn": 13,
+                  "startLine": 26
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → file_get_contents"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-0-8-18-81e577a540edefaf-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/view_source.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$security = $_GET[ 'security' ];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 13
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/view_source.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$source = @file_get_contents( DVWA_WEB_PAGE_TO_ROOT . \"vulnerabilities/{$id}/source/{$security}.php\" );"
+                            },
+                            "startColumn": 13,
+                            "startLine": 63
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/view_source.php"
+                },
+                "region": {
+                  "startColumn": 13,
+                  "startLine": 63
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → file_get_contents"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-0-10-98-abc1ac6bc144e8f1-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/view_source.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$security = $_GET[ 'security' ];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 13
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/view_source.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$js_source = @file_get_contents( DVWA_WEB_PAGE_TO_ROOT . \"vulnerabilities/{$id}/source/{$security}.js\" );"
+                            },
+                            "startColumn": 17,
+                            "startLine": 68
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/view_source.php"
+                },
+                "region": {
+                  "startColumn": 17,
+                  "startLine": 68
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → file_get_contents"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-0-10-102-51771f835952a097-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$target = trim($_REQUEST[ 'ip' ]);"
+                            },
+                            "startColumn": 17,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$target = trim($_REQUEST[ 'ip' ]);"
+                            },
+                            "startColumn": 12,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$target = str_replace( array_keys( $substitutions ), $substitutions, $target );"
+                            },
+                            "startColumn": 12,
+                            "startLine": 21
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$cmd = shell_exec( 'ping  ' . $target );"
+                            },
+                            "startColumn": 10,
+                            "startLine": 26
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/exec/source/high.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 26
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_REQUEST → shell_exec"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-4-8-c339b909990f263a-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$target = trim($_REQUEST[ 'ip' ]);"
+                            },
+                            "startColumn": 17,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$target = trim($_REQUEST[ 'ip' ]);"
+                            },
+                            "startColumn": 12,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$target = str_replace( array_keys( $substitutions ), $substitutions, $target );"
+                            },
+                            "startColumn": 12,
+                            "startLine": 21
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$cmd = shell_exec( 'ping  -c 4 ' . $target );"
+                            },
+                            "startColumn": 10,
+                            "startLine": 30
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/exec/source/high.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 30
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_REQUEST → shell_exec"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-4-10-448aa4b97df08cce-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/brute/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$user = $_GET[ 'username' ];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/brute/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$query  = \"SELECT * FROM `users` WHERE user = '$user' AND password = '$pass';\";"
+                            },
+                            "startColumn": 2,
+                            "startLine": 12
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/brute/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$result = mysqli_query($GLOBALS[\"___mysqli_ston\"],  $query ) or die( '<pre>' . ((is_object($GLOBALS[\"___mysqli_ston\"])) ..."
+                            },
+                            "startColumn": 12,
+                            "startLine": 13
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/brute/source/low.php"
+                },
+                "region": {
+                  "startColumn": 12,
+                  "startLine": 13
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → mysqli_query"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-3-7-4c773cef626cdc56-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$target = $_REQUEST[ 'ip' ];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$cmd = shell_exec( 'ping  ' . $target );"
+                            },
+                            "startColumn": 10,
+                            "startLine": 10
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/exec/source/low.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_REQUEST → shell_exec"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-3-5-c3c709949d037bff-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$target = $_REQUEST[ 'ip' ];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$cmd = shell_exec( 'ping  -c 4 ' . $target );"
+                            },
+                            "startColumn": 10,
+                            "startLine": 14
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/exec/source/low.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 14
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_REQUEST → shell_exec"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-3-7-a14b34c68ea2ec36-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$target = $_REQUEST[ 'ip' ];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$target = str_replace( array_keys( $substitutions ), $substitutions, $target );"
+                            },
+                            "startColumn": 12,
+                            "startLine": 14
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$cmd = shell_exec( 'ping  ' . $target );"
+                            },
+                            "startColumn": 10,
+                            "startLine": 19
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/exec/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 19
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_REQUEST → shell_exec"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-3-7-f1bff0c36e65f222-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$target = $_REQUEST[ 'ip' ];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$target = str_replace( array_keys( $substitutions ), $substitutions, $target );"
+                            },
+                            "startColumn": 12,
+                            "startLine": 14
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/exec/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$cmd = shell_exec( 'ping  -c 4 ' . $target );"
+                            },
+                            "startColumn": 10,
+                            "startLine": 23
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/exec/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 23
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_REQUEST → shell_exec"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-3-9-ca416b1ab7dcc7e1-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$id = $_REQUEST[ 'id' ];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$query  = \"SELECT first_name, last_name FROM users WHERE user_id = '$id';\";"
+                            },
+                            "startColumn": 4,
+                            "startLine": 10
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$result = mysqli_query($GLOBALS[\"___mysqli_ston\"],  $query ) or die( '<pre>' . ((is_object($GLOBALS[\"___mysqli_ston\"])) ..."
+                            },
+                            "startColumn": 14,
+                            "startLine": 11
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/sqli/source/low.php"
+                },
+                "region": {
+                  "startColumn": 14,
+                  "startLine": 11
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_REQUEST → mysqli_query"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-3-9-4c3e124dbd9e392e-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$id = $_REQUEST[ 'id' ];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$query  = \"SELECT first_name, last_name FROM users WHERE user_id = '$id';\";"
+                            },
+                            "startColumn": 4,
+                            "startLine": 31
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$results = $sqlite_db_connection->query($query);"
+                            },
+                            "startColumn": 16,
+                            "startLine": 34
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/sqli/source/low.php"
+                },
+                "region": {
+                  "startColumn": 16,
+                  "startLine": 34
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_REQUEST → sqlite_db_connection.query"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-3-22-313a792b1725d64b-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$id = $_GET[ 'id' ];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$query  = \"SELECT first_name, last_name FROM users WHERE user_id = '$id';\";"
+                            },
+                            "startColumn": 4,
+                            "startLine": 11
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$result = mysqli_query($GLOBALS[\"___mysqli_ston\"],  $query ); // Removed 'or die' to suppress mysql errors"
+                            },
+                            "startColumn": 15,
+                            "startLine": 13
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/sqli_blind/source/low.php"
+                },
+                "region": {
+                  "startColumn": 15,
+                  "startLine": 13
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → mysqli_query"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-3-10-93bf384ada043fdd-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$id = $_GET[ 'id' ];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$query  = \"SELECT first_name, last_name FROM users WHERE user_id = '$id';\";"
+                            },
+                            "startColumn": 4,
+                            "startLine": 32
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$results = $sqlite_db_connection->query($query);"
+                            },
+                            "startColumn": 16,
+                            "startLine": 34
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/sqli_blind/source/low.php"
+                },
+                "region": {
+                  "startColumn": 16,
+                  "startLine": 34
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → sqlite_db_connection.query"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-3-34-f5de0221c08f77af-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$id = $_POST[ 'id' ];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$query  = \"SELECT first_name, last_name FROM users WHERE user_id = $id;\";"
+                            },
+                            "startColumn": 4,
+                            "startLine": 34
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$results = $sqlite_db_connection->query($query);"
+                            },
+                            "startColumn": 16,
+                            "startLine": 36
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/sqli_blind/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 16,
+                  "startLine": 36
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_POST → sqlite_db_connection.query"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-3-40-f7d3d8e1456d8d77-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/bac/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$current_user_id = ($result && mysqli_num_rows($result) > 0) ? mysqli_fetch_assoc($result)['user_id'] : 0;"
+                            },
+                            "startColumn": 106,
+                            "startLine": 9
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/bac/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$id = $_GET['user_id'];"
+                            },
+                            "startColumn": 9,
+                            "startLine": 17
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/bac/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$check_query = \"SELECT user_id FROM users WHERE user_id = '$id'\";"
+                            },
+                            "startColumn": 9,
+                            "startLine": 21
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/bac/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$check_result = mysqli_query($GLOBALS[\"___mysqli_ston\"], $check_query);"
+                            },
+                            "startColumn": 25,
+                            "startLine": 22
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/bac/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 25,
+                  "startLine": 22
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → mysqli_query"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-17-20-16d1b0db455fef0e-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/bac/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$current_user_id = ($result && mysqli_num_rows($result) > 0) ? mysqli_fetch_assoc($result)['user_id'] : 0;"
+                            },
+                            "startColumn": 106,
+                            "startLine": 9
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/bac/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$id = $_GET['user_id'];"
+                            },
+                            "startColumn": 9,
+                            "startLine": 17
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/bac/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$query = \"SELECT first_name, last_name, user_id, avatar FROM users WHERE user_id = '$id';\";"
+                            },
+                            "startColumn": 17,
+                            "startLine": 28
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/bac/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$result = mysqli_query($GLOBALS[\"___mysqli_ston\"], $query);"
+                            },
+                            "startColumn": 27,
+                            "startLine": 29
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/bac/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 27,
+                  "startLine": 29
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → mysqli_query"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-17-26-dd4c5cfb73f31dcd-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/bac/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$current_user_id = ($result && mysqli_num_rows($result) > 0) ? mysqli_fetch_assoc($result)['user_id'] : 0;"
+                            },
+                            "startColumn": 106,
+                            "startLine": 9
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/bac/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$log_query = \"INSERT INTO bac_log (user_id, target_id, ip_address) VALUES"
+                            },
+                            "startColumn": 13,
+                            "startLine": 71
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/bac/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "mysqli_query($GLOBALS[\"___mysqli_ston\"], $log_query);"
+                            },
+                            "startColumn": 13,
+                            "startLine": 73
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/bac/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 13,
+                  "startLine": 73
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → mysqli_query"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-17-52-1dd593712bf36128-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dvwa/includes/dvwaPage.inc.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "dvwaRedirect( $_SERVER[ 'HTTP_X_FORWARDED_PREFIX' ] . $_SERVER[ 'PHP_SELF' ] );"
+                            },
+                            "startColumn": 17,
+                            "startLine": 165
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dvwa/includes/dvwaPage.inc.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "dvwaRedirect( $_SERVER[ 'HTTP_X_FORWARDED_PREFIX' ] . $_SERVER[ 'PHP_SELF' ] );"
+                            },
+                            "startColumn": 3,
+                            "startLine": 165
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dvwa/includes/dvwaPage.inc.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 165
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from $_SERVER → dvwaRedirect"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-7-3-4-2ca8a17f98b383c2-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dvwa/includes/dvwaPage.inc.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "dvwaRedirect( $_SERVER[ 'PHP_SELF' ] );"
+                            },
+                            "startColumn": 17,
+                            "startLine": 168
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dvwa/includes/dvwaPage.inc.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "dvwaRedirect( $_SERVER[ 'PHP_SELF' ] );"
+                            },
+                            "startColumn": 3,
+                            "startLine": 168
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dvwa/includes/dvwaPage.inc.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 168
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from $_SERVER → dvwaRedirect"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-7-6-7-8af8d4d31db39f5b-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/HealthController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$gc = new GenericController(\"notSupported\");"
+                            },
+                            "startColumn": 11,
+                            "startLine": 178
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/HealthController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header($response['status_code_header']);"
+                            },
+                            "startColumn": 3,
+                            "startLine": 182
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/HealthController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$response = $this->ping();"
+                            },
+                            "startColumn": 19,
+                            "startLine": 165
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/HealthController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "};"
+                            },
+                            "startColumn": 6,
+                            "startLine": 171
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/HealthController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header($response['status_code_header']);"
+                            },
+                            "startColumn": 3,
+                            "startLine": 182
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/api/src/HealthController.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 182
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from this.echo → header"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-6-10-60-b580ac301a0a4a1e-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/OrderController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$gc = new GenericController(\"options\");"
+                            },
+                            "startColumn": 11,
+                            "startLine": 323
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/OrderController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header($response['status_code_header']);"
+                            },
+                            "startColumn": 3,
+                            "startLine": 332
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/OrderController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$response = $this->addOrder();"
+                            },
+                            "startColumn": 17,
+                            "startLine": 314
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/OrderController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header($response['status_code_header']);"
+                            },
+                            "startColumn": 3,
+                            "startLine": 332
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/api/src/OrderController.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 332
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from this.addOrder → header"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-10-17-44-d8fc8942a8d7f45b-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header( $_SERVER[ 'SERVER_PROTOCOL' ] . ' 404 Not Found' );"
+                            },
+                            "startColumn": 11,
+                            "startLine": 49
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header( $_SERVER[ 'SERVER_PROTOCOL' ] . ' 404 Not Found' );"
+                            },
+                            "startColumn": 3,
+                            "startLine": 49
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/sqli_blind/source/low.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 49
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from $_SERVER → header"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-47-48-63d56aec895bcc90-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/impossible.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header( $_SERVER[ 'SERVER_PROTOCOL' ] . ' 404 Not Found' );"
+                            },
+                            "startColumn": 11,
+                            "startLine": 55
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/impossible.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header( $_SERVER[ 'SERVER_PROTOCOL' ] . ' 404 Not Found' );"
+                            },
+                            "startColumn": 3,
+                            "startLine": 55
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/sqli_blind/source/impossible.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 55
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from $_SERVER → header"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-0-41-42-b4dc98ea59fde1ff-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header( $_SERVER[ 'SERVER_PROTOCOL' ] . ' 404 Not Found' );"
+                            },
+                            "startColumn": 11,
+                            "startLine": 56
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header( $_SERVER[ 'SERVER_PROTOCOL' ] . ' 404 Not Found' );"
+                            },
+                            "startColumn": 3,
+                            "startLine": 56
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/sqli_blind/source/high.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 56
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from $_SERVER → header"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-49-50-f181d06466cc32cf-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/HealthController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$gc = new GenericController(\"notSupported\");"
+                            },
+                            "startColumn": 11,
+                            "startLine": 178
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/HealthController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header($response['status_code_header']);"
+                            },
+                            "startColumn": 3,
+                            "startLine": 182
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/HealthController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$response = $this->ping();"
+                            },
+                            "startColumn": 19,
+                            "startLine": 165
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/HealthController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "};"
+                            },
+                            "startColumn": 6,
+                            "startLine": 171
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/HealthController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header($response['status_code_header']);"
+                            },
+                            "startColumn": 3,
+                            "startLine": 182
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/HealthController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "echo $response['body'];"
+                            },
+                            "startColumn": 4,
+                            "startLine": 184
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/api/src/HealthController.php"
+                },
+                "region": {
+                  "startColumn": 4,
+                  "startLine": 184
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from this.echo → echo"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-6-10-62-4e0373c17dd93be7-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/cryptography/source/check_token_high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$ret = json_encode (array ("
+                            },
+                            "startColumn": 9,
+                            "startLine": 18
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/cryptography/source/check_token_high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "print $ret;"
+                            },
+                            "startColumn": 1,
+                            "startLine": 24
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/cryptography/source/check_token_high.php"
+                },
+                "region": {
+                  "startColumn": 1,
+                  "startLine": 24
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from file_get_contents → print"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-8-12-8e12b22ebd5137f8-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/cryptography/source/check_token_impossible.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$ret = json_encode (array ("
+                            },
+                            "startColumn": 9,
+                            "startLine": 18
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/cryptography/source/check_token_impossible.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "print $ret;"
+                            },
+                            "startColumn": 1,
+                            "startLine": 24
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/cryptography/source/check_token_impossible.php"
+                },
+                "region": {
+                  "startColumn": 1,
+                  "startLine": 24
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from file_get_contents → print"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-8-12-8e12b22ebd5137f8-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/view_help.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from file_get_contents → eval"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-0-15-15-d1fba762150c532c-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/view_help.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 22
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from file_get_contents → eval"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-0-17-17-d1fba762150c532c-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "instructions.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$readFile = $docs[ $selectedDocId ][ 'file' ];"
+                            },
+                            "startColumn": 1,
+                            "startLine": 24
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "instructions.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$instructions = file_get_contents( DVWA_WEB_PAGE_TO_ROOT.$readFile );"
+                            },
+                            "startColumn": 17,
+                            "startLine": 26
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "instructions.php"
+                },
+                "region": {
+                  "startColumn": 17,
+                  "startLine": 26
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from readFile → file_get_contents"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-0-11-18-b713ac7ffc80c1d2-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/authbypass/change_user_details.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$json = file_get_contents('php://input');"
+                            },
+                            "startColumn": 10,
+                            "startLine": 26
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/authbypass/change_user_details.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$data = json_decode($json);"
+                            },
+                            "startColumn": 10,
+                            "startLine": 27
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/authbypass/change_user_details.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$query = \"UPDATE users SET first_name = '\" . $data->first_name . \"', last_name = '\" .  $data->surname . \"' where user_id..."
+                            },
+                            "startColumn": 1,
+                            "startLine": 47
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/authbypass/change_user_details.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$result = mysqli_query($GLOBALS[\"___mysqli_ston\"],  $query ) or die( '<pre>' . ((is_object($GLOBALS[\"___mysqli_ston\"])) ..."
+                            },
+                            "startColumn": 11,
+                            "startLine": 48
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/authbypass/change_user_details.php"
+                },
+                "region": {
+                  "startColumn": 11,
+                  "startLine": 48
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from file_get_contents → mysqli_query"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-15-30-509345e81d5d912f-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/OrderController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$gc = new GenericController(\"options\");"
+                            },
+                            "startColumn": 11,
+                            "startLine": 323
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/OrderController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header($response['status_code_header']);"
+                            },
+                            "startColumn": 3,
+                            "startLine": 332
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/OrderController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$response = $this->addOrder();"
+                            },
+                            "startColumn": 17,
+                            "startLine": 314
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/OrderController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header($response['status_code_header']);"
+                            },
+                            "startColumn": 3,
+                            "startLine": 332
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/OrderController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "echo $response['body'];"
+                            },
+                            "startColumn": 4,
+                            "startLine": 334
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/api/src/OrderController.php"
+                },
+                "region": {
+                  "startColumn": 4,
+                  "startLine": 334
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from this.addOrder → echo"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-10-17-46-16a59fda13c7e84a-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/help/help.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "As the call is being made against version two (<code>v2</code>) of the endpoint, the obvious thing to try is to see if v..."
+                            },
+                            "startColumn": 262,
+                            "startLine": 39
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/help/help.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "As the call is being made against version two (<code>v2</code>) of the endpoint, the obvious thing to try is to see if v..."
+                            },
+                            "startColumn": 259,
+                            "startLine": 39
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/api/help/help.php"
+                },
+                "region": {
+                  "startColumn": 259,
+                  "startLine": 39
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from $_SERVER → echo"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-3-4-60780cb08435b74f-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dvwa/includes/DBMS/MySQL.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$base_dir= str_replace (\"setup.php\", \"\", $_SERVER['SCRIPT_NAME']);"
+                            },
+                            "startColumn": 42,
+                            "startLine": 51
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dvwa/includes/DBMS/MySQL.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$base_dir= str_replace (\"setup.php\", \"\", $_SERVER['SCRIPT_NAME']);"
+                            },
+                            "startColumn": 12,
+                            "startLine": 51
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dvwa/includes/DBMS/MySQL.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$insert = \"INSERT INTO users (user_id, first_name, last_name, user, password, avatar, last_login, failed_login) VALUES"
+                            },
+                            "startColumn": 1,
+                            "startLine": 54
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dvwa/includes/DBMS/MySQL.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "if( !mysqli_query($GLOBALS[\"___mysqli_ston\"],  $insert ) ) {"
+                            },
+                            "startColumn": 6,
+                            "startLine": 60
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dvwa/includes/DBMS/MySQL.php"
+                },
+                "region": {
+                  "startColumn": 6,
+                  "startLine": 60
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from $_SERVER → mysqli_query"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-0-34-37-8a5a238cb5cd1930-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dvwa/includes/DBMS/PGSQL.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$baseUrl = 'http://'.$_SERVER[ 'SERVER_NAME' ].$_SERVER[ 'PHP_SELF' ];"
+                            },
+                            "startColumn": 1,
+                            "startLine": 56
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dvwa/includes/DBMS/PGSQL.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$baseUrl = substr( $baseUrl, 0, $stripPos ).'dvwa/hackable/users/';"
+                            },
+                            "startColumn": 12,
+                            "startLine": 58
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dvwa/includes/DBMS/PGSQL.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$insert = \"INSERT INTO users VALUES"
+                            },
+                            "startColumn": 1,
+                            "startLine": 60
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "dvwa/includes/DBMS/PGSQL.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "if( !pg_query( $insert ) ) {"
+                            },
+                            "startColumn": 6,
+                            "startLine": 66
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dvwa/includes/DBMS/PGSQL.php"
+                },
+                "region": {
+                  "startColumn": 6,
+                  "startLine": 66
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from $_SERVER → pg_query"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-0-29-33-7cda6e64c515d200-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$id = $_COOKIE[ 'id' ];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$query  = \"SELECT first_name, last_name FROM users WHERE user_id = '$id' LIMIT 1;\";"
+                            },
+                            "startColumn": 4,
+                            "startLine": 11
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$result = mysqli_query($GLOBALS[\"___mysqli_ston\"],  $query ); // Removed 'or die' to suppress mysql errors"
+                            },
+                            "startColumn": 15,
+                            "startLine": 13
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/sqli_blind/source/high.php"
+                },
+                "region": {
+                  "startColumn": 15,
+                  "startLine": 13
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised cookie value flows from $_COOKIE → mysqli_query"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-3-10-93bf384ada043fdd-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$id = $_COOKIE[ 'id' ];"
+                            },
+                            "startColumn": 2,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$query  = \"SELECT first_name, last_name FROM users WHERE user_id = '$id' LIMIT 1;\";"
+                            },
+                            "startColumn": 4,
+                            "startLine": 33
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/sqli_blind/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$results = $sqlite_db_connection->query($query);"
+                            },
+                            "startColumn": 16,
+                            "startLine": 35
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/sqli_blind/source/high.php"
+                },
+                "region": {
+                  "startColumn": 16,
+                  "startLine": 35
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised cookie value flows from $_COOKIE → sqlite_db_connection.query"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-3-33-37a60014a9bd1c07-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/HealthController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$response['body'] = json_encode (array (\"status\" => \"Target not specified\"));"
+                            },
+                            "startColumn": 24,
+                            "startLine": 99
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/HealthController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "return $response;"
+                            },
+                            "startColumn": 3,
+                            "startLine": 101
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/HealthController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$input = (array) json_decode(file_get_contents('php://input'), TRUE);"
+                            },
+                            "startColumn": 32,
+                            "startLine": 84
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/api/src/HealthController.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "exec (\"ping -c 4 \" . $target, $output, $ret_var);"
+                            },
+                            "startColumn": 4,
+                            "startLine": 88
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/api/src/HealthController.php"
+                },
+                "region": {
+                  "startColumn": 4,
+                  "startLine": 88
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from file_get_contents → exec"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-3-2-5-ccd9d7ac5cbefcb0-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/bac/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$row = ($result && mysqli_num_rows($result) > 0) ? mysqli_fetch_assoc($result) : array('user_id' => 0, 'role' => '');"
+                            },
+                            "startColumn": 117,
+                            "startLine": 9
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/bac/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$current_user_id = intval($row['user_id']);"
+                            },
+                            "startColumn": 20,
+                            "startLine": 10
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/bac/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$log_query = \"INSERT INTO bac_log (user_id, target_id, ip_address) VALUES"
+                            },
+                            "startColumn": 13,
+                            "startLine": 79
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/bac/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "mysqli_query($GLOBALS[\"___mysqli_ston\"], $log_query);"
+                            },
+                            "startColumn": 13,
+                            "startLine": 81
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/bac/source/low.php"
+                },
+                "region": {
+                  "startColumn": 13,
+                  "startLine": 81
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from row → mysqli_query"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-50-58-38b94c1e258d939d-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/upload/source/impossible.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$temp_file     = ( ( ini_get( 'upload_tmp_dir' ) == '' ) ? ( sys_get_temp_dir() ) : ( ini_get( 'upload_tmp_dir' ) ) );"
+                            },
+                            "startColumn": 19,
+                            "startLine": 22
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/upload/source/impossible.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$temp_file    .= DIRECTORY_SEPARATOR . $random_name;"
+                            },
+                            "startColumn": 2,
+                            "startLine": 23
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/upload/source/impossible.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "if( rename( $temp_file, ( getcwd() . DIRECTORY_SEPARATOR . $target_path . $target_file ) ) ) {"
+                            },
+                            "startColumn": 7,
+                            "startLine": 43
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/upload/source/impossible.php"
+                },
+                "region": {
+                  "startColumn": 7,
+                  "startLine": 43
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from $_FILES[ 'uploaded' ] → rename"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-0-5-32-dec7208afd2a5b9c-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "phi"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/upload/source/impossible.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$temp_file     = ( ( ini_get( 'upload_tmp_dir' ) == '' ) ? ( sys_get_temp_dir() ) : ( ini_get( 'upload_tmp_dir' ) ) );"
+                            },
+                            "startColumn": 19,
+                            "startLine": 22
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "assignment"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/upload/source/impossible.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "$temp_file    .= DIRECTORY_SEPARATOR . $random_name;"
+                            },
+                            "startColumn": 2,
+                            "startLine": 23
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/upload/source/impossible.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "unlink( $temp_file );"
+                            },
+                            "startColumn": 4,
+                            "startLine": 54
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/upload/source/impossible.php"
+                },
+                "region": {
+                  "startColumn": 4,
+                  "startLine": 54
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised tainted data flows from $_FILES[ 'uploaded' ] → unlink"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium",
+            "confidence_capped": false,
+            "engine_notes": [
+              {
+                "kind": "inline_cache_reused"
+              }
+            ],
+            "finding_id": "taint-0-5-37-8ffa745b7650b99e-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/javascript/source/high.js"
+                },
+                "region": {
+                  "startColumn": 9843,
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "eval() runs dynamic code"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "js.code_exec.eval",
+          "ruleIndex": 1
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/api/src/HealthController.php"
+                },
+                "region": {
+                  "startColumn": 4,
+                  "startLine": 88
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "system/shell_exec/exec/passthru runs a shell command"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "php.cmdi.system",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/exec/source/high.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 26
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "system/shell_exec/exec/passthru runs a shell command"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "php.cmdi.system",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/exec/source/high.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 30
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "system/shell_exec/exec/passthru runs a shell command"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "php.cmdi.system",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/exec/source/low.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "system/shell_exec/exec/passthru runs a shell command"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "php.cmdi.system",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/exec/source/low.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 14
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "system/shell_exec/exec/passthru runs a shell command"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "php.cmdi.system",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/exec/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 19
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "system/shell_exec/exec/passthru runs a shell command"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "php.cmdi.system",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/exec/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 23
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "system/shell_exec/exec/passthru runs a shell command"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "php.cmdi.system",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/view_help.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "eval() runs dynamic code"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "php.code_exec.eval",
+          "ruleIndex": 3
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/view_help.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 22
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "eval() runs dynamic code"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "php.code_exec.eval",
+          "ruleIndex": 3
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/open_redirect/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header (\"location: \" . $_GET['redirect']);"
+                            },
+                            "startColumn": 11,
+                            "startLine": 11
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/open_redirect/source/medium.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header (\"location: \" . $_GET['redirect']);"
+                            },
+                            "startColumn": 3,
+                            "startLine": 11
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/open_redirect/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 11
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → header"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-9-10-eebb672aebf938dd-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/open_redirect/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header (\"location: \" . $_GET['redirect']);"
+                            },
+                            "startColumn": 10,
+                            "startLine": 4
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/open_redirect/source/low.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header (\"location: \" . $_GET['redirect']);"
+                            },
+                            "startColumn": 2,
+                            "startLine": 4
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/open_redirect/source/low.php"
+                },
+                "region": {
+                  "startColumn": 2,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → header"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-4-5-e720e056c41af7a6-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "message": {
+                          "text": "call"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/open_redirect/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header (\"location: \" . $_GET['redirect']);"
+                            },
+                            "startColumn": 11,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "message": {
+                          "text": "sink"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "vulnerabilities/open_redirect/source/high.php"
+                          },
+                          "region": {
+                            "snippet": {
+                              "text": "header (\"location: \" . $_GET['redirect']);"
+                            },
+                            "startColumn": 3,
+                            "startLine": 5
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/open_redirect/source/high.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "unsanitised user input flows from $_GET → header"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High",
+            "finding_id": "taint-0-5-6-ad39494395dddfc4-u"
+          },
+          "ruleId": "taint-unsanitised-flow",
+          "ruleIndex": 0
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "login.php"
+                },
+                "region": {
+                  "startColumn": 2,
+                  "startLine": 47
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `mysqli_query` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/brute/source/high.php"
+                },
+                "region": {
+                  "startColumn": 2,
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `mysqli_query` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/brute/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 2,
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `mysqli_query` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/captcha/source/high.php"
+                },
+                "region": {
+                  "startColumn": 4,
+                  "startLine": 31
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `mysqli_query` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/captcha/source/low.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 61
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `mysqli_query` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/captcha/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 69
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `mysqli_query` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/csrf/source/low.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 17
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `mysqli_query` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/csrf/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 4,
+                  "startLine": 19
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `mysqli_query` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/sqli_blind/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `mysqli_query` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/xss_s/source/high.php"
+                },
+                "region": {
+                  "startColumn": 2,
+                  "startLine": 19
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `mysqli_query` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/xss_s/source/low.php"
+                },
+                "region": {
+                  "startColumn": 2,
+                  "startLine": 17
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `mysqli_query` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/xss_s/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 2,
+                  "startLine": 19
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Sink `mysqli_query` has no dominating guard or sanitizer"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "cfg-unguarded-sink",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dvwa/js/dvwaPage.js"
+                },
+                "region": {
+                  "startColumn": 5,
+                  "startLine": 44
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Write to document.cookie"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "High"
+          },
+          "ruleId": "js.xss.cookie_write",
+          "ruleIndex": 5
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dvwa/includes/DBMS/MySQL.php"
+                },
+                "region": {
+                  "startColumn": 14,
+                  "startLine": 37
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "mysql_query/mysqli_query with concatenated SQL string"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "php.sqli.query_concat",
+          "ruleIndex": 6
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dvwa/includes/dvwaPage.inc.php"
+                },
+                "region": {
+                  "startColumn": 15,
+                  "startLine": 570
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "mysql_query/mysqli_query with concatenated SQL string"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "php.sqli.query_concat",
+          "ruleIndex": 6
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/cryptography/source/oracle_attack.php"
+                },
+                "region": {
+                  "startColumn": 3,
+                  "startLine": 47
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "resource `ch` may not be closed on all paths"
+          },
+          "properties": {
+            "category": "Reliability",
+            "confidence": "Low"
+          },
+          "ruleId": "state-resource-leak-possible",
+          "ruleIndex": 7
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "dvwa/includes/dvwaPage.inc.php"
+                },
+                "region": {
+                  "startColumn": 33,
+                  "startLine": 650
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "md5() is a weak hash function"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "php.crypto.md5",
+          "ruleIndex": 8
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "login.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 27
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "md5() is a weak hash function"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "php.crypto.md5",
+          "ruleIndex": 8
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/brute/source/high.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 16
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "md5() is a weak hash function"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "php.crypto.md5",
+          "ruleIndex": 8
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/brute/source/impossible.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 16
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "md5() is a weak hash function"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "php.crypto.md5",
+          "ruleIndex": 8
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/brute/source/low.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 9
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "md5() is a weak hash function"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "php.crypto.md5",
+          "ruleIndex": 8
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/brute/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 11
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "md5() is a weak hash function"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "php.crypto.md5",
+          "ruleIndex": 8
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/captcha/source/high.php"
+                },
+                "region": {
+                  "startColumn": 16,
+                  "startLine": 27
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "md5() is a weak hash function"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "php.crypto.md5",
+          "ruleIndex": 8
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/captcha/source/impossible.php"
+                },
+                "region": {
+                  "startColumn": 15,
+                  "startLine": 14
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "md5() is a weak hash function"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "php.crypto.md5",
+          "ruleIndex": 8
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/captcha/source/low.php"
+                },
+                "region": {
+                  "startColumn": 15,
+                  "startLine": 57
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "md5() is a weak hash function"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "php.crypto.md5",
+          "ruleIndex": 8
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/captcha/source/medium.php"
+                },
+                "region": {
+                  "startColumn": 15,
+                  "startLine": 65
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "md5() is a weak hash function"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "php.crypto.md5",
+          "ruleIndex": 8
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/api/src/Order.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 34
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "rand()/mt_rand() is not cryptographically secure"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "php.crypto.rand",
+          "ruleIndex": 9
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/api/src/User.php"
+                },
+                "region": {
+                  "startColumn": 10,
+                  "startLine": 30
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "rand()/mt_rand() is not cryptographically secure"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "php.crypto.rand",
+          "ruleIndex": 9
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "vulnerabilities/sqli_blind/source/high.php"
+                },
+                "region": {
+                  "startColumn": 7,
+                  "startLine": 51
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "rand()/mt_rand() is not cryptographically secure"
+          },
+          "properties": {
+            "category": "Security",
+            "confidence": "Medium"
+          },
+          "ruleId": "php.crypto.rand",
+          "ruleIndex": 9
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://nyxsec.dev/scanner",
+          "name": "nyx",
+          "rules": [
+            {
+              "id": "taint-unsanitised-flow",
+              "shortDescription": {
+                "text": "Unsanitised data flows from source to sink"
+              }
+            },
+            {
+              "id": "js.code_exec.eval",
+              "shortDescription": {
+                "text": "eval() runs dynamic code"
+              }
+            },
+            {
+              "id": "php.cmdi.system",
+              "shortDescription": {
+                "text": "system/shell_exec/exec/passthru runs a shell command"
+              }
+            },
+            {
+              "id": "php.code_exec.eval",
+              "shortDescription": {
+                "text": "eval() runs dynamic code"
+              }
+            },
+            {
+              "id": "cfg-unguarded-sink",
+              "shortDescription": {
+                "text": "Dangerous sink reachable without prior guard or sanitizer"
+              }
+            },
+            {
+              "id": "js.xss.cookie_write",
+              "shortDescription": {
+                "text": "Write to document.cookie"
+              }
+            },
+            {
+              "id": "php.sqli.query_concat",
+              "shortDescription": {
+                "text": "mysql_query/mysqli_query with concatenated SQL string"
+              }
+            },
+            {
+              "id": "state-resource-leak-possible",
+              "shortDescription": {
+                "text": "Resource may not be closed on all paths"
+              }
+            },
+            {
+              "id": "php.crypto.md5",
+              "shortDescription": {
+                "text": "md5() is a weak hash function"
+              }
+            },
+            {
+              "id": "php.crypto.rand",
+              "shortDescription": {
+                "text": "rand()/mt_rand() is not cryptographically secure"
+              }
+            }
+          ],
+          "version": "0.9.0"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}
