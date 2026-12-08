@@ -12,3 +12,6 @@
 /data/index.json
   Cache-Control: public, max-age=300
   Access-Control-Allow-Origin: *
+
+/llms.txt
+  Content-Type: text/plain; charset=utf-8

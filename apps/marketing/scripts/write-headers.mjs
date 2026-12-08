@@ -34,6 +34,12 @@ fs.writeFileSync(
 
 /pagefind/*
   Cache-Control: public, max-age=3600
+
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+
+/llms-full.txt
+  Content-Type: text/plain; charset=utf-8
 `,
 );
 console.log("wrote dist/_headers");
