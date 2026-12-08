@@ -1,22 +1,158 @@
 ---
 import Page from "../layouts/Page.astro";
-import { CONTACT, NYX, NYCTOS } from "@getnyx/config";
-const updated = "2026-12-07";
+import { CONTACT, GITHUB, NYX, NYCTOS, siteUrl } from "@getnyx/config";
+import { LEGAL, operatorName } from "../legal";
+const updated = LEGAL.updated;
+const m = siteUrl("marketing", import.meta.env);
+const mail = `mailto:${CONTACT.email}`;
 ---
-<Page title="Terms of use | GetNyx" description="Terms for using getnyx.io, the hosted demo and the benchmark site. The Nyx and Nyctos software are covered by their own open-source licences." path="/terms">
+<Page title="Terms of use | GetNyx" description="Terms for using getnyx.io, the hosted demo, the benchmark site and the API. The Nyx and Nyctos software are covered by their own open-source licences." path="/terms">
   <div class="nx-container max-w-3xl py-14 nx-prose">
     <h1 class="nx-h1">Terms of use</h1>
     <p class="text-muted">Last updated <time datetime={updated}>{updated}</time>.</p>
-    <h2>The software</h2>
-    <p>Nyx is licensed under {NYX.license} and Nyctos under {NYCTOS.license}. Those licences, not these terms, govern your use of the software, including its warranty disclaimers.</p>
-    <h2>The websites and demo</h2>
+
+    <p>
+      These terms are an agreement between you and {operatorName} ("we", "us") for your use of getnyx.io, demo.getnyx.io,
+      benchmark.getnyx.io and api.getnyx.io (together, the "services"). By using the services, including by starting a scan, you
+      agree to these terms. If you do not agree, do not use the services. If you use them for an organisation, you confirm that you
+      can accept these terms for it. Our <a href={`${m}/privacy`}>privacy notice</a> explains what we collect and why.
+    </p>
+
+    <h2 id="software">1. The software is covered by its licences</h2>
+    <p>
+      Nyx is licensed under {NYX.license} and Nyctos under {NYCTOS.license}. Those licences, not these terms, govern your use,
+      copying, changing and sharing of the software, including their disclaimers of warranty and liability. Nothing in these terms
+      takes away any right those licences give you. The source code of the sites themselves is published in
+      <a href={GITHUB.website}>getnyx/website</a> under {NYX.license}.
+    </p>
+    <p>
+      Security tools can cause harm when pointed at the wrong target. As a reminder, not an extra licence condition: only scan or
+      test code and systems that you own or are allowed to test, and follow the law where you use them.
+    </p>
+
+    <h2 id="services">2. The services</h2>
+    <p>
+      The services are free, need no account and come with no promise of availability or support. We may change, limit, pause or
+      stop any part of them, including live demo scans, at any time and without notice. We may block access for anyone who breaks
+      these terms or puts the services or other people at risk.
+    </p>
+
+    <h2 id="demo">3. Demo scans</h2>
     <ul>
-      <li>The sites are provided as is, without warranty. Benchmark results describe specific versions, datasets and machines; they are not a guarantee of how any tool performs on your code.</li>
-      <li>The demo scans public GitHub repositories. Only submit repositories you are happy to have scanned in public: the scan logs are public on GitHub. Do not try to overload it or get around its limits or spam checks. We may switch live scans off at any time.</li>
-      <li>Findings shown in the demo are unreviewed scanner output. They are not security advice, and a finding is not a claim that a project is vulnerable.</li>
-      <li>Content is © the Nyx project contributors unless marked otherwise. Product names belong to their owners; their mention here does not imply endorsement.</li>
+      <li><strong>Public repositories only.</strong> The demo scans public GitHub repositories. Scans run in public GitHub Actions jobs, and the repository name, commit, job logs and results are public: they appear in the demo's list of recent scans and can be opened by anyone with the link.</li>
+      <li><strong>Your responsibility.</strong> Only submit a repository if you are comfortable with that. You are responsible for the scans you start. Do not use the demo to draw public attention to suspected vulnerabilities in someone else's project before its maintainers have had a chance to fix them; report those privately to the maintainers instead.</li>
+      <li><strong>Limits.</strong> Scans are limited per visitor, per day, by repository size and by running time. Do not try to get around these limits or the bot check.</li>
+      <li><strong>Retention.</strong> Results stay viewable for a limited time and may be removed earlier, as the privacy notice explains.</li>
     </ul>
-    <h2>Contact</h2>
-    <p><a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a></p>
+
+    <h2 id="acceptable-use">4. Acceptable use</h2>
+    <p>You agree not to:</p>
+    <ul>
+      <li>overload, disrupt or attack the services, or the GitHub, Cloudflare or other systems they rely on;</li>
+      <li>use scripts or automation to start scans or to call the API beyond normal use of the pages, or to get around rate limits or spam checks;</li>
+      <li>try to reach data, systems or parts of the services you are not meant to reach, except good-faith security research reported as our <a href={`${m}/security`}>security policy</a> describes, without harming the services, their data or other users;</li>
+      <li>submit anything unlawful, or use the services to harass anyone, infringe anyone's rights or break GitHub's or Cloudflare's terms;</li>
+      <li>use the services to build a list of vulnerable projects to exploit, or otherwise to help anyone attack software or systems they are not allowed to test;</li>
+      <li>suggest that we endorse you, your product or your findings.</li>
+    </ul>
+
+    <h2 id="results">5. Scan findings are not security advice</h2>
+    <p>
+      Findings shown in the demo, the docs or anywhere on the sites are unreviewed output from automated tools. Static analysis
+      misses real vulnerabilities (false negatives) and reports problems that are not real (false positives). A finding is not a
+      claim that a project is vulnerable, and the absence of findings does not mean code is secure. Nothing on the services is a
+      security audit, professional advice or a certification. Check findings yourself before you rely on or act on them, and do not
+      use them as the only basis for a security, legal or business decision.
+    </p>
+
+    <h2 id="benchmarks">6. Benchmarks and other products</h2>
+    <ul>
+      <li><strong>What the numbers mean.</strong> Benchmark results describe specific tool versions, rule sets, settings, datasets and machines at the time of the run, as set out in the published <a href={`${siteUrl("benchmark", import.meta.env)}/methodology`}>methodology</a>. They are not a prediction of how any tool will perform on your code, and other settings or paid editions of the same tools may score differently.</li>
+      <li><strong>Corrections.</strong> We aim to compare tools fairly and to publish what anyone needs to rerun the results. If you believe a result is wrong or unfair, email <a href={mail}>{CONTACT.email}</a> with the details. We will look into it and correct or annotate the result if we got it wrong.</li>
+      <li><strong>Names and marks.</strong> Product, project and company names, including Semgrep, OpenGrep, SpotBugs, Find Security Bugs, Bandit, gosec, njsscan, Cppcheck, Flawfinder, GitHub and Cloudflare, are trademarks or names of their owners. We use them only to identify those products. Their owners are not affiliated with us and have not reviewed or endorsed the services or the results.</li>
+    </ul>
+
+    <h2 id="content">7. Content on the sites</h2>
+    <p>
+      Unless marked otherwise, content on the sites is by the GetNyx project contributors and is published under {NYX.license}, the
+      licence of the <a href={GITHUB.website}>getnyx/website</a> repository. Documentation copied from the Nyx and Nyctos
+      repositories keeps its upstream licence. Code from repositories scanned in the demo belongs to its owners and stays under
+      their licences; we show it only as part of the scan results. Links to other sites are for convenience; we do not control and
+      are not responsible for them.
+    </p>
+
+    <h2 id="takedowns">8. Takedowns and copyright</h2>
+    <p>
+      If you maintain a repository and want its demo scans removed, or you see content on the sites that you believe infringes your
+      copyright, exposes personal information or is otherwise unlawful, email <a href={mail}>{CONTACT.email}</a> with:
+    </p>
+    <ul>
+      <li>the page or scan link, and what you want removed;</li>
+      <li>your name and how to reach you, and your connection to the content (for example, maintainer or copyright owner);</li>
+      <li>for copyright claims: the work you believe is infringed, a statement that you believe in good faith the use is not authorised by the owner, its agent or the law, a statement that your notice is accurate and, under penalty of perjury, that you are the owner or authorised to act for them, and your physical or electronic signature.</li>
+    </ul>
+    <p>
+      We may remove or disable any content, and block repositories from future scans, at our discretion. If we remove something you
+      posted or scanned because of a copyright notice and you believe that was a mistake, you can send us a counter-notice with the
+      details the law requires.
+    </p>
+
+    <h2 id="warranty">9. No warranty</h2>
+    <p>
+      THE SERVICES AND EVERYTHING ON THEM, INCLUDING SCAN FINDINGS AND BENCHMARK RESULTS, ARE PROVIDED "AS IS" AND "AS AVAILABLE",
+      WITHOUT WARRANTIES OF ANY KIND, WHETHER EXPRESS, IMPLIED OR STATUTORY, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+      PARTICULAR PURPOSE, TITLE, NON-INFRINGEMENT, ACCURACY AND COMPLETENESS. WE DO NOT PROMISE THAT THE SERVICES WILL BE AVAILABLE,
+      SECURE OR ERROR-FREE, OR THAT THEY WILL FIND ANY PARTICULAR VULNERABILITY.
+    </p>
+
+    <h2 id="liability">10. Limitation of liability</h2>
+    <p>
+      TO THE FULLEST EXTENT THE LAW ALLOWS, WE ARE NOT LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY OR
+      PUNITIVE DAMAGES, OR FOR ANY LOSS OF PROFITS, REVENUE, DATA, GOODWILL OR BUSINESS, OR FOR ANY SECURITY INCIDENT, ARISING FROM OR
+      RELATED TO THE SERVICES OR THESE TERMS, INCLUDING FROM RELYING ON OR FAILING TO RECEIVE ANY FINDING OR RESULT, EVEN IF WE WERE
+      TOLD THEY WERE POSSIBLE. OUR TOTAL LIABILITY FOR ALL CLAIMS ARISING FROM OR RELATED TO THE SERVICES OR THESE TERMS IS LIMITED TO
+      FIFTY US DOLLARS (US$50). THESE LIMITS APPLY WHATEVER THE LEGAL THEORY, INCLUDING CONTRACT, TORT (INCLUDING NEGLIGENCE) OR
+      STRICT LIABILITY, AND EVEN IF A REMEDY FAILS OF ITS ESSENTIAL PURPOSE.
+    </p>
+    <p>
+      Some places do not allow some of these exclusions or limits, so they may not all apply to you. Nothing in these terms limits
+      liability that cannot be limited by law, or any rights you have as a consumer that cannot be waived.
+    </p>
+
+    <h2 id="indemnity">11. Your responsibility to us</h2>
+    <p>
+      To the extent the law allows, you will defend, indemnify and hold harmless us and the GetNyx contributors from any claims,
+      losses, damages and costs (including reasonable legal fees) arising from your misuse of the services, the scans you start or
+      your breach of these terms.
+    </p>
+
+    <h2 id="changes">12. Changes to these terms</h2>
+    <p>
+      We may update these terms. The new version applies from the date at the top of this page, and only to use of the services
+      after that date. Their full history is public in the <a href={GITHUB.website}>getnyx/website</a> repository. If you keep using
+      the services after a change, you accept the new terms.
+    </p>
+
+    {LEGAL.governingLaw && (
+      <>
+        <h2 id="law">13. Governing law and disputes</h2>
+        <p>
+          These terms, and any dispute arising from them or the services, are governed by the laws of {LEGAL.governingLaw},
+          without regard to its conflict-of-laws rules.{LEGAL.courts && <> Any such dispute will be decided only in {LEGAL.courts}, and you and we agree to their jurisdiction.</>}
+          This does not take away any mandatory protection you have under the law of the country where you live.
+        </p>
+      </>
+    )}
+
+    <h2 id="general">{LEGAL.governingLaw ? "14." : "13."} General</h2>
+    <p>
+      These terms and the privacy notice are the whole agreement between you and us about the services. If any part of these terms
+      cannot be enforced, the rest still applies. If we do not enforce a part of these terms, we have not given up the right to do so
+      later. You may not transfer your rights under these terms; we may transfer ours to whoever takes over running the services.
+      Sections 5, 6 and 8 to {LEGAL.governingLaw ? "14" : "13"} continue to apply after you stop using the services.
+    </p>
+
+    <h2 id="contact">Contact</h2>
+    <p><a href={mail}>{CONTACT.email}</a>{LEGAL.address && <><br />{operatorName}, {LEGAL.address}</>}</p>
   </div>
 </Page>

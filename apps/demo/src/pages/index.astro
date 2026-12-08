@@ -32,6 +32,9 @@ const marketing = siteUrl("marketing", import.meta.env);
         <button class="nx-btn nx-btn-primary" type="submit" data-submit>Scan</button>
         <span class="nx-hint" data-limits>Public repositories only. Nyx {NYX.version}.</span>
       </div>
+      <p class="text-xs text-muted">
+        By starting a scan you agree to the <a class="nx-link" href={`${marketing}/terms`}>terms of use</a>. The repository, its results and the scan's logs are public. See the <a class="nx-link" href={`${marketing}/privacy`}>privacy notice</a>.
+      </p>
       <p class="hidden rounded border border-line bg-bg-2 px-3 py-2 text-sm text-fg-2" data-notice role="status"></p>
     </form>
 

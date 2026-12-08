@@ -3,7 +3,7 @@ import Page from "../layouts/Page.astro";
 import Leaderboard from "../components/Leaderboard";
 import Overview from "../components/Overview";
 import { index, datasetSummaries } from "../lib/data";
-import { siteUrl } from "@getnyx/config";
+import { siteUrl, CONTACT } from "@getnyx/config";
 const idx = index();
 const datasets = datasetSummaries();
 const marketing = siteUrl("marketing", import.meta.env);
@@ -41,6 +41,7 @@ const jsonLd = {
       <li>The first-party corpus lives in the Nyx repository and was built alongside Nyx. Nyx should do well on it; it is here to catch regressions.</li>
       <li>OpenGrep runs <a class="nx-link" href="https://github.com/opengrep/opengrep-rules">opengrep-rules</a> and Semgrep CE runs <a class="nx-link" href="https://github.com/semgrep/semgrep-rules">semgrep-rules</a>, each pinned. Their scores depend on those rules as much as on the engines.</li>
       <li>Semgrep CE only follows taint within a function. Semgrep's paid cross-file analysis is not measured.</li>
+      <li>These are our own runs of each tool at the versions, rules and settings listed. The other tools' makers are not affiliated with GetNyx and have not reviewed or endorsed these results; their names belong to their owners. If you think a result is wrong, email <a class="nx-link" href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a> and we will check it.</li>
       <li>Scoring rules and known problems are in the <a class="nx-link" href="/methodology">methodology</a>. To rerun any of this, see <a class="nx-link" href="/reproduce">reproduce</a>.</li>
     </ul>
     </details>

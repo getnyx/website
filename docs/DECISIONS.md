@@ -84,8 +84,12 @@ Newest last. "Open" means it needs the owner's call.
     at 1,500 finding details and 600 files), and the debug views are not
     available.
 24. **Site code licence.** GPL-3.0-or-later, matching Nyx.
-25. **Privacy notice and terms** are drafts written from what the code does.
-    They need review by whoever is responsible for them legally.
+25. **Privacy notice and terms** are written from what the code does and still
+    need review by whoever is responsible for them legally. Who runs the sites,
+    their postal address and the governing law are not decided: they live in
+    `apps/marketing/src/legal.ts`, and the governing-law clause stays off the
+    page until that file sets it. If what the API or demo collects or keeps
+    changes, update `/privacy` in the same change.
 26. **Semgrep rules.** The benchmark runs Semgrep CE with `semgrep/semgrep-rules`
     at a pinned commit, fetched at run time and not redistributed. Those rules
     are under the Semgrep Rules License v1.0, which should be checked against

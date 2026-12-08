@@ -1,26 +1,152 @@
 ---
 import Page from "../layouts/Page.astro";
-import { CONTACT } from "@getnyx/config";
-const updated = "2026-12-07";
+import { CONTACT, GITHUB, siteUrl } from "@getnyx/config";
+import { LEGAL, operatorName } from "../legal";
+const updated = LEGAL.updated;
+const terms = `${siteUrl("marketing", import.meta.env)}/terms`;
+const mail = `mailto:${CONTACT.email}`;
 ---
-<Page title="Privacy notice | GetNyx" description="What getnyx.io, the demo and the benchmark site collect, why, and for how long. No analytics cookies, no tracking." path="/privacy">
+<Page title="Privacy notice | GetNyx" description="What getnyx.io, the demo and the benchmark site collect, why, how long it is kept and who else sees it. No accounts, no analytics, no tracking cookies." path="/privacy">
   <div class="nx-container max-w-3xl py-14 nx-prose">
     <h1 class="nx-h1">Privacy notice</h1>
     <p class="text-muted">Last updated <time datetime={updated}>{updated}</time>.</p>
-    <p>This notice covers getnyx.io, demo.getnyx.io, benchmark.getnyx.io and api.getnyx.io, run by the maintainers of the Nyx project. Questions: <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>.</p>
-    <h2>The Nyx and Nyctos software</h2>
-    <p>The scanner and Nyctos run on your own machines. They do not send us your code, findings or usage data.</p>
-    <h2>What the websites collect</h2>
+
+    <p>
+      This notice explains what personal information getnyx.io, demo.getnyx.io, benchmark.getnyx.io and api.getnyx.io
+      (together, the "sites") collect, why, how long it is kept and who else sees it. The sites are run by {operatorName}
+      ("we", "us"), who decide how this information is used. Questions and requests: <a href={mail}>{CONTACT.email}</a>{LEGAL.address && <>, or by post to {LEGAL.address}</>}.
+    </p>
+
+    <h2 id="summary">The short version</h2>
     <ul>
-      <li><strong>No analytics and no tracking cookies.</strong> Your light or dark theme choice is kept in your browser's local storage and never sent to us.</li>
-      <li><strong>Hosting logs.</strong> The sites run on Cloudflare, which processes IP addresses and request details to serve pages and stop abuse, under its own privacy policy.</li>
-      <li><strong>Spam checks.</strong> Live demo scans use Cloudflare Turnstile, which inspects your browser to tell people from bots.</li>
-      <li><strong>Contact form.</strong> Your name, email, company, the number of repositories you selected and your message are stored so we can reply. We delete them within 12 months, or sooner if you ask.</li>
-      <li><strong>Demo scans.</strong> When live scans are on, we record which public repository and commit was scanned, when, and the result, and show recent scans on the demo page. To enforce rate limits we keep a keyed hash of your IP address for 24 hours; we do not store the address itself. A cookie on demo.getnyx.io remembers which scan you opened, for six hours.</li>
+      <li>There are no accounts, no analytics, no advertising and no tracking cookies.</li>
+      <li>We do not sell or share personal information, and we do not build profiles of visitors.</li>
+      <li>Cloudflare, which hosts the sites, sees your IP address. The request logs we can see are kept for up to 7 days.</li>
+      <li>The demo keeps a scrambled (keyed hash) form of your IP address for about a day at most, only to enforce rate limits.</li>
+      <li>Demo scans are public. The repository you scan and its results can be seen by anyone, but they are not linked to you.</li>
     </ul>
-    <h2>Who else sees it</h2>
-    <p>Cloudflare hosts the sites and data. Demo scans run on GitHub Actions in a public repository, so a scan's target, time and logs are public; nothing about you is passed to those jobs. We do not sell or share data with anyone else.</p>
-    <h2>Your choices</h2>
-    <p>Email us to see, correct or delete what we hold about you. If you are in the EU or UK you can also complain to your data protection authority.</p>
+
+    <h2 id="software">The Nyx and Nyctos software</h2>
+    <p>
+      Nyx and Nyctos run on your own machines. Neither sends your code, findings or usage data to us. Nyx keeps any feedback or
+      telemetry logs on your machine only. If you set Nyctos up to use a hosted AI model (for example Anthropic's API, Claude Code
+      or Codex), Nyctos sends prompts and code to that provider under your own agreement with them. We never receive that data and
+      are not responsible for how those providers handle it. Downloading the software from crates.io or GitHub is covered by those
+      services' own privacy policies.
+    </p>
+
+    <h2 id="collect">What the sites collect, and why</h2>
+
+    <h3>Request logs (all sites)</h3>
+    <p>
+      Cloudflare serves the sites. Like any web host, it processes your IP address, browser user agent, the pages you request,
+      timestamps and your approximate location, to deliver pages and to defend against attacks and abuse. On demo.getnyx.io and
+      api.getnyx.io we also use Cloudflare's Workers Logs, which record each request (address, method, status, timing and details
+      Cloudflare attaches to it) and any errors, so we can fix problems. Those logs are kept for up to 7 days. Our own code does
+      not write IP addresses to logs or to our database.
+    </p>
+
+    <h3>Bot check (demo)</h3>
+    <p>
+      Before a scan starts, the demo uses Cloudflare Turnstile to tell people from bots. Turnstile loads from Cloudflare and looks at
+      signals from your browser and device. When we confirm the result with Cloudflare we send it your IP address, as Cloudflare
+      recommends. We only get back a pass or fail, and we do not store it. Cloudflare's handling of this data is described in its
+      <a href="https://www.cloudflare.com/turnstile-privacy-policy/">Turnstile Privacy Addendum</a>.
+    </p>
+
+    <h3>Demo scans</h3>
+    <p>
+      When you start a scan we record the GitHub repository, the branch, tag or commit, the time, the scan's progress and its
+      results. The results include a copy of what Nyx reports, which can contain file names, code excerpts and file contents from
+      that repository. We do not record who asked for a scan: no name, account or IP address is stored with it.
+    </p>
+    <ul>
+      <li><strong>Public by design.</strong> Recent scans are listed on demo.getnyx.io, and anyone with a scan's link can open its results.</li>
+      <li><strong>Run on GitHub.</strong> Scans run as GitHub Actions jobs in the public <a href={GITHUB.benchmarks}>getnyx/benchmarks</a> repository, so the repository scanned, the commit, the time and the job logs are public on GitHub and kept for as long as GitHub keeps them. Nothing about you is passed to those jobs.</li>
+      <li><strong>How long.</strong> A scan's results stay viewable for about 30 days, or less if storage runs short. A short record of the scan (repository, commit, times and outcome) is kept for as long as the demo runs.</li>
+      <li><strong>Other people's information in a repository.</strong> Public repositories can contain names, email addresses or other personal information, for example in code or commit history. We only show what Nyx reports from code that is already public. If you want something removed, see <a href={`${terms}#takedowns`}>takedowns</a>.</li>
+    </ul>
+
+    <h3>Rate limits and duplicate requests (demo)</h3>
+    <p>
+      To stop any one visitor from using up the demo, we count scans per visitor. The count is stored under a keyed hash of your IP
+      address: a one-way scramble made with a secret key, so the address cannot be read back from it. We never store the address
+      itself. These counters are deleted within about a day. If your browser sends a duplicate-request key with a scan, we store a
+      hash of it together with the same keyed hash for 24 hours, so pressing Scan twice does not start two scans.
+    </p>
+
+    <h3 id="cookies">Cookies and browser storage</h3>
+    <ul>
+      <li><strong><code>nyx_demo_scan</code></strong> on demo.getnyx.io holds the random ID of the scan you opened, so the page can show it to you. It lasts six hours, cannot be read by page scripts and is not used for anything else.</li>
+      <li><strong><code>nx-theme</code></strong> is kept in your browser's local storage if you switch between light and dark themes. It never leaves your browser.</li>
+      <li>Cloudflare may set its own cookies needed for security and the Turnstile check. See Cloudflare's <a href="https://www.cloudflare.com/privacypolicy/">privacy policy</a>.</li>
+    </ul>
+    <p>All of these are needed for the sites to work as you asked. We use no advertising, analytics or cross-site tracking cookies, so there is nothing to opt in to or out of.</p>
+
+    <h3>Email and security reports</h3>
+    <p>
+      If you email us, we keep your address and message so we can reply and keep a record of the conversation, and delete them when
+      they are no longer needed for that or for any legal claim. Security reports sent through GitHub Security Advisories are handled
+      by GitHub under its own <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a>.
+    </p>
+
+    <h2 id="sharing">Who else sees it</h2>
+    <ul>
+      <li><strong>Cloudflare</strong> hosts the sites, stores the demo's data and runs the bot check.</li>
+      <li><strong>GitHub</strong> runs demo scans in public workflows and hosts the source code and security advisories.</li>
+      <li><strong>Our email provider</strong> stores messages you send us.</li>
+    </ul>
+    <p>
+      We do not sell personal information, share it for advertising, or give it to anyone else, except where the law requires it,
+      where it is needed to protect the sites, their users or others from harm or abuse, or to whoever takes over running the sites
+      (who would remain bound by this notice for information collected under it).
+    </p>
+    <p>
+      Cloudflare and GitHub may process information in the United States and other countries. Where EU or UK law applies, they use
+      recognised safeguards for those transfers, such as standard contractual clauses or the EU-US Data Privacy Framework.
+    </p>
+
+    <h2 id="legal-basis">Legal basis (EU and UK)</h2>
+    <p>
+      We rely on our legitimate interests in running the sites, keeping them secure and available, preventing abuse, and answering
+      messages you send us. The demo cookie and rate-limit hash are strictly necessary to provide the demo you ask for. We do not use
+      your information for automated decisions that have legal or similarly significant effects on you.
+    </p>
+
+    <h2 id="security">Security</h2>
+    <p>
+      We keep what we collect to a minimum, use HTTPS everywhere, keep secrets out of scan jobs and limit who can reach the stored
+      data. No system is perfectly secure, and we cannot guarantee that information will never be accessed, changed or lost.
+    </p>
+
+    <h2 id="rights">Your rights</h2>
+    <p>
+      Depending on where you live, you may have the right to ask what personal information we hold about you, to get a copy, and to
+      have it corrected or deleted, and to object to or restrict how we use it. California and other US state residents have the
+      right to know, correct and delete personal information, and to opt out of its sale or sharing. We do not sell or share it,
+      and we treat a Global Privacy Control signal as an opt-out anyway. We will not treat you differently for using any of these
+      rights.
+    </p>
+    <p>
+      To make a request, email <a href={mail}>{CONTACT.email}</a>. We may ask for information to confirm the request is yours, and we
+      answer within the time the law allows (usually one month, or 45 days in California). Because we hold so little, and nothing
+      under your name for the demo, we often will not be able to find anything that identifies you. If you are in the EU or UK you can
+      also complain to your data protection authority.
+    </p>
+
+    <h2 id="children">Children</h2>
+    <p>
+      The sites are for software developers and are not aimed at children. We do not knowingly collect personal information from
+      anyone under 16. If you believe a child has sent us personal information, tell us and we will delete it.
+    </p>
+
+    <h2 id="changes">Changes to this notice</h2>
+    <p>
+      If what the sites collect changes, we will update this notice and the date at the top before the change takes effect. Its full
+      history is public in the <a href={GITHUB.website}>getnyx/website</a> repository.
+    </p>
+
+    <h2 id="contact">Contact</h2>
+    <p><a href={mail}>{CONTACT.email}</a>{LEGAL.address && <><br />{operatorName}, {LEGAL.address}</>}</p>
   </div>
 </Page>
