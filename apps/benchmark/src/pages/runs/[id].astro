@@ -4,7 +4,7 @@ import ScannerTable from "../../components/ScannerTable.astro";
 import BreakdownTable from "../../components/BreakdownTable.astro";
 import CaseExplorer from "../../components/CaseExplorer";
 import { CopyButton, fmtRate, fmtSeconds, fmtBytes, fmtInt, fmtDate, shortSha } from "@getnyx/ui/react";
-import { githubRunUrl, CATEGORY_LABELS } from "@getnyx/benchmark-client";
+import { githubRunUrl, CATEGORY_LABELS, shortTitle } from "@getnyx/benchmark-client";
 import { allRuns, run as loadRun, provenance, fileHref, casesFile } from "../../lib/data";
 import { reproduceCommands } from "../../lib/reproduce";
 import { GITHUB, siteUrl } from "@getnyx/config";
@@ -34,10 +34,11 @@ const envRows: [string, unknown][] = [
 const nightly = run.channel === "nightly";
 const versionLabel = (s: (typeof run.scanners)[number]) =>
   nightly && s.id === "nyx" ? `master ${s.commit ? s.commit.slice(0, 7) : ""}`.trim() : s.version;
-const title = `${ds.title} ${nightly ? "nightly" : "stable"} run ${fmtDate(run.created_at)}: ${run.scanners.map((s) => s.name).join(", ")}`;
+const hhmm = run.created_at.slice(11, 16);
+const title = `${shortTitle(ds)}, ${nightly ? "nightly" : "stable"} run ${fmtDate(run.created_at)} ${hhmm} UTC`;
 const nyxScanner = run.scanners.find((s) => s.id === "nyx");
 const others = run.scanners.length - (nyxScanner ? 1 : 0);
-const description = `${ds.title}: ${nyxScanner ? `Nyx ${versionLabel(nyxScanner)}` : "Nyx"}${others ? ` and ${others} other open-source ${others === 1 ? "scanner" : "scanners"}` : ""} scored on ${fmtInt(ds.case_count)} cases, with breakdowns and steps to reproduce.`;
+const description = `${ds.title}: ${nyxScanner ? `Nyx ${versionLabel(nyxScanner)}` : "Nyx"}${others ? ` and ${others} other open-source ${others === 1 ? "scanner" : "scanners"}` : ""} scored on ${fmtInt(ds.case_count)} cases, with steps to reproduce.`;
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "Dataset",

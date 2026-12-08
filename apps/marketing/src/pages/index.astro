@@ -10,22 +10,35 @@ import { NYX, siteUrl } from "@getnyx/config";
 const bench = siteUrl("benchmark", import.meta.env);
 const demo = siteUrl("demo", import.meta.env);
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Nyx",
-  applicationCategory: "SecurityApplication",
-  operatingSystem: "Linux, macOS, Windows",
-  softwareVersion: NYX.version,
-  license: "https://spdx.org/licenses/GPL-3.0-or-later.html",
-  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-  url: "https://getnyx.io/",
-  downloadUrl: NYX.releases,
-};
----
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Nyx",
+    applicationCategory: "SecurityApplication",
+    operatingSystem: "Linux, macOS, Windows",
+    softwareVersion: NYX.version,
+    license: "https://spdx.org/licenses/GPL-3.0-or-later.html",
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    url: "https://getnyx.io/",
+    downloadUrl: NYX.releases,
+    codeRepository: "https://github.com/getnyx/nyx",
+    publisher: { "@id": "https://getnyx.io/#org" },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": "https://getnyx.io/#org",
+    name: "GetNyx",
+    url: "https://getnyx.io/",
+    logo: "https://getnyx.io/favicon-180.png",
+    sameAs: ["https://github.com/getnyx"],
+  },
+  { "@context": "https://schema.org", "@type": "WebSite", name: "GetNyx", url: "https://getnyx.io/" },
+];---
 <Page
   title="Nyx: a local-first security scanner"
-  description={`Nyx scans your repository for injection, SSRF, path traversal and other bugs by following untrusted input across files, and lets you triage in a local browser UI. ${NYX.license}, no account.`}
+  description={`Nyx is a local-first security scanner that follows untrusted input across files to find injection, SSRF and path traversal. ${NYX.license}, no account.`}
   path="/"
   jsonLd={jsonLd}
 >

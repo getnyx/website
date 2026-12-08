@@ -5,8 +5,9 @@ import { siteUrl } from "@getnyx/config";
 interface Props { title: string; description: string; path: string; noindex?: boolean }
 const { path, ...rest } = Astro.props;
 const base = siteUrl("demo", import.meta.env);
+const marketing = siteUrl("marketing", import.meta.env);
 const canonical = base + (path === "/" ? "/" : path.replace(/\/$/, ""));
 ---
-<Layout {...rest} canonical={canonical} current="Demo" siteName="Nyx demo">
+<Layout {...rest} canonical={canonical} image={`${marketing}/og/default.png`} current="Demo" siteName="Nyx demo">
   <slot />
 </Layout>

@@ -6,7 +6,7 @@ const method = await getEntry("methodology", "methodology");
 if (!method) throw new Error("METHODOLOGY.md missing: run pnpm sync:benchmarks");
 const { Content } = await render(method);
 ---
-<Page title="Benchmark methodology: how Nyx and the other scanners are scored" description="How datasets, scanner builds and rules are pinned, how findings are matched to test cases, how precision, recall and false-positive rate are computed, and known limitations." path="/methodology">
+<Page title="Nyx benchmark methodology: how scanners are scored" description="How datasets and scanner versions are pinned, how findings are matched to test cases, how precision, recall and F1 are computed, and the known limits." path="/methodology">
   <article class="nx-container py-10">
     <nav aria-label="Breadcrumb" class="text-muted text-sm"><a class="nx-link" href="/">Benchmarks</a></nav>
     <h1 class="nx-h1 mt-3">Methodology</h1>

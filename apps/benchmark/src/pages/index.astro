@@ -29,7 +29,7 @@ const jsonLd = {
   dataset: datasets.map((d) => ({ "@type": "Dataset", name: d.title, url: `${siteUrl("benchmark", import.meta.env)}/datasets/${d.id}` })),
 };
 ---
-<Page title="Nyx benchmarks: Nyx and other open-source SAST scanners on the same datasets" description={`Precision, recall, F1, scan time and memory for Nyx and ${count} open-source SAST scanners on OWASP Benchmark, BenchProctor, Juliet, Snyk VulnBench and more.`} path="/" jsonLd={jsonLd}>
+<Page title="Nyx benchmarks: open-source SAST scanners compared" description={`Precision, recall, F1, scan time and memory for Nyx and ${count} open-source SAST scanners on OWASP Benchmark, BenchProctor, Juliet, Snyk VulnBench and more.`} path="/" jsonLd={jsonLd}>
   <section class="nx-container pt-10 pb-8">
     <h1 class="nx-h1">Benchmarks</h1>
     {s.datasets.length > 0 && (
