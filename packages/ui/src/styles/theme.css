@@ -452,9 +452,9 @@
   /* Results matrix: scanners down, datasets across. The scanner column stays put
      while the rest scrolls sideways on a phone. */
   .nx-matrix th,
-  .nx-matrix td { padding: 0.6rem 0.6rem; }
+  .nx-matrix td { padding: 0.6rem 0.55rem; }
   .nx-matrix thead th { text-transform: none; letter-spacing: 0; font-size: 0.8125rem; vertical-align: bottom; white-space: normal; min-width: 4.25rem; max-width: 6.5rem; line-height: 1.3; }
-  .nx-matrix thead th.num { white-space: normal; overflow-wrap: break-word; hyphens: manual; }
+  .nx-matrix thead th.num { white-space: normal; }
   .nx-matrix thead th a { color: inherit; text-decoration: none; }
   .nx-matrix thead th a:hover { text-decoration: underline; }
   .nx-matrix .nx-matrix-group th,
