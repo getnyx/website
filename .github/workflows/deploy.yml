@@ -40,12 +40,15 @@ jobs:
       TARGET_ENV: ${{ inputs.environment }}
       APPS: ${{ inputs.apps }}
       # Public build-time settings come from the environment's variables, so a
-      # preview build links to preview URLs.
-      PUBLIC_MARKETING_URL: ${{ vars.PUBLIC_MARKETING_URL }}
-      PUBLIC_BENCHMARK_URL: ${{ vars.PUBLIC_BENCHMARK_URL }}
-      PUBLIC_DEMO_URL: ${{ vars.PUBLIC_DEMO_URL }}
-      PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
-      PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
+      # preview build links to preview URLs. Production falls back to the live
+      # addresses when a variable is unset.
+      PUBLIC_MARKETING_URL: ${{ vars.PUBLIC_MARKETING_URL || (inputs.environment == 'production' && 'https://getnyx.io' || '') }}
+      PUBLIC_BENCHMARK_URL: ${{ vars.PUBLIC_BENCHMARK_URL || (inputs.environment == 'production' && 'https://benchmark.getnyx.io' || '') }}
+      PUBLIC_DEMO_URL: ${{ vars.PUBLIC_DEMO_URL || (inputs.environment == 'production' && 'https://demo.getnyx.io' || '') }}
+      PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL || (inputs.environment == 'production' && 'https://api.getnyx.io' || '') }}
+      PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY || (inputs.environment == 'production' && '0x4AAAAAAGlQcfAmdGOlvNX8' || '') }}
+      # Not a secret: the Cloudflare account that holds getnyx.io.
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || '4c561c826cbcce46c17086654ec3a5aa' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,7 +78,7 @@ jobs:
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/api
           command: d1 migrations apply DB --remote --env ${{ inputs.environment }}
       - name: Deploy API
@@ -83,7 +86,7 @@ jobs:
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/api
           command: deploy --env ${{ inputs.environment }}
       - name: Deploy marketing
@@ -91,7 +94,7 @@ jobs:
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/marketing
           command: deploy --env ${{ inputs.environment }}
       - name: Deploy benchmark
@@ -99,7 +102,7 @@ jobs:
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/benchmark
           command: deploy --env ${{ inputs.environment }}
       - name: Deploy demo
@@ -107,6 +110,6 @@ jobs:
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps/demo
           command: deploy --env ${{ inputs.environment }}
