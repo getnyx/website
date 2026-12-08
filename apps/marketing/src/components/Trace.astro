@@ -1,0 +1,285 @@
+---
+/**
+ * The home page's picture of what Nyx does: one tainted value followed from a
+ * request handler, across a file boundary, into a file read. Drawn in HTML so
+ * it stays sharp, reads as text to a screen reader and needs no image.
+ */
+type Row = { ln: number; code: string; on?: boolean; step?: number; sink?: boolean; note?: string };
+type File = { path: string; rows: Row[] };
+
+// Tokens wrapped in [[...]] carry the tainted value; {{...}} is the sink.
+const files: File[] = [
+  {
+    path: "routes/files.js",
+    rows: [
+      { ln: 10, code: `router.get("/download", async (req, res) => {` },
+      { ln: 11, code: `  const name = [[req.query.file]];`, on: true, step: 1, note: "Source: a query parameter" },
+      { ln: 12, code: `  res.send(await readUpload([[name]]));`, on: true, step: 2, note: "Passed to another file" },
+      { ln: 13, code: `});` },
+    ],
+  },
+  {
+    path: "lib/uploads.js",
+    rows: [
+      { ln: 3, code: `export async function readUpload([[name]]) {`, on: true },
+      { ln: 4, code: `  const file = path.join(UPLOAD_DIR, [[name]]);`, on: true, step: 3, note: "Nothing strips ../" },
+      { ln: 5, code: `  return {{fs.readFile}}([[file]], "utf8");`, on: true, step: 4, sink: true, note: "Sink: reads any file" },
+      { ln: 6, code: `}` },
+    ],
+  },
+];
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const paint = (s: string) =>
+  esc(s)
+    .replace(/\[\[(.+?)\]\]/g, '<mark class="t">$1</mark>')
+    .replace(/\{\{(.+?)\}\}/g, '<mark class="s">$1</mark>');
+
+// Rows on the path, in order, so each segment of the rail can draw in turn.
+let order = 0;
+const first = (fi: number, ri: number) => fi === 0 && ri === files[0]!.rows.findIndex((r) => r.on);
+const last = (fi: number, ri: number) => fi === files.length - 1 && files[fi]!.rows[ri]!.sink;
+---
+<figure class="trace" aria-label="Example: a query parameter in routes/files.js reaches fs.readFile in lib/uploads.js through four steps. Nyx reports it as a high-severity path traversal.">
+  <div class="trace-body" aria-hidden="true">
+    {files.map((f, fi) => (
+      <>
+        {fi > 0 && (
+          <div class="row bridge" style={`--i:${order++}`}>
+            <span class="rail on" />
+            <span class="bridge-text">into {f.path}</span>
+          </div>
+        )}
+        <div class="file">
+          <div class="file-head">{f.path}</div>
+          {f.rows.map((r, ri) => (
+            <div class:list={["row", { on: r.on, sink: r.sink }]} style={r.on ? `--i:${order++}` : undefined}>
+              <span class:list={["rail", { on: r.on, top: first(fi, ri), end: last(fi, ri) }]}>
+                {r.step && <span class="step">{r.step}</span>}
+              </span>
+              <span class="ln">{r.ln}</span>
+              <code class="code" set:html={paint(r.code)} />
+              {r.note && <span class="note">{r.note}</span>}
+            </div>
+          ))}
+        </div>
+      </>
+    ))}
+    <div class="verdict" style={`--i:${order++}`}>
+      <span class="sev">High</span>
+      <span>Path traversal from a query parameter to <code>fs.readFile</code></span>
+      <span class="meta">2 files · 4 steps</span>
+    </div>
+  </div>
+</figure>
+
+<style>
+  .trace {
+    --night: #0f0e0b;
+    --night-2: #17150f;
+    --night-line: #2c2820;
+    --ink: #e9e5da;
+    --ink-2: #a49b8c;
+    --ink-3: #6f675a;
+    --taint: #98b8a3;
+    --taint-soft: rgba(152, 184, 163, 0.14);
+    --sink: #e08a7f;
+    --sink-soft: rgba(224, 138, 127, 0.16);
+    margin: 0;
+    color: var(--ink);
+    font-size: 0.8125rem;
+  }
+  .trace-body {
+    display: grid;
+  }
+  .file {
+    border: 1px solid var(--night-line);
+    border-radius: 10px;
+    background: var(--night-2);
+    padding-bottom: 0.4rem;
+    overflow: hidden;
+  }
+  .file-head {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--ink-2);
+    padding: 0.55rem 0.9rem 0.45rem 2.6rem;
+    border-bottom: 1px solid var(--night-line);
+    margin-bottom: 0.35rem;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 2rem 2rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.5rem;
+    min-height: 1.85rem;
+    padding-right: 0.75rem;
+  }
+  .row .note {
+    grid-column: 3;
+    font-size: 0.75rem;
+    color: var(--taint);
+    padding-bottom: 0.3rem;
+  }
+  .row.sink .note {
+    color: var(--sink);
+  }
+  .ln {
+    font-family: var(--font-mono);
+    color: var(--ink-3);
+    text-align: right;
+    font-size: 0.75rem;
+  }
+  .code {
+    font-family: var(--font-mono);
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--ink-2);
+    background: none;
+    padding: 0;
+  }
+  .row.on .code {
+    color: var(--ink);
+  }
+  .code :global(mark) {
+    color: inherit;
+    border-radius: 3px;
+    padding: 0 2px;
+  }
+  .code :global(mark.t) {
+    background: var(--taint-soft);
+    box-shadow: inset 0 -1.5px 0 var(--taint);
+  }
+  .code :global(mark.s) {
+    background: var(--sink-soft);
+    box-shadow: inset 0 -1.5px 0 var(--sink);
+  }
+
+  /* The rail: one vertical line through every row on the path, crossing the
+     gap between the two files, with a numbered stop at each step. */
+  .rail {
+    position: relative;
+    align-self: stretch;
+    justify-self: center;
+    width: 2px;
+  }
+  .rail.on::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--taint);
+    transform-origin: top;
+  }
+  .rail.top::before {
+    top: 0.92rem;
+  }
+  .rail.end::before {
+    bottom: auto;
+    height: 0.92rem;
+    background: linear-gradient(var(--taint), var(--sink));
+  }
+  .step {
+    position: absolute;
+    top: 0.92rem;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    width: 1.3rem;
+    height: 1.3rem;
+    border-radius: 999px;
+    background: var(--night);
+    border: 1.5px solid var(--taint);
+    color: var(--taint);
+    font-size: 0.6875rem;
+    font-weight: 650;
+    z-index: 1;
+  }
+  .row.sink .step {
+    border-color: var(--sink);
+    color: var(--night);
+    background: var(--sink);
+  }
+  .bridge {
+    min-height: 2.6rem;
+  }
+  .bridge-text {
+    grid-column: 2 / 4;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--taint);
+  }
+  .verdict {
+    margin-top: 0.9rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.75rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--night-line);
+    border-left: 3px solid var(--sink);
+    border-radius: 10px;
+    background: var(--night-2);
+    color: var(--ink);
+    font-size: 0.875rem;
+  }
+  .verdict code {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    background: none;
+    padding: 0;
+    color: var(--ink);
+  }
+  .sev {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--sink);
+  }
+  .meta {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+
+  @media (min-width: 640px) {
+    .row {
+      grid-template-columns: 2rem 2rem minmax(0, 1fr) auto;
+    }
+    .row .note {
+      grid-column: 4;
+      padding: 0;
+      white-space: nowrap;
+    }
+    .trace {
+      font-size: 0.875rem;
+    }
+  }
+
+  /* Draw the path in order once, top to bottom. */
+  @media (prefers-reduced-motion: no-preference) {
+    .rail.on::before {
+      animation: nx-draw 0.32s ease-out both;
+      animation-delay: calc(0.35s + var(--i, 0) * 0.16s);
+    }
+    .row.on .step,
+    .row.on .note,
+    .row.on :global(mark),
+    .verdict {
+      animation: nx-fade 0.4s ease-out both;
+      animation-delay: calc(0.45s + var(--i, 0) * 0.16s);
+    }
+  }
+  @keyframes nx-draw {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes nx-fade {
+    from {
+      opacity: 0;
+    }
+  }
+</style>
