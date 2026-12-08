@@ -8,7 +8,8 @@ const { Content } = await render(method);
 ---
 <Page title="Benchmark methodology: how Nyx and the other scanners are scored" description="How datasets, scanner builds and rules are pinned, how findings are matched to test cases, how precision, recall and false-positive rate are computed, and known limitations." path="/methodology">
   <article class="nx-container py-10">
-    <h1 class="nx-h1">Methodology</h1>
+    <nav aria-label="Breadcrumb" class="text-muted text-sm"><a class="nx-link" href="/">Benchmarks</a></nav>
+    <h1 class="nx-h1 mt-3">Methodology</h1>
 
     <div class="nx-prose mt-8 max-w-3xl"><Content /></div>
     <p class="text-muted mt-10 text-sm"><a class="nx-link" href={`${GITHUB.benchmarks}/blob/main/METHODOLOGY.md`}>Edit on GitHub</a></p>

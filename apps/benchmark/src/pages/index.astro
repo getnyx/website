@@ -12,7 +12,8 @@ const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eig
 const count = words[others] ?? String(others);
 const s = standing(idx);
 const who = s.channel === "nightly" ? "Nyx nightly" : "Nyx";
-const newest = idx.runs.reduce((a, r) => (r.created_at > a ? r.created_at : a), "");
+const newestRun = idx.runs.reduce((a, r) => (r.created_at > a.created_at ? r : a), idx.runs[0]!);
+const newest = newestRun.created_at;
 const rows = datasets.map((d) => {
   const r = loadRun(d.runs[0]!.run_id);
   return { ...d, ds: r.dataset };
@@ -38,7 +39,7 @@ const jsonLd = {
       </p>
     )}
     <p class="mt-3 text-sm text-muted">
-      Last run {fmtDate(newest)} · <a class="nx-link" href="/methodology">Methodology</a> · <a class="nx-link" href="/reproduce">Reproduce</a>
+      <a class="nx-link" href={`/runs/${newestRun.run_id}`}>Last run {fmtDate(newest)}</a> · <a class="nx-link" href="/runs">All runs</a> · <a class="nx-link" href="/methodology">Methodology</a> · <a class="nx-link" href="/reproduce">Reproduce</a>
     </p>
   </section>
 

@@ -2,42 +2,49 @@
 import Page from "../../layouts/Page.astro";
 import { allRuns } from "../../lib/data";
 import { fmtDate, fmtRate, fmtInt } from "@getnyx/ui/react";
+import { shortTitle } from "@getnyx/benchmark-client";
 const runs = allRuns();
-const scannerNames = [...new Set(runs.flatMap((r) => r.scanners.map((s) => s.name)))];
 ---
 <Page title="All Nyx benchmark runs" description="Every published benchmark run, newest first, with the F1 score of each scanner and links to full results and raw data." path="/runs">
   <section class="nx-container py-10">
-    <h1 class="nx-h1">All runs</h1>
+    <nav aria-label="Breadcrumb" class="text-muted text-sm"><a class="nx-link" href="/">Benchmarks</a></nav>
+    <h1 class="nx-h1 mt-3">All runs</h1>
     <p class="text-muted mt-2 text-sm">Newest first · <a class="nx-link" href="/data/index.json">JSON</a></p>
     <div class="nx-table-wrap mt-6">
-      <table class="nx-table nx-table-stack">
-        <caption class="sr-only">F1 of each scanner per run.</caption>
+      <table class="nx-table nx-table-stack runs">
+        <caption class="sr-only">Nyx F1 and the best other scanner's F1 per run.</caption>
         <thead>
           <tr>
-            <th scope="col">Dataset</th>
+            <th scope="col">Run</th>
             <th scope="col">Date</th>
             <th scope="col">Channel</th>
             <th scope="col" class="num">Cases</th>
-            {scannerNames.map((n) => <th scope="col" class="num">{n} F1</th>)}
-            <th scope="col">Run</th>
+            <th scope="col" class="num">Nyx F1</th>
+            <th scope="col">Best other F1</th>
           </tr>
         </thead>
         <tbody>
-          {runs.map((r) => (
-            <tr>
-              <th scope="row">{r.dataset.title}{r.dataset.first_party && <span class="nx-badge ml-2">first-party</span>}</th>
-              <td data-label="Date">{fmtDate(r.created_at)}</td>
-              <td data-label="Channel">{r.channel}</td>
-              <td data-label="Cases" class="num">{fmtInt(r.dataset.case_count)}</td>
-              {scannerNames.map((n) => {
-                const s = r.scanners.find((x) => x.name === n);
-                return <td data-label={`${n} F1`} data-empty={s ? undefined : ""} class="num">{s ? (s.status === "failed" ? "failed" : fmtRate(s.metrics.f1)) : <span class="text-subtle" aria-label="not run">–</span>}</td>;
-              })}
-              <td data-label="Run"><a class="nx-link font-mono text-xs break-all" href={`/runs/${r.run_id}`}>{r.run_id}</a></td>
-            </tr>
-          ))}
+          {runs.map((r) => {
+            const nyx = r.scanners.find((x) => x.id === "nyx");
+            const best = r.scanners.filter((x) => x.id !== "nyx" && x.status !== "failed").sort((a, b) => (b.metrics.f1 ?? -1) - (a.metrics.f1 ?? -1))[0];
+            return (
+              <tr>
+                <th scope="row"><a class="nx-link" href={`/runs/${r.run_id}`}>{shortTitle(r.dataset)}</a></th>
+                <td data-label="Date">{fmtDate(r.created_at)}</td>
+                <td data-label="Channel">{r.channel}</td>
+                <td data-label="Cases" class="num">{fmtInt(r.dataset.case_count)}</td>
+                <td data-label="Nyx F1" class="num">{nyx ? (nyx.status === "failed" ? "failed" : fmtRate(nyx.metrics.f1)) : "–"}</td>
+                <td data-label="Best other F1">{best ? <><span class="tabular-nums">{fmtRate(best.metrics.f1)}</span> <span class="text-muted">{best.name}</span></> : "–"}</td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
   </section>
 </Page>
+<style>
+  @media (min-width: 640px) {
+    .runs th, .runs td { white-space: nowrap; }
+  }
+</style>

@@ -15,22 +15,8 @@ const { path, ...rest } = Astro.props;
 const base = siteUrl("benchmark", import.meta.env);
 const marketing = siteUrl("marketing", import.meta.env);
 const canonical = base + (path === "/" ? "/" : path.replace(/\/$/, ""));
-const links = [
-  { href: "/", label: "Results" },
-  { href: "/runs", label: "Runs" },
-  { href: "/methodology", label: "Methodology" },
-  { href: "/reproduce", label: "Reproduce" },
-];
-const here = path === "/" ? "/" : "/" + path.split("/")[1];
 ---
 <Layout {...rest} canonical={canonical} image={`${marketing}/og/default.png`} current="Benchmarks" siteName="Nyx benchmarks">
-  <nav aria-label="Benchmarks" class="border-b border-line bg-bg-2">
-    <ul class="nx-container flex gap-1 overflow-x-auto py-1.5">
-      {links.map((l) => (
-        <li><a href={l.href} aria-current={here === l.href ? "page" : undefined} class:list={["nx-nav-link", here === l.href && "is-current"]}>{l.label}</a></li>
-      ))}
-    </ul>
-  </nav>
   <slot />
   {/* Full tables start open, so they are in the page for crawlers and without
       JavaScript; on phones they fold away behind their summary. */}
