@@ -12,8 +12,7 @@ const marketing = siteUrl("marketing", import.meta.env);
   <div class="nx-container max-w-4xl py-12" data-demo data-api={api}>
     <h1 class="nx-h1">Scan a public GitHub repository</h1>
     <p class="mt-3 max-w-2xl text-fg-2">
-      Nyx runs on the repository in a GitHub Actions job, then the results open in the same interface
-      <code>nyx serve</code> gives you locally. Nothing is changed in the repository, and the copy here is read-only.
+      Nyx scans it in GitHub Actions and the results open in <code>nyx serve</code>, read-only.
     </p>
 
     <form class="nx-card mt-8 grid gap-4" data-form novalidate>
@@ -33,7 +32,7 @@ const marketing = siteUrl("marketing", import.meta.env);
         <span class="nx-hint" data-limits>Public repositories only. Nyx {NYX.version}.</span>
       </div>
       <p class="text-xs text-muted">
-        By starting a scan you agree to the <a class="nx-link" href={`${marketing}/terms`}>terms of use</a>. The repository, its results and the scan's logs are public. See the <a class="nx-link" href={`${marketing}/privacy`}>privacy notice</a>.
+        Scans and their results are public. By scanning you agree to the <a class="nx-link" href={`${marketing}/terms`}>terms of use</a>. <a class="nx-link" href={`${marketing}/privacy`}>Privacy notice</a>
       </p>
       <p class="hidden rounded border border-line bg-bg-2 px-3 py-2 text-sm text-fg-2" data-notice role="status"></p>
     </form>
@@ -50,7 +49,7 @@ const marketing = siteUrl("marketing", import.meta.env);
 
     <section class="mt-12">
       <h2 class="nx-h2">Recent scans</h2>
-      <p class="mt-1 text-sm text-muted">The latest finished scan of each repository. Opening one starts its Nyx.</p>
+      <p class="mt-1 text-sm text-muted">Latest finished scan per repository.</p>
       <div class="nx-table-wrap mt-4">
         <table class="nx-table">
           <thead>
@@ -65,14 +64,14 @@ const marketing = siteUrl("marketing", import.meta.env);
       <div>
         <h2 class="font-semibold text-fg">What happens</h2>
         <ol class="mt-2 list-decimal space-y-1 pl-5">
-          <li>The API checks the repository is public and under the size limit, and pins the commit.</li>
-          <li>A job in <a class="nx-link" href={`${GITHUB.benchmarks}/blob/main/.github/workflows/demo-scan.yml`}>getnyx/benchmarks</a> downloads that commit and runs a deep Nyx scan on it, with dynamic verification off.</li>
-          <li>Nyx's state from that run is loaded into a fresh <code>nyx serve</code>, which you browse here.</li>
+          <li>We check the repo is public and small enough, and pin the commit.</li>
+          <li>A job in <a class="nx-link" href={`${GITHUB.benchmarks}/blob/main/.github/workflows/demo-scan.yml`}>getnyx/benchmarks</a> scans it with Nyx.</li>
+          <li>The results load into a fresh <code>nyx serve</code>.</li>
         </ol>
       </div>
       <div>
         <h2 class="font-semibold text-fg">Run it yourself</h2>
-        <p class="mt-2">The demo can't triage or rescan. On your own machine you can:</p>
+        <p class="mt-2">To triage or rescan, run it locally:</p>
         <pre class="nx-code mt-2 px-3 py-2 text-xs">{NYX.install}
 nyx serve path/to/repo</pre>
         <p class="mt-2"><a class="nx-link" href={`${marketing}/docs/nyx/serve`}>nyx serve documentation</a></p>

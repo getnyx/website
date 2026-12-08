@@ -23,17 +23,17 @@ const noTrend = histories.every(({ series }) => Math.max(0, ...[...series.values
   <section class="nx-container py-10">
     <nav aria-label="Breadcrumb" class="text-muted text-sm"><a class="nx-link" href="/">Benchmarks</a></nav>
     <h1 class="nx-h1 mt-3">{ds.title}</h1>
-    {ds.first_party && <p class="mt-2"><span class="nx-badge">first-party dataset</span> Maintained in the Nyx repository; shown for regression tracking.</p>}
+    {ds.first_party && <p class="mt-2"><span class="nx-badge">first-party dataset</span> Built in the Nyx repository to catch regressions.</p>}
     <p class="text-fg-2 mt-4 max-w-3xl">{ds.description}</p>
     <p class="text-muted mt-2 text-sm">Source: <a class="nx-link break-all" href={ds.upstream}>{ds.upstream}</a>. Licence: {ds.license}.</p>
 
     <h2 class="nx-h2 mt-10">Current results</h2>
-    <p class="text-muted mt-1 text-sm max-w-3xl">Every scanner from the newest stable run, with Nyx's newest nightly build from the main branch alongside.</p>
+    <p class="text-muted mt-1 text-sm max-w-3xl">Newest stable run, plus the latest Nyx nightly.</p>
     {board ? <div class="mt-4"><Board board={board} /></div> : <p class="text-fg-2 mt-3">No results on this dataset yet.</p>}
     {newest.label && <p class="nx-hint mt-2">{newest.label}</p>}
 
     <h2 class="nx-h2 mt-10">History</h2>
-    {noTrend && <p class="text-fg-2 mt-2">No scanner has runs on two different days yet, so there is no trend to show. Later runs will be plotted here.</p>}
+    {noTrend && <p class="text-fg-2 mt-2">No trend yet: every run so far is from a single day.</p>}
     {!noTrend && histories.map(({ channel, series }) => {
       const list = [...series.entries()];
       const points = Math.max(0, ...list.map(([, pts]) => days(pts)));
@@ -41,7 +41,7 @@ const noTrend = histories.every(({ series }) => Math.max(0, ...[...series.values
         <section class="mt-4" aria-label={`${channel} history`}>
           <h3 class="text-lg font-semibold capitalize">{channel}</h3>
           {points < 2 ? (
-            <p class="text-fg-2 mt-1">All {channel} runs so far are from one day, so there is no trend to show yet.</p>
+            <p class="text-fg-2 mt-1">No trend yet: every {channel} run is from a single day.</p>
           ) : (
             <div class="mt-3 max-w-3xl">
               <LineChart title={`F1 over ${channel} runs on ${ds.title}`} yLabel="F1" series={list.map(([name, pts]) => ({ name, points: pts.map((p) => ({ x: `${fmtDate(p.created_at)} (${p.version})`, y: p.value })) }))} />

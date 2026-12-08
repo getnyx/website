@@ -242,7 +242,7 @@ export default function Board({
         </p>
       )}
       {!nightlyNyx && (
-        <p className="nx-hint mt-2">No nightly run on this dataset yet.</p>
+        <p className="nx-hint mt-2">No nightly run yet.</p>
       )}
     </div>
   );

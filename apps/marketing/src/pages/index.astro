@@ -34,15 +34,15 @@ const jsonLd = {
       <div class="hero-copy">
         <h1 class="hero-title">Follow the input.<br />Find the bug.</h1>
         <p class="hero-lead">
-          Nyx is a security scanner that runs on your machine. It traces untrusted input through functions and files until it reaches a query,
-          a file read or a shell, and shows you every step it took to get there.
+          A security scanner that runs on your machine. Nyx traces untrusted input across functions and files to the line where it does
+          damage, and shows every step.
         </p>
         <div class="mt-7 flex flex-wrap gap-2">
           <a class="hero-btn hero-btn-primary" href="/download">Install Nyx</a>
           <a class="hero-btn" href={demo}>Try it on a GitHub repo</a>
         </div>
         <p class="hero-cmd"><span aria-hidden="true">$ </span>cargo binstall {NYX.crate} &amp;&amp; nyx scan .</p>
-        <p class="hero-small">{NYX.license}. No cloud, no account, nothing leaves your machine.</p>
+        <p class="hero-small">{NYX.license}. No cloud, no account.</p>
       </div>
       <Trace />
     </div>
@@ -52,24 +52,23 @@ const jsonLd = {
     <div class="max-w-2xl">
       <h2 class="home-h2">What it finds</h2>
       <p class="mt-3 text-fg-2">
-        Most scanners match risky calls one file at a time. Nyx builds a model of how values move through the whole repository, so it can tell
-        a query built from a request apart from one built from a constant.
+        Nyx models how values move through the whole repository, not one file at a time.
       </p>
     </div>
     <ul class="finds mt-10">
       <li>
         <h3>Injection across files</h3>
-        <p>A handler passes a search term to a database helper in another file. Nyx follows the value into the query and shows each step.</p>
+        <p>A search term reaches a query in another file. Nyx shows each hop.</p>
         <pre><code>db.query(`... WHERE name = '{"${"}<mark>term</mark>{"}"}'`)</code></pre>
       </li>
       <li>
         <h3>Missing ownership checks</h3>
-        <p>A handler updates a record by id. Nyx flags paths where it finds no check that the signed-in user may edit it.</p>
+        <p>A record updated by id with no check that the user may edit it.</p>
         <pre><code>Post.update(<mark>req.params.id</mark>, req.body)</code></pre>
       </li>
       <li>
         <h3>Resource mistakes</h3>
-        <p>An error branch closes a file and then falls through to cleanup that closes it again.</p>
+        <p>A file closed twice when an error branch falls through to cleanup.</p>
         <pre><code>if (err) fclose(f);
 <mark>fclose(f);</mark></code></pre>
       </li>
@@ -86,8 +85,7 @@ const jsonLd = {
         <div>
           <h2 class="home-h2">Triage in your browser</h2>
           <p class="mt-3 text-fg-2">
-            <code>nyx serve</code> opens a review UI on <code>127.0.0.1</code>. Each finding shows the path from source to sink, and what you mark
-            as fixed or accepted is kept between scans.
+            <code>nyx serve</code> opens a review UI on <code>127.0.0.1</code>. Every finding shows its path, and triage is kept between scans.
           </p>
         </div>
         <p class="text-sm text-muted lg:text-right"><a class="nx-link" href={demo}>Open the same UI on a real repository</a></p>
@@ -108,10 +106,10 @@ const jsonLd = {
   <section class="nx-container py-16">
     <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
       <h2 class="home-h2">Measured in the open</h2>
-      <a class="nx-link text-sm" href={bench}>Every result, case and run on the benchmark site</a>
+      <a class="nx-link text-sm" href={bench}>All results</a>
     </div>
     <p class="mt-3 max-w-2xl text-fg-2">
-      Nyx runs nightly against public vulnerability datasets next to other open-source scanners, with the same pinned cases and the same scoring.
+      Nyx runs nightly on public vulnerability datasets, scored the same way as other open-source scanners.
     </p>
     <div class="mt-8">
       <Standing index={benchmarkIndex} bench={bench} />
@@ -121,7 +119,7 @@ const jsonLd = {
   <section class="nx-container border-t border-line py-16">
     <h2 class="home-h2">Run it</h2>
     <p class="mt-3 max-w-2xl text-fg-2">
-      One binary for Linux, macOS and Windows. Prebuilt downloads and checksums are on the <a class="nx-link" href="/download">download page</a>.
+      One binary for Linux, macOS and Windows. <a class="nx-link" href="/download">Downloads</a>
     </p>
     <div class="mt-8 grid gap-4 lg:grid-cols-3">
       <CodeSnippet title="Terminal" code={`cargo binstall ${NYX.crate}\nnyx scan .`} />
@@ -138,17 +136,14 @@ const jsonLd = {
     <div>
       <h2 class="home-h2">Nyctos</h2>
       <p class="mt-3 text-fg-2">
-        A second, much younger tool. Nyctos runs Nyx over a repository, then probes a development copy of the app you point it at, and keeps a
-        finding only when it has a request and response to show for it. Version {NYCTOS.version}; expect rough edges.
+        Runs Nyx, then probes a dev copy of your app and keeps only the findings it can prove with a real request. Version {NYCTOS.version}, early.
       </p>
       <p class="mt-3"><a class="nx-link" href="/nyctos">More about Nyctos</a></p>
     </div>
     <div>
       <h2 class="home-h2">Open source</h2>
       <p class="mt-3 text-fg-2">
-        Nyx is {NYX.license}. The scanner, the <a class="nx-link" href={GITHUB.benchmarks}>benchmark harness</a> and
-        <a class="nx-link" href={GITHUB.website}>this site</a> are on GitHub. Issues and pull requests are welcome at
-        <a class="nx-link" href={GITHUB.nyx}>getnyx/nyx</a>.
+        {NYX.license}. The scanner (<a class="nx-link" href={GITHUB.nyx}>getnyx/nyx</a>), the <a class="nx-link" href={GITHUB.benchmarks}>benchmark harness</a> and <a class="nx-link" href={GITHUB.website}>this site</a> are all on GitHub.
       </p>
     </div>
   </section>

@@ -18,9 +18,7 @@ const own = `python3 -m nyxbench run --dataset owasp-java --dataset-root .work/d
   <article class="nx-container py-10">
     <h1 class="nx-h1">Reproduce the results</h1>
     <p class="text-fg-2 mt-4 max-w-3xl">
-      The harness, dataset pins, scanner pins and scoring code are all in <a class="nx-link" href={GITHUB.benchmarks}>getnyx/benchmarks</a>.
-      It needs Linux x86_64, Python 3.11 or newer and git, and uses only the Python standard library.
-      Every run page also lists the exact commands for that run, including the harness commit it used.
+      Everything is in <a class="nx-link" href={GITHUB.benchmarks}>getnyx/benchmarks</a>. Needs Linux x86_64, Python 3.11+ and git. Each run page lists its exact commands.
     </p>
 
     <h2 class="nx-h2 mt-10">On your machine</h2>
@@ -28,24 +26,23 @@ const own = `python3 -m nyxbench run --dataset owasp-java --dataset-root .work/d
       <pre class="nx-code overflow-x-auto p-4 text-sm"><code>{local}</code></pre>
       <div class="absolute top-2 right-2"><CopyButton client:visible text={local} /></div>
     </div>
-    <p class="text-fg-2 mt-3 max-w-3xl">Scanners are downloaded from their upstream release pages and checked against the SHA-256 digests in <code class="nx-code">manifests/scanners.json</code>. Accuracy should match the published run exactly for the same pins; scan times depend on your hardware.</p>
+    <p class="text-fg-2 mt-3 max-w-3xl">Scanners are checked against the digests in <code class="nx-code">manifests/scanners.json</code>. Accuracy should match exactly; timings won't.</p>
 
     <h2 class="nx-h2 mt-10">Test your own Nyx build</h2>
     <div class="relative mt-4 max-w-4xl">
       <pre class="nx-code overflow-x-auto p-4 text-sm"><code>{own}</code></pre>
       <div class="absolute top-2 right-2"><CopyButton client:visible text={own} /></div>
     </div>
-    <p class="text-fg-2 mt-3 max-w-3xl">Runs that use a local build are labelled <code class="nx-code">local-override</code> and are never published.</p>
+    <p class="text-fg-2 mt-3 max-w-3xl">Local builds are labelled <code class="nx-code">local-override</code> and never published.</p>
 
     <h2 class="nx-h2 mt-10">On GitHub Actions</h2>
     <p class="text-fg-2 mt-3 max-w-3xl">
-      Fork getnyx/benchmarks and run the <strong>reproduce-benchmark</strong> workflow from the Actions tab. It needs no secrets, runs with read-only permissions,
-      and uploads the run bundle as a workflow artifact you can download and compare.
+      Fork getnyx/benchmarks and run the <strong>reproduce-benchmark</strong> workflow. No secrets needed; the run bundle is uploaded as an artifact.
     </p>
 
     <h2 class="nx-h2 mt-10">Disagree with a result?</h2>
     <p class="text-fg-2 mt-3 max-w-3xl">
-      Open an issue on <a class="nx-link" href={`${GITHUB.benchmarks}/issues`}>getnyx/benchmarks</a> with the run id and case id. Scoring changes go through pull requests and apply to future runs; published runs are never edited.
+      Open an issue on <a class="nx-link" href={`${GITHUB.benchmarks}/issues`}>getnyx/benchmarks</a> with the run and case id.
     </p>
   </article>
 </Page>

@@ -71,9 +71,9 @@ const jsonLd = {
       {actions ? (
         <p class="mt-1"><a class="nx-link" href={actions}>Open the GitHub Actions run and its logs</a></p>
       ) : (
-        <p class="text-fg-2 mt-1">There is no GitHub Actions log for this run. The reproduction steps below re-run it from the same pinned inputs.</p>
+        <p class="text-fg-2 mt-1">No GitHub Actions log for this run; the steps below reproduce it.</p>
       )}
-      {ds.first_party && <p class="text-fg-2 mt-2">This dataset is maintained in the Nyx repository and was built alongside Nyx. Treat it as a regression check, not a neutral comparison.</p>}
+      {ds.first_party && <p class="text-fg-2 mt-2">First-party dataset, built alongside Nyx: a regression check, not a neutral comparison.</p>}
     </div>
 
     <section class="mt-10" aria-labelledby="results">
@@ -93,7 +93,7 @@ const jsonLd = {
 
     <section class="mt-10" aria-labelledby="cases">
       <h2 id="cases" class="nx-h2">Cases</h2>
-      <p class="text-fg-2 mt-2 max-w-3xl">Inspect any case: what the answer key says, what each scanner reported on it and which rules matched. Filters are kept in the address so a view can be shared.</p>
+      <p class="text-fg-2 mt-2 max-w-3xl">Every case with the answer key, each scanner's result and the rules that matched.</p>
       <div class="mt-4">
         <CaseExplorer client:visible runId={run.run_id} casesUrl={fileHref(run.run_id, cases)} scanners={run.scanners.map((s) => ({ id: s.id, name: s.name }))} />
       </div>
@@ -188,7 +188,7 @@ const jsonLd = {
 
     <section class="mt-10" aria-labelledby="repro">
       <h2 id="repro" class="nx-h2">Reproduce this run</h2>
-      <p class="text-fg-2 mt-2 max-w-3xl">Needs Linux x86_64, Python 3.11 or newer and git. Scanners are downloaded from their release pages and checked against the digests above. Expect the same accuracy numbers and different timings on other hardware.</p>
+      <p class="text-fg-2 mt-2 max-w-3xl">Needs Linux x86_64, Python 3.11+ and git. Accuracy should match exactly; timings depend on your hardware.</p>
       <div class="relative mt-4">
         <pre class="nx-code overflow-x-auto p-4 text-sm"><code>{cmd}</code></pre>
         <div class="absolute top-2 right-2"><CopyButton client:visible text={cmd} /></div>

@@ -30,31 +30,31 @@ const VIEWS: View[] = [
     key: "f1",
     label: "F1",
     better: "higher",
-    note: "F1 balances precision and recall. On a dataset with no safe cases it is recall.",
+    note: "Balance of precision and recall. Recall where a dataset has no safe cases.",
   },
   {
     key: "precision",
     label: "Precision",
     better: "higher",
-    note: "Precision is the share of flagged cases that are really vulnerable.",
+    note: "Share of flagged cases that are really vulnerable.",
   },
   {
     key: "recall",
     label: "Recall",
     better: "higher",
-    note: "Recall is the share of vulnerable cases that were flagged.",
+    note: "Share of vulnerable cases flagged.",
   },
   {
     key: "fpr",
     label: "False positives",
     better: "lower",
-    note: "False-positive rate is the share of safe cases that were flagged. Lower is better.",
+    note: "Share of safe cases flagged. Lower is better.",
   },
   {
     key: "time",
     label: "Scan time",
     better: "lower",
-    note: "Median wall-clock time for one scan of the whole dataset. Lower is better.",
+    note: "Median time to scan the whole dataset. Lower is better.",
   },
   {
     key: "memory",
@@ -253,12 +253,7 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
 
       <div className="nx-table-wrap">
         <table className="nx-table nx-matrix">
-          <caption>
-            {meta.label} per scanner and dataset. Bold is the best in each
-            column. – means the scanner was not run on that dataset or the
-            number does not apply. * marks a scanner scored only on the cases in
-            languages it reads.
-          </caption>
+          <caption>Bold: best in column. –: not run. *: scored only on the languages it reads.</caption>
           <thead>
             <tr className="nx-matrix-group">
               <td />
