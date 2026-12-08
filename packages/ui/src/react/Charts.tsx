@@ -15,106 +15,37 @@ export type MarkKind = "focus" | "ring" | "other";
 const fmtDefault = (v: number) => v.toFixed(3);
 const slug = (s: string) => s.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
 
-/** The legend for charts that pick out Nyx. */
-export function NyxLegend({ focus, ring, other = "Other scanners" }: { focus: string; ring?: string; other?: string }) {
-  return (
-    <div className="nx-chart-legend" aria-hidden="true">
-      <span>
-        <span className="nx-dot" data-kind="focus" style={{ position: "static", transform: "none", width: "auto", height: "auto" }}>
-          <i />
-        </span>
-        {focus}
-      </span>
-      {ring && (
-        <span>
-          <span className="nx-dot" data-kind="ring" style={{ position: "static", transform: "none", width: "auto", height: "auto" }}>
-            <i />
-          </span>
-          {ring}
-        </span>
-      )}
-      <span>
-        <span className="nx-dot" data-kind="other" style={{ position: "static", transform: "none", width: "auto", height: "auto" }}>
-          <i />
-        </span>
-        {other}
-      </span>
-    </div>
-  );
-}
-
-export type StripMark = { key: string; name: string; value: number | null; kind: MarkKind; display?: string; note?: string };
-export type StripRow = { key: string; label: ReactNode; text: string; aside?: ReactNode; marks: StripMark[] };
+export type CompareLine = { key: string; name: string; value: number | null; display: string; kind: MarkKind };
+export type CompareGroup = { key: string; label: ReactNode; text: string; aside?: string; lines: CompareLine[]; max: number };
 
 /**
- * One row per item, each a track with a dot per scanner. Reads at a glance where
- * Nyx sits in the field. `scale: "log"` suits times.
+ * One small block per item (a dataset), each a few thin bars with the name on
+ * the left and the value on the right: Nyx, and whoever it is measured against.
+ * Fixed sizes, nothing positioned, so it can't spill on a narrow screen.
  */
-export function DotStrip({
-  rows,
-  title,
-  domain = [0, 1],
-  scale = "linear",
-  ticks,
-  format = fmtDefault,
-  legend,
-}: {
-  rows: StripRow[];
-  title: string;
-  domain?: [number, number];
-  scale?: "linear" | "log";
-  ticks?: number[];
-  format?: (v: number) => string;
-  legend?: ReactNode;
-}) {
-  const [lo, hi] = domain;
-  const pos = (v: number) => {
-    const t = scale === "log" ? (Math.log(Math.max(v, lo)) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)) : (v - lo) / (hi - lo);
-    return Math.min(100, Math.max(0, t * 100));
-  };
-  const tickValues = ticks ?? [0, 0.25, 0.5, 0.75, 1].map((t) => lo + t * (hi - lo));
-  const label = (m: StripMark) => `${m.name}: ${m.value === null ? "no result" : (m.display ?? format(m.value))}${m.note ? ` (${m.note})` : ""}`;
-  const order: Record<MarkKind, number> = { other: 0, ring: 1, focus: 2 };
+export function CompareRows({ groups, title }: { groups: CompareGroup[]; title: string }) {
   return (
-    <figure className="nx-chart grid gap-3" aria-label={title}>
-      {legend}
-      <div className="grid gap-x-6 gap-y-1 sm:grid-cols-[minmax(9rem,15rem)_1fr]" role="list">
-        {rows.map((r) => (
-          <div key={r.key} role="listitem" aria-label={`${r.text}. ${r.marks.map(label).join("; ")}`} className="contents">
-            <div className="pt-2 text-sm leading-snug text-fg-2 sm:pt-1.5" aria-hidden="true">
-              {r.label}
-              {r.aside && <span className="ml-1 text-xs text-muted">{r.aside}</span>}
-            </div>
-            <div className="nx-chart-track mx-3 mt-3 sm:mt-0" aria-hidden="true">
-              {tickValues.map((t) => (
-                <span key={t} className="nx-chart-grid" style={{ left: `${pos(t)}%` }} />
-              ))}
-              {[...r.marks]
-                .filter((m) => m.value !== null)
-                .sort((a, b) => order[a.kind] - order[b.kind])
-                .map((m) => (
-                  <span key={m.key} className="nx-dot" data-kind={m.kind} style={{ left: `${pos(m.value!)}%` }} data-tip={label(m)} tabIndex={0}>
-                    <i />
-                    {m.kind === "focus" && <span className="nx-dot-label">{m.display ?? format(m.value!)}</span>}
-                  </span>
-                ))}
-            </div>
+    <ul className="nx-chart grid gap-x-12 gap-y-6 md:grid-cols-2" aria-label={title}>
+      {groups.map((g) => (
+        <li key={g.key} aria-label={`${g.text}. ${g.lines.map((l) => `${l.name} ${l.display}`).join("; ")}`}>
+          <div className="mb-2 flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-fg" aria-hidden="true">
+            {g.label}
+            {g.aside && <span className="text-xs font-normal text-muted">{g.aside}</span>}
           </div>
-        ))}
-        <div className="hidden sm:block" aria-hidden="true" />
-        <div className="relative mx-3 h-5 text-xs text-muted" aria-hidden="true">
-          {tickValues.map((t, i) => (
-            <span
-              key={t}
-              className="absolute top-1"
-              style={{ left: `${pos(t)}%`, transform: i === 0 ? "none" : i === tickValues.length - 1 ? "translateX(-100%)" : "translateX(-50%)" }}
-            >
-              {format(t)}
-            </span>
-          ))}
-        </div>
-      </div>
-    </figure>
+          <div className="grid gap-1.5" aria-hidden="true">
+            {g.lines.map((l) => (
+              <div key={l.key} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_3.5rem] items-center gap-3 text-xs">
+                <span className={`truncate ${l.kind === "focus" ? "font-medium text-fg" : "text-muted"}`}>{l.name}</span>
+                <span className="nx-bar-track nx-bar-thin">
+                  {l.value !== null && <span className="nx-bar" data-kind={l.kind} style={{ width: `${Math.max(2, (Math.min(l.value, g.max) / g.max) * 100)}%` }} />}
+                </span>
+                <span className={`text-right ${l.kind === "focus" ? "font-semibold text-fg" : "text-fg-2"}`}>{l.display}</span>
+              </div>
+            ))}
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -263,19 +194,5 @@ export function LineChart({
         ))}
       </figcaption>
     </figure>
-  );
-}
-
-/** A few headline numbers in a row; two across on a phone. */
-export function StatTiles({ items }: { items: { value: ReactNode; label: ReactNode; key: string }[] }) {
-  return (
-    <dl className={`grid grid-cols-2 gap-3 ${items.length === 3 ? "lg:grid-cols-3" : items.length >= 4 ? "lg:grid-cols-4" : ""}`}>
-      {items.map((it) => (
-        <div key={it.key} className="nx-stat">
-          <dt className="nx-stat-label order-2">{it.label}</dt>
-          <dd className="nx-stat-value order-1">{it.value}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }

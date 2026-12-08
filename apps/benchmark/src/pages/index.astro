@@ -6,6 +6,9 @@ import { index, datasetSummaries } from "../lib/data";
 import { siteUrl, CONTACT } from "@getnyx/config";
 const idx = index();
 const datasets = datasetSummaries();
+const others = new Set(idx.runs.flatMap((r) => r.scanners.map((sc) => sc.id)).filter((id) => id !== "nyx")).size;
+const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const count = words[others] ?? String(others);
 const marketing = siteUrl("marketing", import.meta.env);
 const jsonLd = {
   "@context": "https://schema.org",
@@ -17,11 +20,11 @@ const jsonLd = {
   dataset: datasets.map((d) => ({ "@type": "Dataset", name: d.title, url: `${siteUrl("benchmark", import.meta.env)}/datasets/${d.id}` })),
 };
 ---
-<Page title="Nyx benchmarks: Nyx and other open-source SAST scanners on the same datasets" description="Precision, recall, F1, scan time and memory for Nyx and seven open-source SAST scanners on OWASP Benchmark, BenchProctor, Juliet, Snyk VulnBench and more." path="/" jsonLd={jsonLd}>
+<Page title="Nyx benchmarks: Nyx and other open-source SAST scanners on the same datasets" description={`Precision, recall, F1, scan time and memory for Nyx and ${count} open-source SAST scanners on OWASP Benchmark, BenchProctor, Juliet, Snyk VulnBench and more.`} path="/" jsonLd={jsonLd}>
   <section class="nx-container pt-10 pb-6">
     <h1 class="nx-h1">Benchmarks</h1>
     <p class="mt-2 max-w-2xl text-fg-2">
-      Nyx and seven other scanners on the same pinned datasets, scored against each dataset's answer key.
+      Nyx and {count} other open-source scanners on the same pinned datasets, scored against each dataset's answer key.
     </p>
   </section>
 
