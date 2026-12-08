@@ -5,6 +5,9 @@ import { RankedBars, fmtRate, fmtSeconds, fmtBytes, fmtInt } from "@getnyx/ui/re
 import { coverageNote } from "@getnyx/benchmark-client";
 interface Props { run: BenchmarkRun; caption?: string }
 const { run, caption } = Astro.props;
+// A nightly Nyx build is named by its commit on the main branch, not a release.
+const version = (s: BenchmarkRun["scanners"][number]) =>
+  run.channel === "nightly" && s.id === "nyx" ? `master ${s.commit ? s.commit.slice(0, 7) : ""}`.trim() : s.version;
 // With no safe cases there are no false positives to count, so recall is the score.
 const metric = run.dataset.safe === 0 ? "recall" : "f1";
 const rows = [...run.scanners].sort((a, b) => (b.metrics.overall[metric] ?? -1) - (a.metrics.overall[metric] ?? -1));
@@ -49,7 +52,7 @@ const bars = rows.map((s) => {
         return (
           <tr>
             <th scope="row">
-              <a class="nx-link" href={`#scanner-${s.id}`}>{s.name}</a> <span class="text-muted font-normal">{s.version}</span>
+              <a class="nx-link" href={`#scanner-${s.id}`}>{s.name}</a> <span class="text-muted font-normal">{version(s)}</span>
               {s.status !== "ok" && <span class="nx-badge ml-2">{s.status}</span>}
               {coverageNote(s.coverage, run.dataset.languages) && <span class="block text-xs font-normal text-muted">{coverageNote(s.coverage, run.dataset.languages)}</span>}
             </th>

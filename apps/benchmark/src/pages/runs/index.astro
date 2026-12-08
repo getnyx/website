@@ -31,7 +31,7 @@ const scannerNames = [...new Set(runs.flatMap((r) => r.scanners.map((s) => s.nam
               <td data-label="Cases" class="num">{fmtInt(r.dataset.case_count)}</td>
               {scannerNames.map((n) => {
                 const s = r.scanners.find((x) => x.name === n);
-                return <td data-label={`${n} F1`} data-empty={s ? undefined : ""} class="num">{s ? (s.status === "failed" ? "failed" : fmtRate(s.metrics.f1)) : "not run"}</td>;
+                return <td data-label={`${n} F1`} data-empty={s ? undefined : ""} class="num">{s ? (s.status === "failed" ? "failed" : fmtRate(s.metrics.f1)) : <span class="text-subtle" aria-label="not run">–</span>}</td>;
               })}
               <td data-label="Run"><a class="nx-link font-mono text-xs break-all" href={`/runs/${r.run_id}`}>{r.run_id}</a></td>
             </tr>

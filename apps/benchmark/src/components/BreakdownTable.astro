@@ -1,7 +1,7 @@
 ---
 /** One row per category, language or suite; each scanner gets recall, FP rate and F1 on that slice. */
 import type { BenchmarkRun } from "@getnyx/benchmark-client";
-import { RankedBars, fmtRate, fmtInt } from "@getnyx/ui/react";
+import { fmtRate, fmtInt } from "@getnyx/ui/react";
 interface Props { run: BenchmarkRun; by: "by_category" | "by_language" | "by_suite"; caption: string; labels?: Record<string, string> }
 const { run, by, caption, labels = {} } = Astro.props;
 const keys = [...new Set(run.scanners.flatMap((s) => Object.keys(s.metrics[by])))].sort((a, b) => (labels[a] ?? a).localeCompare(labels[b] ?? b));
@@ -18,41 +18,48 @@ const safe = (k: string) => {
   return m ? m.fp + m.tn : null;
 };
 const label = (k: string) => labels[k] ?? k.replace(/_/g, " ");
-// One small chart per slice: every scanner that read it, best first. Slices
-// with no safe cases are scored on recall, since nothing can be a false positive.
-const cards = keys.map((k) => {
-  const metric = safe(k) === 0 ? "recall" : "f1";
-  const rows = run.scanners
-    .filter((s) => s.metrics[by][k])
-    .map((s) => {
-      const m = s.metrics[by][k]!;
-      return {
-        key: s.id,
-        label: s.name,
-        text: s.name,
-        sub: metric === "f1" ? `recall ${fmtRate(m.recall)}, FP rate ${fmtRate(m.fpr)}` : undefined,
-        value: m[metric],
-        kind: s.id === "nyx" ? ("focus" as const) : ("other" as const),
-      };
-    })
-    .sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
-  const missing = run.scanners.filter((s) => !s.metrics[by][k]).map((s) => s.name);
-  return { k, metric, rows, missing };
-});
+// One cell per slice and scanner. Slices with no safe cases are scored on
+// recall, since nothing there can be a false positive.
+const scoreOf = (k: string) => (safe(k) === 0 ? "recall" : "f1");
+const value = (s: BenchmarkRun["scanners"][number], k: string) => {
+  const m = s.metrics[by][k];
+  return m ? m[scoreOf(k)] : undefined;
+};
+const best = (k: string) => Math.max(-1, ...run.scanners.map((s) => value(s, k) ?? -1));
 ---
 {keys.length > 0 && (
   <div>
   <p class="text-sm text-fg-2">{caption}</p>
-  <ul class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-    {cards.map((c) => (
-      <li class="nx-card p-4">
-        <h4 class="font-semibold first-letter:uppercase">{label(c.k)}</h4>
-        <p class="text-xs text-muted">{fmtInt(vulnerable(c.k))} vulnerable, {fmtInt(safe(c.k))} safe · {c.metric === "f1" ? "F1" : "recall"}</p>
-        <div class="mt-3"><RankedBars rows={c.rows} title={`${c.metric === "f1" ? "F1" : "Recall"} on ${label(c.k)}`} /></div>
-        {c.missing.length > 0 && <p class="mt-2 text-xs text-muted">Not covered: {c.missing.join(", ")}</p>}
-      </li>
-    ))}
-  </ul>
+  <div class="nx-table-wrap mt-3">
+    <table class="nx-table nx-matrix">
+      <caption class="sr-only">{caption} F1 per scanner, or recall where a slice has no safe cases.</caption>
+      <thead>
+        <tr>
+          <th scope="col">Slice</th>
+          <th scope="col" class="num">Vulnerable / safe</th>
+          {run.scanners.map((s) => <th scope="col" class="num">{s.name}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {keys.map((k) => (
+          <tr>
+            <th scope="row" class="first-letter:uppercase">
+              {label(k)}
+              {scoreOf(k) === "recall" && <span class="nx-matrix-tag">recall</span>}
+            </th>
+            <td class="num text-muted">{fmtInt(vulnerable(k))} / {fmtInt(safe(k))}</td>
+            {run.scanners.map((s) => {
+              const v = value(s, k);
+              if (v === undefined) return <td class="num text-subtle" title={`${s.name} does not read this slice`}>–</td>;
+              const top = v != null && v === best(k) && v > 0;
+              return <td class={`num${top ? " nx-best" : ""}`}>{v == null ? "n/a" : v.toFixed(2)}</td>;
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="nx-hint mt-2">F1, or recall where a slice has no safe cases. The best score in each row is bold; – means the scanner does not read that slice.</p>
   <details class="nx-more mt-4">
   <summary>All numbers as a table</summary>
   <div class="nx-table-wrap">
