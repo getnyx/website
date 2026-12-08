@@ -42,7 +42,7 @@
       "name": "getnyx-api-preview",
       "workers_dev": true,
       "d1_databases": [
-        { "binding": "DB", "database_name": "getnyx-preview", "database_id": "SET_DURING_PROVISIONING", "migrations_dir": "migrations" }
+        { "binding": "DB", "database_name": "getnyx-preview", "database_id": "bbcaef5b-2ef5-4619-b133-f9f4358cadf0", "migrations_dir": "migrations" }
       ],
       "triggers": { "crons": ["*/5 * * * *"] },
       "vars": {
@@ -62,7 +62,7 @@
       "name": "getnyx-api",
       "routes": [{ "pattern": "api.getnyx.io", "custom_domain": true }],
       "d1_databases": [
-        { "binding": "DB", "database_name": "getnyx-production", "database_id": "SET_DURING_PROVISIONING", "migrations_dir": "migrations" }
+        { "binding": "DB", "database_name": "getnyx-production", "database_id": "8bbc54d3-25f9-4d8d-923f-1b8566178fb2", "migrations_dir": "migrations" }
       ],
       "triggers": { "crons": ["*/5 * * * *"] },
       "vars": {
@@ -81,6 +81,8 @@
         "CACHE_TTL_HOURS": "168",
         "JOB_TIMEOUT_MINUTES": "20",
         "MAX_CONCURRENT_SCANS": "2",
+        // Turnstile site key (public). The secret key is a worker secret.
+        "TURNSTILE_SITE_KEY": "0x4AAAAAAGlQcfAmdGOlvNX8",
         "ALLOWED_ORIGINS": "https://getnyx.io,https://demo.getnyx.io,https://benchmark.getnyx.io",
         "MARKETING_URL": "https://getnyx.io"
       }
