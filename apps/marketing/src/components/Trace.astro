@@ -35,10 +35,8 @@ const paint = (s: string) =>
     .replace(/\[\[(.+?)\]\]/g, '<mark class="t">$1</mark>')
     .replace(/\{\{(.+?)\}\}/g, '<mark class="s">$1</mark>');
 
-// Rows on the path, in order, so each segment of the rail can draw in turn.
+// Rows on the path, in order, so the steps can appear in turn as the line draws.
 let order = 0;
-const first = (fi: number, ri: number) => fi === 0 && ri === files[0]!.rows.findIndex((r) => r.on);
-const last = (fi: number, ri: number) => fi === files.length - 1 && files[fi]!.rows[ri]!.sink;
 ---
 <figure class="trace" aria-label="Example: a query parameter in routes/files.js reaches fs.readFile in lib/uploads.js through four steps. Nyx reports it as a high-severity path traversal.">
   <div class="trace-body" aria-hidden="true">
@@ -46,7 +44,7 @@ const last = (fi: number, ri: number) => fi === files.length - 1 && files[fi]!.r
       <>
         {fi > 0 && (
           <div class="row bridge" style={`--i:${order++}`}>
-            <span class="rail on" />
+            <span class="rail" />
             <span class="bridge-text">into {f.path}</span>
           </div>
         )}
@@ -54,7 +52,7 @@ const last = (fi: number, ri: number) => fi === files.length - 1 && files[fi]!.r
           <div class="file-head">{f.path}</div>
           {f.rows.map((r, ri) => (
             <div class:list={["row", { on: r.on, sink: r.sink }]} style={r.on ? `--i:${order++}` : undefined}>
-              <span class:list={["rail", { on: r.on, top: first(fi, ri), end: last(fi, ri) }]}>
+              <span class="rail">
                 {r.step && <span class="step">{r.step}</span>}
               </span>
               <span class="ln">{r.ln}</span>
@@ -164,20 +162,22 @@ const last = (fi: number, ri: number) => fi === files.length - 1 && files[fi]!.r
     justify-self: center;
     width: 2px;
   }
-  .rail.on::before {
+  /* One continuous line from the first step to the sink, placed by the
+     script below; it runs over the gap between the two files. */
+  .trace-body {
+    position: relative;
+  }
+  .trace-body::before {
     content: "";
     position: absolute;
-    inset: 0;
-    background: var(--taint);
+    left: var(--rail-x, 1rem);
+    top: var(--rail-top, 0);
+    height: var(--rail-h, 0);
+    width: 2px;
+    margin-left: -1px;
+    background: linear-gradient(var(--taint) 82%, var(--sink));
     transform-origin: top;
-  }
-  .rail.top::before {
-    top: 0.92rem;
-  }
-  .rail.end::before {
-    bottom: auto;
-    height: 0.92rem;
-    background: linear-gradient(var(--taint), var(--sink));
+    z-index: 1;
   }
   .step {
     position: absolute;
@@ -194,7 +194,7 @@ const last = (fi: number, ri: number) => fi === files.length - 1 && files[fi]!.r
     color: var(--taint);
     font-size: 0.6875rem;
     font-weight: 650;
-    z-index: 1;
+    z-index: 2;
   }
   .row.sink .step {
     border-color: var(--sink);
@@ -260,9 +260,8 @@ const last = (fi: number, ri: number) => fi === files.length - 1 && files[fi]!.r
 
   /* Draw the path in order once, top to bottom. */
   @media (prefers-reduced-motion: no-preference) {
-    .rail.on::before {
-      animation: nx-draw 0.32s ease-out both;
-      animation-delay: calc(0.35s + var(--i, 0) * 0.16s);
+    .trace-body::before {
+      animation: nx-draw 1.1s cubic-bezier(0.4, 0, 0.2, 1) 0.35s both;
     }
     .row.on .step,
     .row.on .note,
@@ -283,3 +282,21 @@ const last = (fi: number, ri: number) => fi === files.length - 1 && files[fi]!.r
     }
   }
 </style>
+
+<script>
+  // Run the line from the centre of the first step to the centre of the last.
+  function place(body: HTMLElement) {
+    const steps = body.querySelectorAll<HTMLElement>(".step");
+    if (steps.length < 2) return;
+    const box = body.getBoundingClientRect();
+    const a = steps[0]!.getBoundingClientRect();
+    const b = steps[steps.length - 1]!.getBoundingClientRect();
+    body.style.setProperty("--rail-x", `${a.left + a.width / 2 - box.left}px`);
+    body.style.setProperty("--rail-top", `${a.top + a.height / 2 - box.top}px`);
+    body.style.setProperty("--rail-h", `${b.top - a.top}px`);
+  }
+  for (const body of document.querySelectorAll<HTMLElement>(".trace-body")) {
+    place(body);
+    new ResizeObserver(() => place(body)).observe(body);
+  }
+</script>
