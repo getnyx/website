@@ -29,7 +29,6 @@ const noTrend = histories.every(({ series }) => Math.max(0, ...[...series.values
 
     <h2 class="nx-h2 mt-10">Current results</h2>
     {board ? <div class="mt-4"><Board board={board} /></div> : <p class="text-fg-2 mt-3">No results on this dataset yet.</p>}
-    {newest.label && <p class="nx-hint mt-2">{newest.label}</p>}
 
     <h2 class="nx-h2 mt-10">History</h2>
     {noTrend && <p class="text-fg-2 mt-2">No trend yet: every run so far is from a single day.</p>}

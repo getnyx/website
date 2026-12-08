@@ -18,7 +18,7 @@ const bars = rows.map((s) => {
     key: s.id,
     label: s.status === "ok" ? s.name : `${s.name} (${s.status})`,
     text: s.name,
-    sub: note ?? (metric === "f1" ? `precision ${fmtRate(m.precision)}, recall ${fmtRate(m.recall)}` : `${fmtInt(m.tp)} of ${fmtInt(m.tp + m.fn)} found`),
+    sub: note ?? undefined,
     value: s.status === "failed" ? null : m[metric],
     kind: s.id === "nyx" ? ("focus" as const) : ("other" as const),
   };
