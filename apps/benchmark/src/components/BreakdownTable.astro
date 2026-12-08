@@ -31,7 +31,7 @@ const best = (k: string) => Math.max(-1, ...run.scanners.map((s) => value(s, k) 
 ---
 {keys.length > 0 && (
   <div>
-  <p class="text-sm text-fg-2">{caption}</p>
+  <h3 class="font-semibold">{caption}</h3>
   <div class="nx-table-wrap mt-3">
     <table class="nx-table nx-matrix">
       <caption class="sr-only">{caption} F1 per scanner, or recall where a slice has no safe cases.</caption>
@@ -61,7 +61,6 @@ const best = (k: string) => Math.max(-1, ...run.scanners.map((s) => value(s, k) 
       </tbody>
     </table>
   </div>
-  <p class="nx-hint mt-2">F1, or recall where a slice has no safe cases. The best score in each row is bold; – means the scanner does not read that slice.</p>
   <details class="nx-more mt-4">
   <summary>All numbers as a table</summary>
   <div class="nx-table-wrap">

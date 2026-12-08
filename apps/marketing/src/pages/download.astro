@@ -15,7 +15,7 @@ const dl = (t: string) => `${GITHUB.nyx}/releases/download/${tag}/nyx-${t}.zip`;
 <Page title={`Download Nyx ${NYX.version}: Cargo, release binaries and GitHub Action`} description={`Install Nyx ${NYX.version} with cargo or cargo-binstall, download a signed release binary for Linux, macOS or Windows, or add the GitHub Action.`} path="/download">
   <div class="nx-container max-w-4xl py-14">
     <h1 class="nx-h1">Download Nyx {NYX.version}</h1>
-    <p class="mt-4 text-lg text-fg-2">Released {NYX.released}. {NYX.license}. <a class="nx-link" href={`${GITHUB.nyx}/releases/tag/${tag}`}>Release notes</a></p>
+    <p class="mt-3 text-sm text-muted">{NYX.released} · <a class="nx-link" href={`${GITHUB.nyx}/releases/tag/${tag}`}>Release notes</a></p>
 
     <h2 class="nx-h2 mt-10">With Cargo</h2>
     <div class="mt-4 grid gap-4 md:grid-cols-2">
@@ -26,19 +26,20 @@ const dl = (t: string) => `${GITHUB.nyx}/releases/download/${tag}/nyx-${t}.zip`;
     <h2 class="nx-h2 mt-10">Release binaries</h2>
     <div class="nx-table-wrap mt-4">
       <table class="nx-table">
-        <caption>Archives attached to the {tag} release on GitHub</caption>
+        <caption class="sr-only">Release archives for {tag}</caption>
         <thead><tr><th scope="col">Platform</th><th scope="col">Archive</th></tr></thead>
         <tbody>{assets.map(([p, t]) => <tr><th scope="row">{p}</th><td><a class="nx-link" href={dl(t!)}><code>nyx-{t}.zip</code></a></td></tr>)}</tbody>
       </table>
     </div>
-    <p class="mt-4 text-fg-2">Every release ships <code>SHA256SUMS</code>, Sigstore bundles and build attestations:</p>
+    <p class="mt-6 text-sm text-muted">Verify a download:</p>
     <div class="mt-3"><CodeSnippet code={`gh attestation verify nyx-x86_64-unknown-linux-gnu.zip --repo getnyx/nyx`} /></div>
 
-    <h2 class="nx-h2 mt-10">GitHub Actions</h2>
+    <h2 id="github-actions" class="nx-h2 mt-10">GitHub Actions</h2>
     <div class="mt-4"><CodeSnippet title=".github/workflows/nyx.yml" code={`permissions:\n  contents: read\n  security-events: write\njobs:\n  nyx:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: ${NYX.actionRef}\n        id: nyx\n        with:\n          format: sarif\n          args: --no-verify\n      - uses: github/codeql-action/upload-sarif@v3\n        with:\n          sarif_file: \${{ steps.nyx.outputs.sarif-file }}`} /></div>
-    <p class="mt-3 text-sm text-muted">Pin actions to a commit SHA in production workflows.</p>
+
 
     <h2 class="nx-h2 mt-10">Nyctos</h2>
-    <p class="mt-3 text-fg-2">Nyctos {NYCTOS.version} (early) installs as <code>{NYCTOS.binary}</code>: <code>{NYCTOS.install}</code>. <a class="nx-link" href="/docs/nyctos/install">Install guide</a></p>
+    <div class="mt-4"><CodeSnippet code={NYCTOS.install} /></div>
+    <p class="mt-3 text-sm"><a class="nx-link" href="/docs/nyctos/install">Install guide</a></p>
   </div>
 </Page>

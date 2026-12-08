@@ -229,21 +229,7 @@ export default function Board({
           </div>
         </details>
       </div>
-      {recallOnly && (
-        <p className="nx-hint mt-2">
-          Every case here is a real vulnerable flow and there are no safe cases,
-          so only recall is measured and the table is ranked by it.
-        </p>
-      )}
-      {rows.some((r) => coverageNote(r.coverage)) && (
-        <p className="nx-hint mt-2">
-          Scanners that read only some languages are scored on cases in those
-          languages, so compare their rates with that in mind.
-        </p>
-      )}
-      {!nightlyNyx && (
-        <p className="nx-hint mt-2">No nightly run yet.</p>
-      )}
+      {recallOnly && <p className="nx-hint mt-2">Recall only: this dataset has no safe cases.</p>}
     </div>
   );
 }

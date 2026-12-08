@@ -23,12 +23,11 @@ const noTrend = histories.every(({ series }) => Math.max(0, ...[...series.values
   <section class="nx-container py-10">
     <nav aria-label="Breadcrumb" class="text-muted text-sm"><a class="nx-link" href="/">Benchmarks</a></nav>
     <h1 class="nx-h1 mt-3">{ds.title}</h1>
-    {ds.first_party && <p class="mt-2"><span class="nx-badge">first-party dataset</span> Built in the Nyx repository to catch regressions.</p>}
+    {ds.first_party && <p class="mt-2"><span class="nx-badge">first-party</span></p>}
     <p class="text-fg-2 mt-4 max-w-3xl">{ds.description}</p>
-    <p class="text-muted mt-2 text-sm">Source: <a class="nx-link break-all" href={ds.upstream}>{ds.upstream}</a>. Licence: {ds.license}.</p>
+    <p class="text-muted mt-2 text-sm"><a class="nx-link break-all" href={ds.upstream}>{ds.upstream.replace(/^https:\/\/(www\.)?/, "")}</a> · {ds.license}</p>
 
     <h2 class="nx-h2 mt-10">Current results</h2>
-    <p class="text-muted mt-1 text-sm max-w-3xl">Newest stable run, plus the latest Nyx nightly.</p>
     {board ? <div class="mt-4"><Board board={board} /></div> : <p class="text-fg-2 mt-3">No results on this dataset yet.</p>}
     {newest.label && <p class="nx-hint mt-2">{newest.label}</p>}
 

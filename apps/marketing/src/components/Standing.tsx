@@ -11,16 +11,17 @@ export default function Standing({ index, bench }: { index: BenchmarkIndex; benc
   if (s.datasets.length === 0) return null;
   const who = s.channel === "nightly" ? "Nyx nightly" : "Nyx";
   return (
-    <div className="grid gap-8">
-      <p className="max-w-2xl text-lg text-fg" style={{ fontVariantNumeric: "tabular-nums" }}>
-        {who} ranks first on <strong className="font-semibold text-accent">{s.first} of {s.datasets.length}</strong> independent datasets
-        {s.speedup !== null && (
-          <>
-            {" "}and scans about <strong className="font-semibold text-accent">{fmtFactor(s.speedup)}</strong> {s.speedup < 1 ? "slower" : "faster"} than the median other scanner
-          </>
-        )}
-        .
-      </p>
+    <div className="grid gap-10">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3">
+        <h2 className="max-w-3xl text-[clamp(1.6rem,3vw,2.25rem)] font-bold leading-tight tracking-[-0.02em] text-fg" style={{ fontVariantNumeric: "tabular-nums" }}>
+          First on <span className="text-accent">{s.first} of {s.datasets.length}</span> public benchmarks
+          {s.speedup !== null && s.speedup >= 1 && (
+            <>, and <span className="text-accent">{fmtFactor(s.speedup)}</span> faster than the median scanner</>
+          )}
+          .
+        </h2>
+        <a className="nx-link" href={bench}>All results →</a>
+      </div>
       <CompareRows
         title="Accuracy per independent dataset"
         groups={s.datasets.map((d) => {

@@ -8,10 +8,10 @@ const scannerNames = [...new Set(runs.flatMap((r) => r.scanners.map((s) => s.nam
 <Page title="All Nyx benchmark runs" description="Every published benchmark run, newest first, with the F1 score of each scanner and links to full results and raw data." path="/runs">
   <section class="nx-container py-10">
     <h1 class="nx-h1">All runs</h1>
-    <p class="text-fg-2 mt-3 max-w-3xl">Every published run, newest first. Published runs never change. As JSON: <a class="nx-link" href="/data/index.json">/data/index.json</a>.</p>
+    <p class="text-muted mt-2 text-sm">Newest first · <a class="nx-link" href="/data/index.json">JSON</a></p>
     <div class="nx-table-wrap mt-6">
       <table class="nx-table nx-table-stack">
-        <caption>F1 of each scanner per run.</caption>
+        <caption class="sr-only">F1 of each scanner per run.</caption>
         <thead>
           <tr>
             <th scope="col">Dataset</th>

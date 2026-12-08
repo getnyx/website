@@ -12,12 +12,12 @@ const products = [
 <Page title="Documentation | GetNyx" description="Documentation for Nyx, the open-source static analyzer, and Nyctos, its early-stage live pentesting companion." path="/docs" current="Docs">
   <div class="nx-container py-14">
     <h1 class="nx-h1">Documentation</h1>
-    <p class="mt-4 max-w-2xl text-lg text-fg-2">Generated from the docs folder of each project's repository, so it matches the released code.</p>
+
     <div class="mt-10 grid gap-8 lg:grid-cols-2">
       {products.map((p) => (
         <section class="nx-panel p-6" aria-labelledby={`p-${p.id}`}>
           <h2 id={`p-${p.id}`} class="nx-h2"><a class="no-underline hover:underline" href={`/docs/${p.id}`}>{p.name}</a></h2>
-          <p class="mt-1 text-fg-2">{p.blurb}</p>
+
           {groups(p.docs).map((g) => (
             <div class="mt-5">
               <h3 class="nx-label-caps">{g.section}</h3>

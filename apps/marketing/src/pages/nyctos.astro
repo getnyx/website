@@ -15,15 +15,10 @@ const stages = [
 <Page title="Nyctos: local live pentesting from the Nyx project (early)" description={`Nyctos runs a live pentest against a development app you control and keeps proof for each finding. Version ${NYCTOS.version}, early stage, ${NYCTOS.license}.`} path="/nyctos" current="Nyctos">
   <div class="nx-container max-w-5xl py-16">
     <h1 class="nx-h1">Nyctos</h1>
-    <p class="mt-6 max-w-3xl text-lg text-fg-2">
-      Nyctos runs Nyx over your repo, then probes a dev copy of your app. It keeps a finding only when it has a real request and response to prove it.
-    </p>
-    <p class="mt-6 rounded border border-line bg-bg-2 px-4 py-3 text-sm text-fg-2">
-      Early software, formerly {NYCTOS.formerName}; the binary is still <code>{NYCTOS.binary}</code>. Only point it at systems you own.
-    </p>
-    <h2 class="nx-h2 mt-12">What a run does</h2>
-    <ol class="mt-3 max-w-3xl list-decimal space-y-2 pl-5 text-fg-2">
-      {stages.map(([t, d]) => <li><strong class="text-fg">{t}.</strong> {d}</li>)}
+    <p class="mt-5 max-w-2xl text-lg text-fg-2">Runs Nyx, then probes a dev copy of your app. A finding stays only if a real request proves it.</p>
+    <p class="mt-3 text-sm text-muted">Version {NYCTOS.version}, early. Only point it at systems you own.</p>
+    <ol class="stages mt-10" aria-label="What a run does">
+      {stages.map(([t]) => <li>{t}</li>)}
     </ol>
     <figure class="mt-10">
       <Screen name="nyctos-workspace" alt="Nyctos project workspace showing a live pentest, verified risk, target status and recent activity." widths={[700, 1100, 1600]} sizes="(min-width: 1024px) 960px, 100vw" class="rounded-lg border border-line" />
@@ -32,6 +27,19 @@ const stages = [
     <div class="mt-4 max-w-2xl">
       <CodeSnippet code={`${NYCTOS.binary} doctor\n${NYCTOS.binary} scan ./apps/web --target-url http://127.0.0.1:3000\n${NYCTOS.binary} serve`} />
     </div>
-    <p class="mt-4"><a class="nx-link" href="/docs/nyctos/install">Install</a> · <a class="nx-link" href="/docs/nyctos/quickstart">Quickstart</a> · <a class="nx-link" href={GITHUB.nyctos}>Source on GitHub</a></p>
+    <p class="mt-4 text-sm"><a class="nx-link" href="/docs/nyctos/install">Install</a> · <a class="nx-link" href="/docs/nyctos/quickstart">Quickstart</a> · <a class="nx-link" href={GITHUB.nyctos}>GitHub</a></p>
   </div>
 </Page>
+
+<style>
+  .stages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0;
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    color: var(--nx-text);
+  }
+  .stages li { display: flex; align-items: center; }
+  .stages li:not(:last-child)::after { content: "→"; margin-inline: 0.75rem; color: var(--nx-accent); }
+</style>

@@ -64,18 +64,14 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
     </aside>
     <div class="min-w-0">
       {product === "nyctos" && (
-        <p class="nx-panel mb-6 px-4 py-3 text-sm text-fg-2">
-          Nyctos was called {NYCTOS.formerName} until recently. The binary is still <code>{NYCTOS.binary}</code>, and these pages use the old name where they describe it.
-        </p>
+        <p class="mb-6 text-sm text-muted">Formerly {NYCTOS.formerName}; the binary is still <code>{NYCTOS.binary}</code>.</p>
       )}
       <article class="nx-prose" data-pagefind-body>
         <slot />
       </article>
       {current && (
         <footer class="mt-12 border-t border-line pt-6 text-sm">
-          <p class="text-muted">
-            This page is generated from <a class="nx-link" href={current.data.source}>{current.data.source.replace("https://github.com/", "")}</a>. Fix it there.
-          </p>
+          <p class="text-muted"><a class="nx-link" href={current.data.source}>Edit on GitHub</a></p>
           <nav aria-label="Previous and next page" class="mt-6 flex justify-between gap-4">
             {prev ? <a class="nx-link" href={hrefOf(prev)} rel="prev">← {prev.data.title}</a> : <span></span>}
             {next ? <a class="nx-link text-right" href={hrefOf(next)} rel="next">{next.data.title} →</a> : <span></span>}

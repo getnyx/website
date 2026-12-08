@@ -6,8 +6,7 @@ const posts = (await getCollection("blog")).sort((a, b) => b.data.date.getTime()
 ---
 <Page title="Blog: Nyx releases and engineering notes | GetNyx" description="Release notes and engineering write-ups from the Nyx project: what changed in each version and why." path="/blog" current="Blog">
   <div class="nx-container max-w-3xl py-14">
-    <h1 class="nx-h1">Blog</h1>
-    <p class="mt-4 text-lg text-fg-2">Release notes and engineering write-ups. Also available as an <a class="nx-link" href="/rss.xml">RSS feed</a>.</p>
+    <div class="flex items-baseline justify-between gap-4"><h1 class="nx-h1">Blog</h1><a class="nx-link text-sm" href="/rss.xml">RSS</a></div>
     <ol class="mt-10 divide-y divide-line">
       {posts.map((p) => (
         <li class="py-6">

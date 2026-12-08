@@ -1,5 +1,5 @@
 ---
-import { siteUrl, GITHUB, NYX, NYCTOS, CONTACT } from "@getnyx/config";
+import { siteUrl, GITHUB, CONTACT } from "@getnyx/config";
 interface Props { env?: Record<string, string | undefined> }
 const { env = import.meta.env } = Astro.props;
 const m = siteUrl("marketing", env);
@@ -17,10 +17,7 @@ const links = [
 ---
 <footer class="mt-16 border-t border-line bg-bg-2">
   <div class="nx-container flex flex-col gap-4 py-8 text-sm text-muted md:flex-row md:items-start md:justify-between">
-    <p class="max-w-md">
-      Nyx is {NYX.license}. Nyctos is {NYCTOS.license}. Built in the open on GitHub.
-      <a class="nx-link" href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>
-    </p>
+    <p><a class="nx-link" href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a></p>
     <nav aria-label="Footer">
       <ul class="flex flex-wrap gap-x-4 gap-y-1">
         {links.map((l) => <li><a class="no-underline hover:text-fg" href={l.href}>{l.label}</a></li>)}

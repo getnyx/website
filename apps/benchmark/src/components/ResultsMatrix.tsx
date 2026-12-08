@@ -241,19 +241,17 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
               type="button"
               aria-pressed={view === v.key}
               onClick={() => setView(v.key)}
+              title={v.note}
             >
               {v.label}
             </button>
           ))}
         </div>
-        <p className="nx-hint" aria-live="polite">
-          {meta.note}
-        </p>
       </div>
 
       <div className="nx-table-wrap">
         <table className="nx-table nx-matrix">
-          <caption>Bold: best in column. –: not run. *: scored only on the languages it reads.</caption>
+          <caption aria-live="polite">{meta.better === "lower" ? "Lower is better. " : ""}Bold: best. –: not run. *: only the languages it reads.</caption>
           <thead>
             <tr className="nx-matrix-group">
               <td />

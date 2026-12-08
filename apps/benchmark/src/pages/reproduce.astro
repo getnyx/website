@@ -18,7 +18,7 @@ const own = `python3 -m nyxbench run --dataset owasp-java --dataset-root .work/d
   <article class="nx-container py-10">
     <h1 class="nx-h1">Reproduce the results</h1>
     <p class="text-fg-2 mt-4 max-w-3xl">
-      Everything is in <a class="nx-link" href={GITHUB.benchmarks}>getnyx/benchmarks</a>. Needs Linux x86_64, Python 3.11+ and git. Each run page lists its exact commands.
+      From <a class="nx-link" href={GITHUB.benchmarks}>getnyx/benchmarks</a>. Linux x86_64, Python 3.11+, git.
     </p>
 
     <h2 class="nx-h2 mt-10">On your machine</h2>
@@ -26,23 +26,20 @@ const own = `python3 -m nyxbench run --dataset owasp-java --dataset-root .work/d
       <pre class="nx-code overflow-x-auto p-4 text-sm"><code>{local}</code></pre>
       <div class="absolute top-2 right-2"><CopyButton client:visible text={local} /></div>
     </div>
-    <p class="text-fg-2 mt-3 max-w-3xl">Scanners are checked against the digests in <code class="nx-code">manifests/scanners.json</code>. Accuracy should match exactly; timings won't.</p>
+
 
     <h2 class="nx-h2 mt-10">Test your own Nyx build</h2>
     <div class="relative mt-4 max-w-4xl">
       <pre class="nx-code overflow-x-auto p-4 text-sm"><code>{own}</code></pre>
       <div class="absolute top-2 right-2"><CopyButton client:visible text={own} /></div>
     </div>
-    <p class="text-fg-2 mt-3 max-w-3xl">Local builds are labelled <code class="nx-code">local-override</code> and never published.</p>
+
 
     <h2 class="nx-h2 mt-10">On GitHub Actions</h2>
     <p class="text-fg-2 mt-3 max-w-3xl">
-      Fork getnyx/benchmarks and run the <strong>reproduce-benchmark</strong> workflow. No secrets needed; the run bundle is uploaded as an artifact.
+      Fork getnyx/benchmarks and run the <strong>reproduce-benchmark</strong> workflow.
     </p>
 
-    <h2 class="nx-h2 mt-10">Disagree with a result?</h2>
-    <p class="text-fg-2 mt-3 max-w-3xl">
-      Open an issue on <a class="nx-link" href={`${GITHUB.benchmarks}/issues`}>getnyx/benchmarks</a> with the run and case id.
-    </p>
+    <p class="text-fg-2 mt-10 max-w-3xl">Disagree with a result? <a class="nx-link" href={`${GITHUB.benchmarks}/issues`}>Open an issue</a>.</p>
   </article>
 </Page>
