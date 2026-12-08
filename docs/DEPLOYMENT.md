@@ -1,8 +1,25 @@
 # Deployment
 
-Nothing in this repository has been deployed. Every step below changes
-something outside the repo (GitHub, Cloudflare, DNS) and is for the owner to run
-or approve. Do them in order; each ends with a check.
+## Live since 2026-12-08
+
+Production is deployed with Cloudflare Workers Builds, not the `deploy`
+workflow: each of `getnyx-api`, `getnyx-marketing`, `getnyx-benchmark` and
+`getnyx-demo` has a build trigger named "Production (manual)" connected to
+`getnyx/website`. Pushes don't deploy (the trigger's path filter matches
+nothing); start a build from the Worker's Builds tab, or the API, on `main`.
+The API trigger applies D1 migrations before it deploys. Build variables hold
+the `PUBLIC_*` URLs and the Turnstile site key.
+
+D1 (`getnyx-production`, `getnyx-preview`), the Turnstile widget, the
+`www` redirect and the API's secrets are in place. Still to do: `GITHUB_TOKEN`
+on `getnyx-api` (step 4) to turn on demo scans, and the nyxsec.dev redirects
+(step 9). The `deploy` workflow below still works once a
+`CLOUDFLARE_API_TOKEN` secret exists.
+
+## Original plan
+
+Every step below changes something outside the repo (GitHub, Cloudflare, DNS)
+and is for the owner to run or approve. Do them in order; each ends with a check.
 
 ## 0. Before you start
 
