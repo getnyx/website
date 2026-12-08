@@ -222,7 +222,7 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
     return (
       <td
         key={b.dataset.id}
-        className={`num${top ? " nx-best" : ""}${partial ? " text-muted" : ""}${sp}`}
+        className={`num${top ? " nx-best" : ""}${partial ? " text-muted" : ""}${v === null ? " text-subtle" : ""}${sp}`}
         title={title}
       >
         {show(v, view)}
