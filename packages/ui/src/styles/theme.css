@@ -272,18 +272,27 @@
   .nx-link:hover {
     color: var(--nx-accent-strong);
   }
+  /* Clipped rather than moved off-screen, so Safari's overscroll can't reveal it. */
   .nx-skip {
     position: absolute;
     left: 1rem;
-    top: -3rem;
+    top: 1rem;
     z-index: 100;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
     padding: 0.5rem 0.75rem;
     background: var(--nx-accent);
     color: var(--nx-accent-contrast);
     border-radius: 6px;
   }
   .nx-skip:focus {
-    top: 1rem;
+    clip-path: none;
+    width: auto;
+    height: auto;
+    overflow: visible;
   }
 
   /* Buttons */
