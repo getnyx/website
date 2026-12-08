@@ -47,5 +47,5 @@
 
 - ○ Cloudflare (free plan): D1, Turnstile, secrets, deploys, custom domains.
 - ○ GitHub environments, token for demo scans.
-- ○ nyxsec.dev redirect deploy and Search Console change of address.
+- ✓ nyxsec.dev redirects live (Dec 8). Search Console change of address is yours.
 - ○ Decisions marked Open in DECISIONS.md.

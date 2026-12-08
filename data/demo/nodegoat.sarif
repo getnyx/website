@@ -896,7 +896,7 @@
       ],
       "tool": {
         "driver": {
-          "informationUri": "https://nyxsec.dev/scanner",
+          "informationUri": "https://getnyx.io",
           "name": "nyx",
           "rules": [
             {

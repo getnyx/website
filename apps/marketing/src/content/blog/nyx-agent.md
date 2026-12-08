@@ -38,6 +38,6 @@ private policy packs, and enterprise terms are available.
 
 <p class="article-release-notes">
 Install with <code>cargo install nyx-agent</code>, explore the product page at
-<a href="/nyctos">nyxsec.dev/agent</a>, or view the source at
-<a href="https://github.com/nyx-sec/nyx-agent">github.com/nyx-sec/nyx-agent</a>.
+<a href="/nyctos">getnyx.io/nyctos</a>, or view the source at
+<a href="https://github.com/getnyx/nyctos">github.com/getnyx/nyctos</a>.
 </p>

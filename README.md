@@ -4,9 +4,9 @@ Everything public about Nyx that is not Nyx itself:
 
 | App | Domain | What it is |
 |---|---|---|
-| `apps/marketing` | getnyx.io | Home page, docs (synced from the Nyx and Nyctos repos), Nyctos, blog |
-| `apps/benchmark` | benchmark.getnyx.io | Leaderboard (stable and nightly), run permalinks, case explorer, history, methodology |
-| `apps/demo` | demo.getnyx.io | Scan any public GitHub repository and look at it in Nyx's own UI (`nyx serve`) |
+| `apps/marketing` | [getnyx.io](https://getnyx.io) | Home page, docs (synced from the Nyx and Nyctos repos), Nyctos, blog |
+| `apps/benchmark` | [benchmark.getnyx.io](https://benchmark.getnyx.io) | Leaderboard (stable and nightly), run permalinks, case explorer, history, methodology |
+| `apps/demo` | [demo.getnyx.io](https://demo.getnyx.io) | Scan any public GitHub repository and look at it in Nyx's own UI (`nyx serve`) |
 | `apps/api` | api.getnyx.io | Hono worker on D1 and R2: demo scans, signed callbacks, benchmark publication |
 | `apps/redirects` | nyxsec.dev | 301 map from every old nyxsec.dev URL to its getnyx.io equivalent |
 
