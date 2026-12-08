@@ -1,7 +1,6 @@
 ---
 import { primaryNav, siteUrl, GITHUB } from "@getnyx/config";
-import logo from "../assets/logo-mark.png";
-import { Image } from "astro:assets";
+import logoSvg from "../assets/logo.svg?raw";
 
 interface Props {
   current?: string;
@@ -17,7 +16,7 @@ const home = siteUrl("marketing", env);
   <a href="#main" class="nx-skip">Skip to content</a>
   <div class="nx-container flex h-14 items-center gap-8">
     <a href={home + "/"} class="flex shrink-0 items-center gap-2.5 no-underline" aria-label="Nyx home">
-      <Image src={logo} alt="" height={32} densities={[1, 2, 3]} quality={90} class="nx-logo" loading="eager" decoding="sync" />
+      <span class="nx-logo text-fg" set:html={logoSvg} />
       <span class="text-lg font-semibold tracking-tight text-fg">Nyx</span>
     </a>
     <nav aria-label="Primary" class="hidden h-full md:block">

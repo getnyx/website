@@ -692,11 +692,11 @@
 
 /* The logo is black line art on transparency; draw it in the text colour on dark surfaces. */
 @layer components {
-  .nx-logo { display: block; }
+  .nx-logo { display: block; width: 19px; height: 32px; }
+  .nx-logo svg { display: block; width: 100%; height: 100%; }
   /* Theme-specific images: a light and a dark capture of the same screen. */
   :root[data-theme="dark"] .nx-only-light,
   :root:not([data-theme="dark"]) .nx-only-dark { display: none !important; }
-  :root[data-theme="dark"] .nx-logo { filter: invert(1); }
 }
 
 /* Charts (packages/ui/src/react/Charts.tsx). HTML, so text stays readable at any width. */
