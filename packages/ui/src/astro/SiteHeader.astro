@@ -70,9 +70,22 @@ const home = siteUrl("marketing", env);
     b.addEventListener("click", function () {
       var next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
       document.documentElement.dataset.theme = next;
-      try { localStorage.setItem("nx-theme", next); } catch (e) {}
+      var host = location.hostname;
+      var domain = host === "getnyx.io" || host.slice(-10) === ".getnyx.io" ? "; Domain=.getnyx.io" : "";
+      var secure = location.protocol === "https:" ? "; Secure" : "";
+      document.cookie = "nx-theme=" + next + "; Path=/; Max-Age=31536000; SameSite=Lax" + domain + secure;
+      try { localStorage.removeItem("nx-theme"); } catch (e) {}
       show();
     });
+    // Until a choice is saved, follow the system as it changes.
+    if (window.matchMedia) {
+      matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function (e) {
+        if (/(?:^|;\s*)nx-theme=/.test(document.cookie)) return;
+        try { if (localStorage.getItem("nx-theme")) return; } catch (err) {}
+        document.documentElement.dataset.theme = e.matches ? "dark" : "light";
+        show();
+      });
+    }
     show();
   })();
 </script>

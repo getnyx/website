@@ -2,7 +2,7 @@
  * GetNyx design tokens and base styles, shared by getnyx.io, demo.getnyx.io and
  * benchmark.getnyx.io. Colours come from the Nyx browser UI (frontend/src/styles
  * in getnyx/nyx) so the demo, the docs and the product look like one family.
- * Light is the default, as in Nyx; [data-theme="dark"] switches.
+ * The page follows the system theme until the visitor picks one; [data-theme="dark"] switches.
  *
  * Usage in an app's global.css:
  *   @import "tailwindcss";
