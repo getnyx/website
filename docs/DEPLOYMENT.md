@@ -3,12 +3,22 @@
 ## Live since 2026-12-08
 
 Production is deployed with Cloudflare Workers Builds, not the `deploy`
-workflow: each of `getnyx-api`, `getnyx-marketing`, `getnyx-benchmark` and
-`getnyx-demo` has a build trigger named "Production (manual)" connected to
-`getnyx/website`. Pushes don't deploy (the trigger's path filter matches
-nothing); start a build from the Worker's Builds tab, or the API, on `main`.
-The API trigger applies D1 migrations before it deploys. Build variables hold
-the `PUBLIC_*` URLs and the Turnstile site key.
+workflow. Each of `getnyx-api`, `getnyx-marketing`, `getnyx-benchmark` and
+`getnyx-demo` has a build trigger named "Production (on push to main)",
+connected to `getnyx/website`. A push to `main` builds and deploys only the
+apps whose files changed:
+
+- marketing: `apps/marketing/*`, `data/*`
+- benchmark: `apps/benchmark/*`, `data/benchmarks/*`
+- demo: `apps/demo/*`
+- api: `apps/api/*` (applies D1 migrations before it deploys)
+- all four: `packages/*`, `pnpm-lock.yaml`, `package.json`,
+  `pnpm-workspace.yaml`, `tsconfig.base.json`
+
+A push of 20 or more commits, or 3,000 or more files, deploys all four.
+Build variables hold the `PUBLIC_*` URLs and the Turnstile site key. The
+"Preview (manual)" triggers on marketing and benchmark build a branch to the
+`*-preview` Workers only when started by hand.
 
 D1 (`getnyx-production`, `getnyx-preview`), the Turnstile widget, the
 `www` redirect and the API's secrets are in place. Still to do: `GITHUB_TOKEN`
