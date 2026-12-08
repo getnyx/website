@@ -13,10 +13,9 @@ interface Props {
 }
 const { path, ...rest } = Astro.props;
 const base = siteUrl("benchmark", import.meta.env);
-const marketing = siteUrl("marketing", import.meta.env);
 const canonical = base + (path === "/" ? "/" : path.replace(/\/$/, ""));
 ---
-<Layout {...rest} canonical={canonical} image={`${marketing}/og/default.png`} current="Benchmarks" siteName="Nyx benchmarks">
+<Layout {...rest} canonical={canonical} image={`${base}/og/default.png`} current="Benchmarks" siteName="Nyx benchmarks">
   <slot />
   {/* Full tables start open, so they are in the page for crawlers and without
       JavaScript; on phones they fold away behind their summary. */}
