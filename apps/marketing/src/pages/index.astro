@@ -203,7 +203,9 @@ ledger-service: 7 issues  ·  <span class="h">5 high</span>  ·  <span class="md
     font-size: 0.875rem;
     color: #e7e2d6;
   }
-  .install code { overflow-x: auto; white-space: nowrap; }
+  .install code { overflow-x: auto; white-space: nowrap; background: none; border: 0; padding: 0; color: inherit; font-size: inherit; }
+  .install :global(button) { color: #a49b8c; }
+  .install :global(button:hover) { color: #f4f2eb; }
   .night-links { margin-top: 1.25rem; display: flex; flex-wrap: wrap; gap: 1.25rem; font-size: 0.9375rem; }
   .night-links a { color: #98b8a3; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #3f5a49; }
   .night-links a:hover { color: #b4cdbb; text-decoration-color: currentColor; }
