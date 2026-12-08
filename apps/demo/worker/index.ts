@@ -34,7 +34,7 @@ type Answer = { status: number; type: string; body: Uint8Array };
 type Finding = Record<string, unknown>;
 
 const COOKIE = "nyx_demo_scan";
-const OWNED = /^\/(?:new|s\/[^/]+|_astro\/.*|_demo\/.*|robots\.txt|sitemap\.xml|404)$/;
+const OWNED = /^\/(?:new|s\/[^/]+|_astro\/.*|_demo\/.*|robots\.txt|sitemap\.xml|llms\.txt|404)$/;
 const READ_ONLY = new Set(["GET", "HEAD"]);
 
 /** Versions of Nyx's UI in public/nyx-ui/. A scan opens in its own Nyx version's UI, or the newest one here. */
