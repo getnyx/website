@@ -82,17 +82,6 @@ const jsonLd = {
       <p class="nx-hint mt-3">Scoring: {ds.scoring}</p>
     </section>
 
-    <section class="mt-10" aria-labelledby="downloads">
-      <h2 id="downloads" class="nx-h2">Downloads</h2>
-      <ul class="mt-3 grid gap-1 text-sm">
-        <li><a class="nx-link" href={fileHref(run.run_id, "run.json")} download>run.json</a>: metrics, timings, versions and environment</li>
-        <li><a class="nx-link" href={fileHref(run.run_id, cases)} download>{cases}</a>: every case with each scanner's outcome and matched rules</li>
-        {Object.entries(run.files.findings).map(([sid, file]) => (
-          <li><a class="nx-link" href={fileHref(run.run_id, file)} download>{file}</a>: raw normalised findings from {run.scanners.find((s) => s.id === sid)?.name ?? sid} (gzip)</li>
-        ))}
-      </ul>
-    </section>
-
     <section class="mt-10" aria-labelledby="breakdowns">
       <h2 id="breakdowns" class="nx-h2">Breakdowns</h2>
       <div class="mt-4 grid gap-8">
@@ -184,6 +173,17 @@ const jsonLd = {
         <dt class="text-muted">Harness</dt><dd>nyxbench {run.harness.version}{run.harness.commit && <> at <a class="nx-link font-mono" href={`${GITHUB.benchmarks}/tree/${run.harness.commit}`}>{shortSha(run.harness.commit)}</a></>}</dd>
         {envRows.filter(([, v]) => v !== null && v !== undefined && v !== "").map(([k, v]) => <><dt class="text-muted">{k}</dt><dd>{String(v)}</dd></>)}
       </dl>
+    </section>
+
+    <section class="mt-10" aria-labelledby="downloads">
+      <h2 id="downloads" class="nx-h2">Downloads</h2>
+      <ul class="mt-3 grid gap-1 text-sm">
+        <li><a class="nx-link" href={fileHref(run.run_id, "run.json")} download>run.json</a>: metrics, timings, versions and environment</li>
+        <li><a class="nx-link" href={fileHref(run.run_id, cases)} download>{cases}</a>: every case with each scanner's outcome and matched rules</li>
+        {Object.entries(run.files.findings).map(([sid, file]) => (
+          <li><a class="nx-link" href={fileHref(run.run_id, file)} download>{file}</a>: raw normalised findings from {run.scanners.find((s) => s.id === sid)?.name ?? sid} (gzip)</li>
+        ))}
+      </ul>
     </section>
 
     <section class="mt-10" aria-labelledby="repro">

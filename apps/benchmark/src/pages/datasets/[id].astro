@@ -17,6 +17,7 @@ const histories = channels.map((c) => ({ channel: c, series: history(index(), ds
 const board = boards(index()).find((b) => b.dataset.id === ds.id);
 // A trend needs runs on at least two different days.
 const days = (pts: { created_at: string }[]) => new Set(pts.map((p) => p.created_at.slice(0, 10))).size;
+const noTrend = histories.every(({ series }) => Math.max(0, ...[...series.values()].map(days)) < 2);
 ---
 <Page title={`${ds.title}: Nyx and open-source SAST benchmark history`} description={`Results over time for ${ds.title} (${ds.case_count} cases): precision, recall, F1 and false-positive rate per scanner and release.`} path={`/datasets/${ds.id}`}>
   <section class="nx-container py-10">
@@ -32,7 +33,8 @@ const days = (pts: { created_at: string }[]) => new Set(pts.map((p) => p.created
     {newest.label && <p class="nx-hint mt-2">{newest.label}</p>}
 
     <h2 class="nx-h2 mt-10">History</h2>
-    {histories.map(({ channel, series }) => {
+    {noTrend && <p class="text-fg-2 mt-2">No scanner has runs on two different days yet, so there is no trend to show. Later runs will be plotted here.</p>}
+    {!noTrend && histories.map(({ channel, series }) => {
       const list = [...series.entries()];
       const points = Math.max(0, ...list.map(([, pts]) => days(pts)));
       return (

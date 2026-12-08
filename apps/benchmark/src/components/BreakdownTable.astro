@@ -23,7 +23,9 @@ const label = (k: string) => labels[k] ?? k.replace(/_/g, " ");
 const scoreOf = (k: string) => (safe(k) === 0 ? "recall" : "f1");
 const value = (s: BenchmarkRun["scanners"][number], k: string) => {
   const m = s.metrics[by][k];
-  return m ? m[scoreOf(k)] : undefined;
+  if (!m) return undefined;
+  // F1 and recall are 0, not undefined, when a scanner found none of the slice's vulnerable cases.
+  return m[scoreOf(k)] ?? (m.tp + m.fn > 0 ? 0 : null);
 };
 const best = (k: string) => Math.max(-1, ...run.scanners.map((s) => value(s, k) ?? -1));
 ---
