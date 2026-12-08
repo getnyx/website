@@ -35,8 +35,8 @@ const runs = allRuns();
                 <td data-label="Date">{fmtDate(r.created_at)}</td>
                 <td data-label="Channel">{r.channel}</td>
                 <td data-label="Cases" class="num">{fmtInt(r.dataset.case_count)}</td>
-                <td data-label="Nyx F1" class="num">{nyx ? (nyx.status === "failed" ? "failed" : <>{fmtRate(score(nyx.metrics))}{tag(nyx.metrics)}</>) : "–"}</td>
-                <td data-label="Best other F1">{best ? <><span class="tabular-nums">{fmtRate(score(best.metrics))}</span>{tag(best.metrics)} <span class="text-muted">{best.name}</span></> : "–"}</td>
+                <td data-label="Nyx F1" class="num">{nyx ? (nyx.status === "failed" ? "failed" : <span>{fmtRate(score(nyx.metrics))}{tag(nyx.metrics)}</span>) : "–"}</td>
+                <td data-label="Best other F1">{best ? <span><span class="tabular-nums">{fmtRate(score(best.metrics))}</span>{tag(best.metrics)} <span class="text-muted">{best.name}</span></span> : "–"}</td>
               </tr>
             );
           })}
