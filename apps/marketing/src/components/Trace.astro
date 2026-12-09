@@ -337,15 +337,15 @@ const panels = cases.flatMap((c) => [
     font-family: var(--font-mono);
     font-size: 0.75rem;
     color: var(--ink-2);
-    padding: 0.55rem 0.9rem 0.45rem 2.6rem;
+    padding: 0.55rem 0.9rem 0.45rem 2.2rem;
     border-bottom: 1px solid var(--night-line);
     margin-bottom: 0.35rem;
   }
   .row {
     display: grid;
-    grid-template-columns: 2rem 2rem minmax(0, 1fr);
+    grid-template-columns: 1.75rem 1.5rem minmax(0, 1fr);
     align-items: center;
-    column-gap: 0.5rem;
+    column-gap: 0.4rem;
     min-height: 1.85rem;
     padding-right: 0.75rem;
   }
@@ -503,6 +503,13 @@ const panels = cases.flatMap((c) => [
   }
 
   @media (min-width: 640px) {
+    .row {
+      grid-template-columns: 2rem 2rem minmax(0, 1fr);
+      column-gap: 0.5rem;
+    }
+    .file-head {
+      padding-left: 2.6rem;
+    }
     .trace {
       font-size: 0.875rem;
     }
