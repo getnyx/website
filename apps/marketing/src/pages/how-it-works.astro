@@ -339,10 +339,10 @@ const top = DATA.v.vuln.findings[0]!;
 
   .nx-how .fix { position: absolute; z-index: 3; left: 50%; bottom: 84px; transform: translateX(-50%); text-align: center; width: min(94vw, 520px); }
   .nx-how .fix-q { margin: 0 0 12px; font: 600 15px/1.4 var(--font-sans); color: var(--fg); }
-  .nx-how .fix-q code { font: 600 14px var(--font-mono); color: var(--san); }
+  .nx-how .fix-q code { font: 600 14px var(--font-mono); color: var(--san); background: none; padding: 0; border: 0; }
   .nx-how .fix-row { display: flex; justify-content: center; gap: 12px; }
   .nx-how .lens-chip { touch-action: none; cursor: grab; border-radius: 999px; padding: 12px 20px; border: 1px solid rgba(255,255,255,.18); background: rgba(14,14,18,.9); color: var(--fg); font: 14px/1 var(--font-mono); box-shadow: 0 0 0 0 rgba(127,224,178,0); transition: box-shadow .3s, border-color .3s, transform .2s, opacity .3s; }
-  .nx-how .lens-chip code { font: inherit; }
+  .nx-how .lens-chip code { font: inherit; color: inherit; background: none; padding: 0; border: 0; }
   .nx-how .lens-chip.now { border-color: var(--san); color: var(--san); box-shadow: 0 0 24px -4px rgba(127,224,178,.55); }
   .nx-how .lens-chip:not(.now) { animation: how-pulse 1.8s ease-in-out infinite; }
   .nx-how .lens-chip:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
