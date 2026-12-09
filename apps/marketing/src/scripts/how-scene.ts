@@ -1164,7 +1164,7 @@ export function mount(root: HTMLElement) {
         ctx.beginPath(); ctx.moveTo(gx - 40 * z, gy); ctx.lineTo(x, y); ctx.lineTo(gx + 40 * z, gy); ctx.stroke();
       }
       ui.hint.style.left = `${x}px`;
-      ui.hint.style.top = `${y - 56 * z - 34}px`;
+      ui.hint.style.top = portrait ? `${y + 56 * z + 18}px` : `${y - 56 * z - 34}px`;
     }
   }
 
