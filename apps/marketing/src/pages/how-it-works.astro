@@ -143,7 +143,7 @@ const jsonLd = {
       <span class="cap-stat" data-stat></span>
     </header>
 
-    <div class="req" data-req data-top>
+    <div class="req" data-req data-top="side">
       <label class="bar">
         <span class="verb">GET</span><span class="path">/thumb/</span><input data-in type="text" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="60" aria-label="The name part of the URL" />
       </label>
@@ -258,6 +258,10 @@ const jsonLd = {
   .nx-how .stop.done .dot { background: rgba(255,134,86,.5); }
   .nx-how .stop.on { color: var(--fg); }
   .nx-how .stop.on .dot { background: var(--hot); height: 4px; }
+  @media (min-width: 1180px) {
+    .nx-how .req { --side: 1; left: clamp(14px, 3vw, 40px); top: 50%; transform: translateY(-58%); width: 340px; text-align: left; }
+    .nx-how .row { justify-content: flex-start; }
+  }
   @media (max-width: 760px) {
     .nx-how .stop .lbl { display: none; }
     .nx-how .cap-stat { display: none; }

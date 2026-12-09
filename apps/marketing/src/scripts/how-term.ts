@@ -44,7 +44,7 @@ const HEX: Record<Role, string> = {
   num: "#c6a8ff", cmt: "#6c7480", hot: "#ff8656", bad: "#ff4d3d", ok: "#5fe0a5", san: "#ffd166", sel: "#ffffff", ink: "#0a0b0e",
 };
 const RGB = Object.fromEntries(Object.entries(HEX).map(([k, h]) => [k, [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))])) as Record<Role, number[]>;
-const LH = 1.6; // line height, in font sizes
+const LH = 1.5; // line height, in font sizes
 
 // ── Grid: what a view wants on screen ────────────────────────────────────────
 type Cell = { k: string; ch: string; c: number; r: number; role: Role; from?: string; d?: number; e?: "type" | "fade" };
@@ -178,10 +178,14 @@ export function mount(root: HTMLElement) {
 
   function availRect() {
     const r = stageEl.getBoundingClientRect();
-    const top = [...root.querySelectorAll<HTMLElement>("[data-top]")].filter((e) => !e.hidden && e.offsetParent).reduce((m, e) => Math.max(m, e.getBoundingClientRect().bottom - r.top), 0);
+    const vis = [...root.querySelectorAll<HTMLElement>("[data-top]")].filter((e) => !e.hidden && e.offsetParent && getComputedStyle(e).display !== "none");
+    // On wide screens the request panel sits to the left of the code instead of above it.
+    const side = vis.filter((e) => e.dataset.top === "side" && getComputedStyle(e).getPropertyValue("--side").trim() === "1");
+    const top = vis.filter((e) => !side.includes(e)).reduce((m, e) => Math.max(m, e.getBoundingClientRect().bottom - r.top), 0);
     const rail = $<HTMLElement>("[data-rail]")!.getBoundingClientRect();
     const pad = W < 700 ? 12 : 40;
-    return { x: pad, y: top + 14, w: W - pad * 2, h: rail.top - r.top - top - 26 };
+    const left = side.reduce((m, e) => Math.max(m, e.getBoundingClientRect().right - r.left + 40), pad);
+    return { x: left, y: top + 14, w: W - left - pad, h: rail.top - r.top - top - 26 };
   }
 
   function fit(g: Grid): Cam {
@@ -347,7 +351,7 @@ export function mount(root: HTMLElement) {
     const s = S();
     const Wd = narrow() ? 44 : 74;
     g.minW = Wd;
-    g.minH = withTrace ? 34 : 0;
+    g.minH = withTrace ? 30 : 0;
     const tr = trace;
     const notes = new Map<number, { s: string; role: Role; k: string }[]>();
     const add = (line: number, s2: string, role: Role, k: string) => { const a = notes.get(line) ?? []; a.push({ s: s2, role, k }); notes.set(line, a); };
@@ -380,8 +384,12 @@ export function mount(root: HTMLElement) {
       }
     }
     let r = 0;
+    let blank = false;
     s.lines.forEach((line, li) => {
       const a = s.starts[li]!;
+      const empty = !line.trim();
+      if (empty && blank) return;
+      blank = empty;
       src(g, s, 0, r, a, a + line.length);
       r++;
       for (const n of notes.get(li) ?? []) {
@@ -394,7 +402,8 @@ export function mount(root: HTMLElement) {
           const c1 = g.t(ind + 3, r, clip(body, room), r1, { k: n.k, d: 0 });
           g.t(Math.max(c1 + 2, Wd - tag.length), r, tag, r2, { k: n.k + "g", d: 0 });
         } else {
-          g.t(ind, r, clip(n.s, Wd - ind), n.role, { k: n.k, d: 0 });
+          const ci = n.k.startsWith("t7") ? ind + 3 : ind;
+          g.t(ci, r, clip(n.s, Wd - ci), n.role, { k: n.k, d: 0 });
         }
         r++;
       }
@@ -598,7 +607,7 @@ export function mount(root: HTMLElement) {
       g.t(0, r, "order", "faint", { k: "ord0", d: 1.1 });
       g.t(7, r, "build_cmd → thumb", "dim", { k: "ord1", d: 1.2, dd: 0.02 });
       g.t(26, r, nar ? "" : "callees first", "faint", { k: "ord2", d: 1.5 });
-      const callRow = g.cells.find((c) => c.k.startsWith("L") && c.ch === "b" && c.role === "fn");
+      const callRow = g.cells.find((c) => /^sithumb\d+a:/.test(c.k));
       if (callRow) g.box("sumcall", 5, callRow.r, 29, callRow.r + 1, "ok", 0.12);
     }
     return g;
@@ -711,11 +720,11 @@ export function mount(root: HTMLElement) {
     };
     const ex = parse(sy.expr);
     g.t(0, 0, "v14 =", "dim", { k: "syv" });
-    let r = 1;
+    let r = 0;
     const walk = (n: Ex, pre: string, last: boolean, top: boolean) => {
       const hot = n.t === "htmlEscape" || n.t === "shellQuote" || /^sym\(v2\)$/.test(n.t);
       g.t(0, r, top ? "" : pre + (last ? "└─ " : "├─ "), "box", { k: `syp${r}` });
-      g.t(top ? 0 : pre.length + 3, r, n.t, n.c.length ? "fn" : hot ? "bad" : "dim", { k: `syt${r}`, d: 0.1 + r * 0.08 });
+      g.t(top ? 6 : pre.length + 3, r, n.t, n.c.length ? "fn" : hot ? "bad" : "dim", { k: `syt${r}`, d: 0.1 + r * 0.08 });
       if (n.t === "htmlEscape" && step >= 1) g.t(pre.length + 3 + n.t.length + 2, r, "escapes < > & \" '  ·  not ; $ ` |", "san", { k: "syh", d: 0.2, dd: 0.01 });
       r++;
       n.c.forEach((c, j) => walk(c, top ? "" : pre + (last ? "   " : "│  "), j === n.c.length - 1, false));
@@ -723,9 +732,9 @@ export function mount(root: HTMLElement) {
     walk(ex, "", true, true);
     r++;
     if (step >= 1) {
-      g.t(0, r, `paths explored`, "faint", { k: "syk1" }); g.t(16, r, String(sy.paths), "fg", { k: "syv1", d: 0.2 }); r++;
-      g.t(0, r, `endswith(".jpg")`, "faint", { k: "syk2" }); g.t(17, r, "true and false both reach the sink", "dim", { k: "syv2", d: 0.3, dd: 0.01 }); r++;
-      g.t(0, r, `verdict`, "faint", { k: "syk3" }); g.t(16, r, sy.verdict, "bad", { k: "syv3", d: 0.5, dd: 0.03 }); r++;
+      g.t(0, r, `paths explored`, "faint", { k: "syk1" }); g.t(19, r, String(sy.paths), "fg", { k: "syv1", d: 0.2 }); r++;
+      g.t(0, r, `endswith(".jpg")`, "faint", { k: "syk2" }); g.t(19, r, "true and false both reach the sink", "dim", { k: "syv2", d: 0.3, dd: 0.01 }); r++;
+      g.t(0, r, `verdict`, "faint", { k: "syk3" }); g.t(19, r, sy.verdict, "bad", { k: "syv3", d: 0.5, dd: 0.03 }); r++;
     }
     return g;
   }
