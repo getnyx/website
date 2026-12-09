@@ -5,7 +5,9 @@ import { index, datasetSummaries, run as loadRun } from "../lib/data";
 import { fmtFactor, languageName, standing } from "@getnyx/benchmark-client";
 import { fmtDate, fmtInt } from "@getnyx/ui/react";
 import { siteUrl, CONTACT } from "@getnyx/config";
+import { benchmarkResultDataset, RESULTS_CREATOR } from "../lib/dataset-metadata";
 const idx = index();
+const base = siteUrl("benchmark", import.meta.env);
 const datasets = datasetSummaries();
 const others = new Set(idx.runs.flatMap((r) => r.scanners.map((sc) => sc.id)).filter((id) => id !== "nyx")).size;
 const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
@@ -23,9 +25,9 @@ const jsonLd = {
   "@type": "DataCatalog",
   name: "Nyx benchmark results",
   description: "Benchmark runs comparing Nyx with open-source SAST scanners on public and first-party datasets.",
-  url: siteUrl("benchmark", import.meta.env) + "/",
-  creator: { "@type": "Organization", "@id": "https://getnyx.io/#org", name: "GetNyx", url: "https://getnyx.io/" },
-  dataset: datasets.map((d) => ({ "@type": "Dataset", name: d.title, url: `${siteUrl("benchmark", import.meta.env)}/datasets/${d.id}` })),
+  url: `${base}/`,
+  creator: RESULTS_CREATOR,
+  dataset: datasets.map((d) => benchmarkResultDataset(base, d)),
 };
 ---
 <Page title="Nyx benchmarks: open-source SAST scanners compared" description={`Precision, recall, F1, scan time and memory for Nyx and ${count} open-source SAST scanners on OWASP Benchmark, BenchProctor, Juliet, Snyk VulnBench and more.`} path="/" jsonLd={jsonLd}>

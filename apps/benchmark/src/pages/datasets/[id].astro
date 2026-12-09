@@ -4,6 +4,8 @@ import Board from "../../components/Board";
 import { LineChart, fmtDate, fmtRate } from "@getnyx/ui/react";
 import { boards, history, shortTitle } from "@getnyx/benchmark-client";
 import { datasetSummaries, index, run as loadRun } from "../../lib/data";
+import { siteUrl } from "@getnyx/config";
+import { benchmarkResultDataset } from "../../lib/dataset-metadata";
 
 export function getStaticPaths() {
   return datasetSummaries().map((d) => ({ params: { id: d.id } }));
@@ -12,6 +14,11 @@ const { id } = Astro.params;
 const summary = datasetSummaries().find((d) => d.id === id)!;
 const newest = loadRun(summary.runs[0]!.run_id);
 const ds = newest.dataset;
+const jsonLd = {
+  "@context": "https://schema.org",
+  ...benchmarkResultDataset(siteUrl("benchmark", import.meta.env), ds),
+  isBasedOn: ds.upstream,
+};
 const channels = (["stable", "nightly"] as const).filter((c) => summary.runs.some((r) => r.channel === c));
 const histories = channels.map((c) => ({ channel: c, series: history(index(), ds.id, c, "f1") }));
 const board = boards(index()).find((b) => b.dataset.id === ds.id);
@@ -19,7 +26,7 @@ const board = boards(index()).find((b) => b.dataset.id === ds.id);
 const days = (pts: { created_at: string }[]) => new Set(pts.map((p) => p.created_at.slice(0, 10))).size;
 const noTrend = histories.every(({ series }) => Math.max(0, ...[...series.values()].map(days)) < 2);
 ---
-<Page title={`${shortTitle(ds)} benchmark: Nyx vs open-source SAST`} description={`Results over time for ${ds.title} (${ds.case_count} cases): precision, recall, F1 and false-positive rate per scanner and release.`} path={`/datasets/${ds.id}`}>
+<Page title={`${shortTitle(ds)} benchmark: Nyx vs open-source SAST`} description={`Results over time for ${ds.title} (${ds.case_count} cases): precision, recall, F1 and false-positive rate per scanner and release.`} path={`/datasets/${ds.id}`} jsonLd={jsonLd}>
   <section class="nx-container py-10">
     <nav aria-label="Breadcrumb" class="text-muted text-sm"><a class="nx-link" href="/">Benchmarks</a></nav>
     <h1 class="nx-h1 mt-3">{ds.title}</h1>

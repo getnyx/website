@@ -8,6 +8,7 @@ import { githubRunUrl, CATEGORY_LABELS, shortTitle } from "@getnyx/benchmark-cli
 import { allRuns, run as loadRun, provenance, fileHref, casesFile } from "../../lib/data";
 import { reproduceCommands } from "../../lib/reproduce";
 import { GITHUB, siteUrl } from "@getnyx/config";
+import { RESULTS_CREATOR, RESULTS_LICENSE } from "../../lib/dataset-metadata";
 
 export function getStaticPaths() {
   return allRuns().map((r) => ({ params: { id: r.run_id } }));
@@ -47,8 +48,8 @@ const jsonLd = {
   url: `${base}/runs/${run.run_id}`,
   dateCreated: run.created_at,
   isBasedOn: ds.upstream,
-  license: ds.license,
-  creator: { "@type": "Organization", "@id": "https://getnyx.io/#org", name: "GetNyx", url: "https://getnyx.io/" },
+  license: RESULTS_LICENSE,
+  creator: RESULTS_CREATOR,
   distribution: [
     { "@type": "DataDownload", encodingFormat: "application/json", contentUrl: `${base}${fileHref(run.run_id, "run.json")}` },
     { "@type": "DataDownload", encodingFormat: cases.endsWith(".gz") ? "application/gzip" : "application/json", contentUrl: `${base}${fileHref(run.run_id, cases)}` },
