@@ -384,10 +384,7 @@ export function mount(root: HTMLElement) {
     on("tainted", b >= 11 && b <= 13 ? 1 : b === 17 ? 1 : 0);
     on("findings", b === 14 ? 1 : b === 15 ? 0.0 : 0);
     on("rank", b === 15);
-    for (const k of ["scan", "radar", "blast", "pay", "ben"]) put(k, 0);
     on("sphere", b === 16);
-    if (b !== 16) { for (const k of ["out", "out2", "stamp"]) F(k).t = 0; crack = []; }
-    if (b !== 15) F("rankT").t = 0;
     on("lock", 0);
     if (b !== 10) { comet.a.t = 0; comet.ghost = null; }
     if (b < 10) comet.lit.forEach((l) => { l.t = 1; });
@@ -600,6 +597,9 @@ export function mount(root: HTMLElement) {
     ui.intro.classList.toggle("gone", b > 0);
     hud(b);
     applyBeat(b);
+    for (const k of ["scan", "radar", "blast", "pay", "ben"]) put(k, 0);
+    if (b !== 16) { for (const k of ["out", "out2", "stamp"]) F(k).t = 0; crack = []; }
+    if (b !== 15) F("rankT").t = 0;
     if (history.replaceState) history.replaceState(null, "", (vk === "fixed" ? "?fixed" : location.pathname) + (b ? `#${D.beats[b]!.id}` : ""));
     try {
       await scripts[b]?.();
@@ -1354,8 +1354,9 @@ export function mount(root: HTMLElement) {
   }
   // on resize, keep the beat but move homes to the new layout without delays
   function applyBeatPositionsOnly() {
-    const b = beat;
+    const b = beat, keep = camBox;
     applyBeat(b);
+    camBox = keep;
     for (const e of [...glyphs, ...stars, ...nodes]) { e.wp = 0; e.wa = 0; }
     for (const e of edges) e.w = 0;
   }
