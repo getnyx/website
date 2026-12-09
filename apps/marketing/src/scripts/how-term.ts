@@ -885,6 +885,7 @@ export function mount(root: HTMLElement) {
   let running = false;
   let auto = false;
   let montage = false;
+  let rescanned: Variant | null = null;
 
   const sleep = (ms: number, tk: number) => new Promise<boolean>((res) => setTimeout(() => res(tk === token), reduce ? Math.min(ms, 300) : ms));
 
@@ -932,7 +933,13 @@ export function mount(root: HTMLElement) {
     $<HTMLElement>("[data-next-hint]")!.hidden = false;
     if (auto || montage) {
       if (!(await sleep(montage ? 900 : 1800, tk))) return;
-      if (cur === STAGES.length - 2 && montage) { montage = false; go(STAGES.length - 1); return; }
+      if (cur === STAGES.length - 2 && montage) {
+        montage = false;
+        rescanned = variant;
+        go(STAGES.length - 1);
+        if (variant === "fixed") flash = { t: now(), role: "ok" };
+        return;
+      }
       if (cur < STAGES.length - 1) go(cur + 1);
       else setAuto(false);
     }
@@ -990,7 +997,14 @@ export function mount(root: HTMLElement) {
       goal.textContent = trace.status === 404 ? "404: Flask won't match that path. Try again." : trace.pwned ? "You ran your own command on the server. Now watch Nyx find this without running anything." : injected ? "So close: the shell tried to run it, but the .jpg suffix got in the way." : "Make the server's shell run a command of yours.";
       if (trace.pwned && !everPwned) { everPwned = true; const t = now(); flash = { t, role: "bad" }; shake = t; }
     } else {
-      goal.textContent = variant === "vuln" ? "Your move: pick the escape build_cmd should use." : trace.pwned ? "Still broken." : "shlex.quote turns it all into one harmless word. Rescan to see Nyx agree.";
+      const fs = D.v[variant].findings;
+      const taint = fs.some((f) => f.rule.startsWith("taint"));
+      goal.textContent =
+        rescanned === variant
+          ? taint
+            ? `Nyx still flags it: ${fs[0]!.rule}, rank ${fs[0]!.score}.`
+            : `Nyx agrees: the taint finding is gone${D.v[variant].verify.status === "Confirmed" ? "" : " and its exploit no longer fires"}. ${fs.length} weaker warning${fs.length === 1 ? "" : "s"} left, top rank ${Math.max(...fs.map((f) => f.score))}.`
+          : variant === "vuln" ? "Your move: pick the escape build_cmd should use." : trace.pwned ? "Still broken." : "shlex.quote turns it all into one harmless word. Rescan to see Nyx agree.";
     }
   }
   input.addEventListener("input", () => retrace(true));
