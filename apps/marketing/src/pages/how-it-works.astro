@@ -82,7 +82,7 @@ function radial(flat: FN[]): [number, number][] {
   flat.forEach((f) => f.parent >= 0 && kids[f.parent]!.push(f.i));
   const L = flat.filter((f) => !f.n.c.length).length;
   const maxD = Math.max(...flat.map((f) => f.d));
-  const RS = 212 / maxD;
+  const RS = 196 / maxD;
   const ang: number[] = [];
   let li = 0;
   const rec = (i: number) => {
@@ -92,7 +92,8 @@ function radial(flat: FN[]): [number, number][] {
     ang[i] = (ang[k[0]!]! + ang[k[k.length - 1]!]!) / 2;
   };
   rec(0);
-  return flat.map((f) => (f.d === 0 ? [TC[0], TC[1]] : [r1(TC[0] + Math.cos(ang[f.i]!) * f.d * RS), r1(TC[1] + Math.sin(ang[f.i]!) * f.d * RS)]));
+  const rad = (f: FN) => (f.n.c.length ? f.d * RS : 212);
+  return flat.map((f) => (f.d === 0 ? [TC[0], TC[1]] : [r1(TC[0] + Math.cos(ang[f.i]!) * rad(f)), r1(TC[1] + Math.sin(ang[f.i]!) * rad(f))]));
 }
 
 // ── Control-flow layout. Node ids are Nyx's; rows are placed by hand. ─────
@@ -283,6 +284,28 @@ function board(k: VariantKey) {
     chip(topmost(R.san).i, sanLabel, "c-san", 30) +
     chip(call.i, sinkLabel, "c-sink", 34) +
     chip(call.i, "py.cmdi.subprocess_shell", "c-q", 38, "3-3");
+
+  // The tree keeps only named nodes, so keywords and punctuation between
+  // leaves are drawn separately: they read as code, then fade on the walk.
+  const covered = new Uint8Array(code.length);
+  for (const f of flat) if (!f.n.c.length) covered.fill(1, f.n.b[0], f.n.b[1]);
+  let g0 = -1;
+  for (let i = 0; i <= code.length; i++) {
+    const gap = i < code.length && !covered[i] && code[i] !== "\n";
+    if (gap && g0 < 0) g0 = i;
+    if (!gap && g0 >= 0) {
+      const raw = code.slice(g0, i);
+      const lead = raw.length - raw.trimStart().length;
+      const text = raw.trim();
+      if (text) {
+        const cxy = codeXY(code, g0 + lead);
+        const kcls = /^#/.test(text) ? "cm" : /^[A-Za-z]/.test(text) ? "kw" : "pu";
+        const pos = posAttr({ 0: [cxy[0], cxy[1], 1, 1], 1: [...walkXY(cxy), 0.42, 1], 2: [...walkXY(cxy), 0.42, 0] });
+        toks += `<g class="mv tk gap ${kcls}" data-pos="${pos}"><text class="tk-t">${esc(text)}</text></g>`;
+      }
+      g0 = -1;
+    }
+  }
 
   const lines = code.trimEnd().split("\n").length;
   let gutter = "";
@@ -519,7 +542,7 @@ const phiText = (k: VariantKey) => { const p = V[k].debug.ssa.thumb.blocks[3].ph
         <rect width={W} height={H} fill="url(#hiw-dots)" />
 
         {VARIANTS.map((k) => (
-          <g data-v={k}>
+          <g data-v={k} aria-hidden="true">
             <g class="fade" data-on="0-0">
               <text class="file-h" x={CX0 - 30} y="34">app.py</text>
               <g class="gutter" set:html={B[k].gutter} />
@@ -546,7 +569,7 @@ const phiText = (k: VariantKey) => { const p = V[k].debug.ssa.thumb.blocks[3].ph
                 <rect class="hull" x="14" y="196" width="144" height="44" rx="10" /><text class="hull-l" x="20" y="192">B2</text>
                 <rect class="hull" x="162" y="196" width="144" height="44" rx="10" /><text class="hull-l" x="300" y="192" text-anchor="end">B1</text>
                 <rect class="hull" x="76" y="256" width="168" height="198" rx="10" /><text class="hull-l" x="84" y="270">B3</text>
-                <text class="phi" x="238" y="270" text-anchor="end">{phiText(k)}</text>
+                <text class="phi" x="250" y="264">{phiText(k)}</text>
               </g>
               <g class="gate" transform="translate(160,24)" data-i={`${V[k].auth.routes[0].framework} route · ${V[k].auth.routes[0].method.toUpperCase()} ${V[k].auth.routes[0].path} · handler thumb(${V[k].auth.routes[0].handler_params.join(", ")}) · auth checks: ${handler(k).auth_checks.length}`}>
                 <rect x="-74" y="-12" width="148" height="24" rx="12" />
@@ -786,6 +809,8 @@ const phiText = (k: VariantKey) => { const p = V[k].debug.ssa.thumb.blocks[3].ph
   .hiw[data-taint="run"][data-variant="vuln"] .rb.b-shell { animation: rb-on .5s both, rb-hit .6s 7.8s both; }
   .hiw[data-taint="run"] .hx-all { animation: hx-out .3s 4.4s both; }
   .hiw[data-taint="run"][data-variant="vuln"] .hx-v[data-v="vuln"], .hiw[data-taint="run"][data-variant="fixed"] .hx-v[data-v="fixed"] { animation: hx-in .3s 4.5s both; }
+  .hiw[data-taint="run"][data-variant="vuln"] .rb.b-html i, .hiw[data-taint="run"][data-variant="fixed"] .rb.b-shell i { animation: rbi-off .5s 4.4s both; }
+  @keyframes rbi-off { to { color: var(--a-san); } }
   @keyframes rb-on { from { background: #24201a; border-color: #2f2a21; } to { background: rgba(255,122,82,.75); border-color: var(--a-taint); } }
   @keyframes rb-off { to { background: #24201a; border-color: var(--a-san); } }
   @keyframes rb-hit { to { box-shadow: 0 0 0 2px var(--a-bad), 0 0 14px var(--a-bad); } }
@@ -827,12 +852,14 @@ const phiText = (k: VariantKey) => { const p = V[k].debug.ssa.thumb.blocks[3].ph
   .hiw .tk.kw .tk-t { fill: var(--a-ssa); }
   .hiw .tk.st .tk-t { fill: #b8d48c; }
   .hiw .tk.pu .tk-t { fill: var(--a-dim); }
+  .hiw .tk.cm .tk-t { fill: #6b6355; font-style: italic; }
+  .hiw .tk.gap { pointer-events: none; }
   .hiw .tk.m-src .tk-t { fill: var(--a-src); font-weight: 700; }
   .hiw .tk.m-san .tk-t { fill: var(--a-san); }
   .hiw .tk.m-sink .tk-t { fill: var(--a-sink); }
   .hiw .tk.m-route .tk-t { fill: var(--a-route); }
-  .hiw .board[data-mode="tree"] .tk-t { opacity: 0; }
-  .hiw .board[data-mode="tree"] .tk-d { opacity: 1; }
+  .hiw .board:not([data-mode="code"]) .tk-t { opacity: 0; }
+  .hiw .board:not([data-mode="code"]) .tk-d { opacity: 1; }
   .hiw .gutter text { font-size: 11px; fill: #4f483b; }
   .hiw .file-h { font-size: 12px; fill: var(--a-dim) !important; letter-spacing: .08em; }
 
@@ -961,7 +988,7 @@ const phiText = (k: VariantKey) => { const p = V[k].debug.ssa.thumb.blocks[3].ph
   .hiw .burst circle { fill: none; stroke: var(--a-bad); stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: center; }
   .hiw .board[data-s="10"] .burst > circle { animation: burst 1.1s 8s ease-out both; }
   .hiw .board[data-s="10"] .burst > circle.b2 { animation-delay: 8.25s; }
-  @keyframes burst { from { opacity: 1; transform: scale(.6); } to { opacity: 0; transform: scale(3.2); } }
+  @keyframes burst { 0% { opacity: 0; transform: scale(.6); } 1% { opacity: 1; transform: scale(.6); } 100% { opacity: 0; transform: scale(3.2); } }
   .hiw .evt { opacity: 0; }
   .hiw .evt rect { fill: var(--a-bad); }
   .hiw .evt text { font-size: 10.5px; font-weight: 700; fill: #1c0905 !important; }
@@ -1019,7 +1046,7 @@ const phiText = (k: VariantKey) => { const p = V[k].debug.ssa.thumb.blocks[3].ph
   .hiw .board[data-s="14"] .fc { animation: fadein .5s both; animation-delay: var(--d); }
 
   /* Dimmed graph under overlays */
-  .hiw .board[data-s="15"] .graph.on, .hiw .board[data-s="16"] .graph.on, .hiw .board[data-s="17"] .graph.on { opacity: .1; }
+  .hiw .board[data-s="15"] .graph.on, .hiw .board[data-s="16"] .graph.on, .hiw .board[data-s="17"] .graph.on { opacity: .05; }
 
   /* Rank */
   .hiw .rk-track { fill: none; stroke: #241f18; stroke-width: 18; }
@@ -1031,6 +1058,7 @@ const phiText = (k: VariantKey) => { const p = V[k].debug.ssa.thumb.blocks[3].ph
   .hiw .rk-sev { stroke: var(--a-bad); fill: var(--a-bad); } .hiw .rk-ana { stroke: var(--a-taint); fill: var(--a-taint); }
   .hiw .rk-evi { stroke: var(--a-ssa); fill: var(--a-ssa); } .hiw .rk-exp { stroke: var(--a-route); fill: var(--a-route); } .hiw .rk-con { stroke: var(--a-san); fill: var(--a-san); }
   .hiw .rk-sw { stroke: none; }
+  .hiw .rk-r .rk-seg { fill: none; }
   .hiw .rk-n { font-size: 56px; font-weight: 800; font-family: var(--font-sans); }
   .hiw .rk-n2 { font-size: 15px; fill: var(--a-dim) !important; font-weight: 700; }
   .hiw .rk-lt { font-size: 10px; fill: var(--a-ink2) !important; }
@@ -1093,6 +1121,9 @@ const phiText = (k: VariantKey) => { const p = V[k].debug.ssa.thumb.blocks[3].ph
   @media (max-width: 860px) {
     .hiw { padding: 0; }
     .hiw .console { display: flex; flex-direction: column; border-radius: 0; border-left: 0; border-right: 0; padding: 12px 10px 14px; gap: 10px; }
+    .hiw .console { width: 100%; max-width: 100vw; box-sizing: border-box; overflow-x: clip; }
+    .hiw .console > *, .hiw .hud > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+    .hiw .dots { flex-wrap: wrap; }
     .hiw .hud { display: contents; }
     .hiw .hud-top { order: 0; }
     .hiw .stage-wrap { order: 1; }
@@ -1270,8 +1301,8 @@ const phiText = (k: VariantKey) => { const p = V[k].debug.ssa.thumb.blocks[3].ph
       else if (e.key === "ArrowLeft") { go(cur - 1); e.preventDefault(); }
     });
 
-    if (new URLSearchParams(location.search).has("fixed")) setVariant("fixed");
     const start = D.stages.findIndex((s) => s.id === location.hash.slice(1));
+    if (new URLSearchParams(location.search).has("fixed")) setVariant("fixed");
     go(start > 0 ? start : 0);
   }
 </script>
