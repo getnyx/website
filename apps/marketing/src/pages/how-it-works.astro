@@ -1,0 +1,1395 @@
+---
+/**
+ * How Nyx works: one Flask file followed through every pass of a scan.
+ *
+ * Nothing here is drawn from memory. Trees, graphs, SSA, summaries, taint
+ * bits, scores and verdicts all come from src/data/how-it-works.json, the
+ * captured output of a real Nyx run on two versions of the same file
+ * (see src/lib/how.ts). The `vuln` version escapes with html.escape, the
+ * `fixed` version with shlex.quote; the switch at the top swaps every stage.
+ */
+import Page from "../layouts/Page.astro";
+import { GITHUB, NYX } from "@getnyx/config";
+import {
+  v, VARIANTS, CAPS, CAP_SHORT, ALL_CAPS, hex, esc, renderCode, findBytes, countNodes, leaves, nodeAt,
+  type AstNode, type Mark, type VariantKey,
+} from "../lib/how";
+
+const src = (p: string) => `${GITHUB.nyx}/tree/master/${p}`;
+const V = { vuln: v("vuln"), fixed: v("fixed") };
+const SAN = { vuln: "html.escape", fixed: "shlex.quote" } as const;
+const SANCAP = { vuln: "HTML_ESCAPE", fixed: "SHELL_ESCAPE" } as const;
+
+// ── Shared byte ranges, found in each version's own source ──────────────────
+function ranges(k: VariantKey) {
+  const c = V[k].code as string;
+  const route = findBytes(c, '@app.route("/thumb/<name>")');
+  const paramName = findBytes(c, "name", findBytes(c, "def thumb(")[1]);
+  const san = findBytes(c, `${SAN[k]}(name)`);
+  const sink = findBytes(c, "subprocess.run(cmd, shell=True)");
+  const shellKw = findBytes(c, "shell=True");
+  const call = findBytes(c, "build_cmd(name)", findBytes(c, "cmd = ")[0]);
+  const cond = findBytes(c, 'not name.endswith(".jpg")');
+  const assignJpg = findBytes(c, 'name = name + ".jpg"');
+  const ret = findBytes(c, 'return "convert " + safe + " thumb.png"');
+  const defBuild = findBytes(c, "def build_cmd(name):");
+  return { route, paramName, san, sink, shellKw, call, cond, assignJpg, ret, defBuild };
+}
+const R = { vuln: ranges("vuln"), fixed: ranges("fixed") };
+
+const code = (k: VariantKey, marks: Mark[] = [], focus?: number[]) => renderCode(V[k].code, V[k].ast as AstNode, marks, focus);
+
+// ── 01 Walk ────────────────────────────────────────────────────────────────
+const fileHash = (k: VariantKey) => Object.values(V[k].scan.findings[0].evidence.trace_file_hashes ?? {})[0] as string | undefined;
+
+// ── 02 Parse: the tree as an outline ───────────────────────────────────────
+function outline(n: AstNode, depth = 0, path = "0"): string {
+  const kids = n.c.map((c, i) => outline(c, depth + 1, `${path}.${i}`)).join("");
+  const field = n.f ? `<span class="ol-f">${esc(n.f)}:</span> ` : "";
+  const text = n.t != null ? ` <span class="ol-t">${esc(n.t.length > 28 ? n.t.slice(0, 27) + "…" : n.t)}</span>` : "";
+  const label = `${field}<span class="ol-k">${esc(n.k)}</span>${text}`;
+  const attrs = `data-hl="${n.b[0]}-${n.b[1]}"`;
+  if (!n.c.length) return `<li><span class="ol-n" tabindex="0" ${attrs}>${label}</span></li>`;
+  const open = depth < 2 ? " open" : "";
+  return `<li><details${open}><summary class="ol-n" ${attrs}>${label} <span class="ol-c">${countNodes(n) - 1}</span></summary><ul>${kids}</ul></details></li>`;
+}
+const astStats = (k: VariantKey) => ({ nodes: countNodes(V[k].ast), leaves: leaves(V[k].ast).length, depth: depthOf(V[k].ast) });
+function depthOf(n: AstNode): number { return 1 + Math.max(0, ...n.c.map(depthOf)); }
+
+// ── 03 Patterns ────────────────────────────────────────────────────────────
+const PATTERN_QUERY = `(call
+  function: (attribute
+    object: (identifier) @pkg (#eq? @pkg "subprocess"))
+  arguments: (argument_list
+    (keyword_argument
+      name: (identifier) @k (#eq? @k "shell")
+      value: (true))))
+@vuln`;
+const finding = (k: VariantKey, id: string) => (V[k].scan.findings as any[]).find((f) => f.id.startsWith(id));
+const patternHit = (k: VariantKey) => nodeAt(V[k].ast, R[k].sink[0], R[k].sink[1]);
+
+// ── 04 Labels: every call site in the file and what Nyx calls it ─────────
+type LabelRow = { b: [number, number]; text: string; role: "source" | "sanitizer" | "sink" | "none" | "entry"; label: string; how: string };
+function labelRows(k: VariantKey): LabelRow[] {
+  const r = R[k];
+  const cfgT = V[k].debug.cfg.thumb.nodes as any[];
+  const cfgB = V[k].debug.cfg.build_cmd.nodes as any[];
+  const sinkLabel = cfgT.find((n) => n.callee === "subprocess.run").labels[0];
+  const sanLabel = cfgB.find((n) => n.callee === SAN[k]).labels[0];
+  return [
+    { b: r.route, text: '@app.route("/thumb/<name>")', role: "entry", label: "Flask route", how: "Marks thumb as a request handler, so its path capture <name> is request-bound." },
+    { b: r.paramName, text: "name", role: "source", label: "Source · all 24 bits", how: "A Flask path capture. Seeded as user input carrying every capability bit." },
+    { b: r.san, text: `${SAN[k]}(name)`, role: "sanitizer", label: sanLabel, how: k === "vuln" ? "Clears the HTML bit. Says nothing about shells." : "Clears the shell bit." },
+    { b: r.call, text: "build_cmd(name)", role: "none", label: "no label", how: "A call into this file. Resolved later from its summary." },
+    { b: r.sink, text: "subprocess.run(cmd, shell=True)", role: "sink", label: sinkLabel, how: "A gated sink: armed only because shell=True." },
+  ];
+}
+
+// ── 05 CFG drawing ─────────────────────────────────────────────────────────
+type CfgNode = { id: number; kind: string; span: [number, number]; line: number; defines: string | null; callee: string | null; labels: string[]; condition_text: string | null };
+type CfgEdge = { source: number; target: number; kind: string };
+function nodeText(k: VariantKey, n: CfgNode): string {
+  const c = V[k].code as string;
+  if (n.kind === "Entry" || n.kind === "Exit") return n.kind;
+  if (n.kind === "If") return `if ${n.condition_text}`;
+  if (n.span[1] > n.span[0]) {
+    const s = c.slice(n.span[0], n.span[1]).split("\n")[0] ?? "";
+    return s.length > 34 ? s.slice(0, 33) + "…" : s;
+  }
+  return "(empty arm)";
+}
+function cfgSvg(k: VariantKey, fn: "thumb" | "build_cmd"): string {
+  const g = V[k].debug.cfg[fn] as { nodes: CfgNode[]; edges: CfgEdge[] };
+  // Hand-placed rows; node ids come from Nyx.
+  const pos: Record<number, [number, number]> =
+    fn === "thumb"
+      ? { 0: [170, 26], 2: [170, 92], 3: [86, 164], 4: [254, 164], 5: [170, 236], 6: [170, 308], 7: [170, 380], 1: [170, 446] }
+      : { 0: [170, 26], 2: [170, 92], 3: [170, 164], 1: [170, 230] };
+  const W = 340, H = fn === "thumb" ? 472 : 256;
+  const nodeW = (n: CfgNode) => (n.kind === "Entry" || n.kind === "Exit" ? 74 : n.kind === "If" ? 236 : pos[n.id]![0] !== 170 ? 150 : 236);
+  const byId = new Map(g.nodes.map((n) => [n.id, n]));
+  // Merge parallel edges (Nyx records Seq and True on the same pair).
+  const pairs = new Map<string, string[]>();
+  for (const e of g.edges) {
+    const key = `${e.source}-${e.target}`;
+    pairs.set(key, [...(pairs.get(key) ?? []), e.kind]);
+  }
+  let edges = "";
+  for (const [key, kinds] of pairs) {
+    const [a, b] = key.split("-").map(Number);
+    const [x1, y1] = pos[a!]!, [x2, y2] = pos[b!]!;
+    const sy = y1 + 15, ey = y2 - 15;
+    const kind = kinds.includes("True") ? "true" : kinds.includes("False") ? "false" : "seq";
+    const d = x1 === x2 ? `M${x1},${sy} L${x2},${ey}` : `M${x1},${sy} C${x1},${sy + 30} ${x2},${ey - 30} ${x2},${ey}`;
+    edges += `<path class="e e-${kind}" d="${d}" marker-end="url(#arr-${fn}-${k})"/>`;
+    if (kind !== "seq") {
+      const lx = (x1 + x2) / 2 + (x2 < x1 ? -10 : 10), ly = (sy + ey) / 2;
+      edges += `<text class="e-l e-l-${kind}" x="${lx}" y="${ly}" text-anchor="${x2 < x1 ? "end" : "start"}">${kinds.join(" · ")}</text>`;
+    }
+  }
+  let nodes = "";
+  for (const n of g.nodes) {
+    const [x, y] = pos[n.id]!;
+    const w = nodeW(n);
+    const role = n.labels.some((l) => l.startsWith("Sink")) ? "sink" : n.labels.some((l) => l.startsWith("Sanitizer")) ? "san" : "";
+    const hl = n.span[1] > n.span[0] ? ` data-hl="${n.span[0]}-${n.span[1]}" tabindex="0"` : "";
+    const cls = `n n-${n.kind.toLowerCase()}${role ? " n-" + role : ""}`;
+    const shape = n.kind === "Entry" || n.kind === "Exit"
+      ? `<rect x="${x - w / 2}" y="${y - 14}" width="${w}" height="28" rx="14"/>`
+      : `<rect x="${x - w / 2}" y="${y - 15}" width="${w}" height="30" rx="5"/>`;
+    const tag = `<text class="n-id" x="${x - w / 2 + 7}" y="${y + 4}">${n.id}</text>`;
+    const label = n.kind === "Entry" || n.kind === "Exit"
+      ? `<text class="n-t" x="${x}" y="${y + 4}" text-anchor="middle">${n.kind}</text>`
+      : `${tag}<text class="n-k" x="${x - w / 2 + 20}" y="${y + 4}">${n.kind}</text><text class="n-t" x="${x - w / 2 + 20 + n.kind.length * 6.6 + 6}" y="${y + 4}">${esc(n.kind === "If" ? (n.condition_text ?? "") : nodeText(k, n))}</text>`;
+    const lab = n.labels.length ? `<text class="n-lab n-lab-${role}" x="${x + w / 2 - 4}" y="${y - 19}" text-anchor="end">${esc(n.labels.join(" "))}</text>` : "";
+    nodes += `<g class="${cls}"${hl}><title>${esc(`node ${n.id} · ${n.kind} · line ${n.line}${n.labels.length ? " · " + n.labels.join(" ") : ""}`)}</title>${shape}${label}${lab}</g>`;
+    void byId;
+  }
+  return `<svg class="cfg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Control-flow graph of ${fn}: ${g.nodes.length} nodes, ${g.edges.length} edges, as Nyx built it.">
+<defs><marker id="arr-${fn}-${k}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="arrh"/></marker></defs>${edges}${nodes}</svg>`;
+}
+
+// ── 06 SSA listing ─────────────────────────────────────────────────────────
+function ssaHtml(k: VariantKey, fn: "thumb" | "build_cmd"): string {
+  const body = V[k].debug.ssa[fn];
+  const fmtOps = (op: string, ops: string[]) => {
+    if (op === "Param") return `param(${ops[0] ?? ""})`;
+    if (op === "Const") return `const(${esc(ops[0] ?? "")})`;
+    if (op === "Phi") return `φ(${ops.map((o) => esc(o)).join(", ")})`;
+    if (op === "Call") {
+      const callee = ops.find((o) => o.startsWith("callee="))?.slice(7) ?? "?";
+      const recv = ops.find((o) => o.startsWith("recv="))?.slice(5);
+      const args = ops.filter((o) => /^arg\d+=/.test(o)).map((o) => o.replace(/^arg\d+=/, ""));
+      return `${recv ? `<span class="s-v">${recv}</span>.` : ""}<span class="s-c">${esc(callee)}</span>(${args.map((a) => esc(a)).join(", ")})`;
+    }
+    return `${op.toLowerCase()}(${ops.map(esc).join(", ")})`;
+  };
+  let out = "";
+  for (const b of body.blocks) {
+    out += `<div class="s-blk"><div class="s-h">B${b.id}${b.id === body.entry ? " <i>entry</i>" : ""}${b.preds.length ? ` <span>← ${b.preds.map((p: number) => "B" + p).join(", ")}</span>` : ""}</div>`;
+    for (const i of [...b.phis, ...b.body]) {
+      const hl = i.span[1] > i.span[0] ? ` data-hl="${i.span[0]}-${i.span[1]}" tabindex="0"` : "";
+      const cls = i.op === "Phi" ? " s-phi" : i.op === "Param" ? " s-param" : "";
+      out += `<div class="s-i${cls}"${hl} data-sv="${fn}:${i.value}"><span class="s-v">v${i.value}</span> = ${fmtOps(i.op, i.operands)}${i.var_name ? ` <span class="s-n"># ${esc(i.var_name)}</span>` : ""}</div>`;
+    }
+    out += `<div class="s-t">${esc(b.terminator.replace("->", "→"))}</div></div>`;
+  }
+  return out;
+}
+
+// ── 07 Summaries ───────────────────────────────────────────────────────────
+const summ = (k: VariantKey, name: string) => (V[k].summaries as any[]).find((s) => s.name === name);
+
+// ── 10 Taint register ─────────────────────────────────────────────────────
+const bit = (name: string) => 1 << CAPS.indexOf(name);
+const SINK_CAPS = bit("SHELL_ESCAPE");
+const afterSan = (k: VariantKey) => ALL_CAPS & ~bit(SANCAP[k]);
+function capsOf(names: string[]) { return names.reduce((a, n) => a | bit(n), 0); }
+// The captured state lists the named bits the debug view prints; the source
+// itself is Cap::all() (24 bits), so the register shows all 24.
+function register(value: number, opts: { require?: number; hit?: boolean; label: string }): string {
+  let cells = "";
+  for (let i = 23; i >= 0; i--) {
+    const on = (value >> i) & 1;
+    const req = opts.require ? (opts.require >> i) & 1 : 0;
+    const cls = ["b", on ? "on" : "off", req ? "req" : "", req && on && opts.hit ? "hit" : ""].filter(Boolean).join(" ");
+    cells += `<span class="${cls}" title="bit ${i} · ${CAPS[i]}"><i>${CAP_SHORT[i]}</i></span>`;
+  }
+  return `<div class="reg" role="img" aria-label="${esc(opts.label)}">${cells}</div>`;
+}
+function taintSteps(k: VariantKey) {
+  const t = V[k].taint.thumb;
+  const b3 = t.exit.find((b: any) => b.block_id === 3).values;
+  const cmd = b3.find((x: any) => x.var_name === "cmd");
+  const events = t.events as any[];
+  // Cross-check: the captured state must agree with the 24-bit model shown.
+  const namedMask = capsOf(CAPS.slice(0, 12));
+  if ((afterSan(k) & namedMask) !== capsOf(cmd.caps)) throw new Error("captured cmd caps disagree with model");
+  return {
+    events,
+    steps: [
+      { at: R[k].paramName, title: "name enters", where: "B0 · v1 = param(0)", value: ALL_CAPS, note: "A Flask path capture is user input. Nyx seeds it with Cap::all(): every bit lit, because nothing yet says what it can't reach." },
+      { at: R[k].cond, title: "the branch joins", where: "B3 · v0 = φ(B1:v1, B2:v1)", value: ALL_CAPS, note: "Both arms of the if hand the same value to the φ. Joining two states ORs their bits, so nothing is lost." },
+      { at: R[k].call, title: "build_cmd runs", where: "B3 · v13 = build_cmd(v0, v2)", value: afterSan(k), note: `The summary of build_cmd says param 0 reaches the return with StripBits(${SANCAP[k]}). One bit goes dark.` },
+      { at: R[k].sink, title: "the sink checks", where: "B3 · v14 = subprocess.run(v13, …)", value: afterSan(k), require: SINK_CAPS, note: k === "vuln" ? "The sink needs SHELL_ESCAPE. cmd still carries it: 0xFFFFFD & 0x000004 = 0x000004. That nonzero AND is the whole finding." : "The sink needs SHELL_ESCAPE. shlex.quote already cleared it: 0xFFFFFB & 0x000004 = 0. No event, no finding." },
+    ],
+  };
+}
+
+// ── 14–17 Findings, rank, verify, report ──────────────────────────────────
+const RANK_LABEL: Record<string, string> = { severity: "Severity", analysis_kind: "Taint-backed", evidence: "Evidence", exposure: "Exposure", confidence: "Confidence" };
+function rankParts(f: any) {
+  return (f.rank_reason as [string, string][]).map(([k, val]) => ({ k, label: RANK_LABEL[k] ?? k, n: parseFloat(val), raw: val }));
+}
+const sarifExcerpt = (k: VariantKey) => {
+  const s = V[k].sarif;
+  const run = s.runs[0];
+  return JSON.stringify({ version: s.version, runs: [{ tool: { driver: { name: run.tool.driver.name, version: run.tool.driver.version } }, results: run.results.map((r: any) => ({ ruleId: r.ruleId, level: r.level, message: r.message, locations: r.locations, ...(r.codeFlows ? { codeFlows: `[${r.codeFlows[0].threadFlows[0].locations.length} steps]` } : {}) })) }] }, null, 2);
+};
+const jsonExcerpt = (k: VariantKey) => {
+  const f = V[k].scan.findings.map((f: any) => ({
+    id: f.id, severity: f.severity, confidence: f.confidence, line: f.line, col: f.col, message: f.message,
+    rank_score: f.rank_score, rank_reason: f.rank_reason,
+    evidence: { source_kind: f.evidence.source_kind, sink_caps: f.evidence.sink_caps, hop_count: f.evidence.hop_count, flow_steps: f.evidence.flow_steps ? `[${f.evidence.flow_steps.length} steps]` : undefined, symbolic: f.evidence.symbolic ? { verdict: f.evidence.symbolic.verdict, paths_explored: f.evidence.symbolic.paths_explored } : undefined, dynamic_verdict: f.evidence.dynamic_verdict?.status },
+    exposure: f.exposure ? `${f.exposure.method} ${f.exposure.route}${f.exposure.auth_required ? "" : " (unauthenticated)"}` : undefined,
+  }));
+  return JSON.stringify({ findings: f }, null, 2);
+};
+
+// ── Stage list (also drives the rail) ─────────────────────────────────────
+const ACTS = [
+  { name: "Read", stages: [["walk", "Walk"], ["parse", "Parse"], ["patterns", "Patterns"]] },
+  { name: "Model", stages: [["labels", "Label"], ["cfg", "Control flow"], ["ssa", "SSA"], ["summaries", "Summaries"], ["order", "Call order"]] },
+  { name: "Track", stages: [["points-to", "Points-to"], ["taint", "Taint"], ["bounds", "Bounds & paths"], ["symex", "Symbolic"], ["side", "Side checks"]] },
+  { name: "Decide", stages: [["finding", "Finding"], ["rank", "Rank"], ["verify", "Verify"], ["report", "Report"]] },
+] as const;
+const STAGES = ACTS.flatMap((a) => a.stages.map(([id, name]) => ({ id, name, act: a.name })));
+const num = (id: string) => String(STAGES.findIndex((s) => s.id === id) + 1).padStart(2, "0");
+
+const vulnTaint = finding("vuln", "taint-");
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  headline: "How Nyx works",
+  description: "One Flask file followed through every pass of a Nyx scan, with Nyx's real output at each step.",
+  author: { "@type": "Person", "@id": "https://getnyx.io/#founder", name: "Eli Peter" },
+  publisher: { "@id": "https://getnyx.io/#org" },
+  about: { "@type": "SoftwareApplication", name: "Nyx" },
+};
+---
+<Page
+  title="How Nyx works"
+  description="Follow one Flask file through every pass of a Nyx scan: parse tree, control flow, SSA, taint bits, summaries, score and sandbox verdict, all from a real run."
+  path="/how-it-works"
+  jsonLd={jsonLd}
+>
+<div class="hiw" data-variant="vuln">
+  <section class="night">
+    <div class="nx-container hero">
+      <div class="hero-copy">
+        <h1>One file.<br />Every pass.</h1>
+        <p class="lead">This Flask handler builds a shell command from a URL. Follow it through Nyx. Every tree, graph, bit and score on this page is what Nyx produced for this exact file.</p>
+        <div class="swap" role="group" aria-label="Sanitizer inside build_cmd">
+          <span class="swap-q">build_cmd escapes with</span>
+          <button type="button" data-set-variant="vuln" aria-pressed="true"><code>html.escape</code></button>
+          <button type="button" data-set-variant="fixed" aria-pressed="false"><code>shlex.quote</code></button>
+        </div>
+        <p class="swap-note">
+          <span data-v="vuln">That escapes HTML. The shell never sees it. Switch to see what changes.</span>
+          <span data-v="fixed">That escapes for the shell. Every stage below now shows the fixed file.</span>
+        </p>
+      </div>
+      <figure class="hero-code">
+        <figcaption><span>app.py</span><span class="verdict" data-v="vuln">Nyx: command injection, confirmed</span><span class="verdict ok" data-v="fixed">Nyx: no taint flow</span></figcaption>
+        {VARIANTS.map((k) => (
+          <pre class="code" data-v={k} set:html={code(k, [
+            { b: R[k].paramName, cls: "m-src" },
+            { b: R[k].san, cls: k === "vuln" ? "m-san-bad" : "m-san" },
+            { b: R[k].sink, cls: "m-sink" },
+          ])} />
+        ))}
+      </figure>
+    </div>
+    <div class="nx-container rail-wrap">
+      <ol class="rail" aria-label="Stages">
+        {ACTS.map((a) => (
+          <li class="act">
+            <span class="act-n">{a.name}</span>
+            <ol>
+              {a.stages.map(([id, name]) => (
+                <li><a href={`#${id}`} data-rail={id}><span class="dot" aria-hidden="true"></span><span class="rn">{num(id)}</span> {name}</a></li>
+              ))}
+            </ol>
+          </li>
+        ))}
+      </ol>
+      <p class="rail-note">Stages 02 to 07 run twice. Pass 1 writes a summary of every function. Pass 2 reruns each file with every summary in hand, callees first, and reports.</p>
+    </div>
+  </section>
+
+  <div class="bar" aria-hidden="true">
+    <div class="nx-container bar-in">
+      <span class="bar-n" data-bar-n>01</span><span class="bar-t" data-bar-t>Walk</span>
+      <span class="bar-track"><span class="bar-fill" data-bar-fill></span></span>
+      <span class="bar-v"><span data-v="vuln">html.escape</span><span data-v="fixed">shlex.quote</span></span>
+    </div>
+  </div>
+
+  <!-- 01 Walk -->
+  <section class="st" id="walk" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("walk")}</span><div><h2>Walk</h2><p>Nyx lists the files worth reading and picks a grammar for each by its extension.</p></div><a class="st-src" href={src("src/walk.rs")}>src/walk.rs</a></header>
+      <div class="st-b one">
+        <div class="art">
+          {VARIANTS.map((k) => (
+            <div class="files" data-v={k}>
+              <div class="files-row head"><span>file</span><span>language</span><span>bytes</span><span>content hash</span></div>
+              <div class="files-row"><span class="mono">app.py</span><span>python</span><span class="mono">{(V[k].code as string).length}</span><span class="mono hash">{fileHash(k)?.slice(0, 16)}…</span></div>
+            </div>
+          ))}
+          <ul class="facts">
+            <li>Follows <code>.gitignore</code>, skips hidden files, and resolves every path so a symlink can't lead outside the scan root.</li>
+            <li>A file is binary if more than 1% of its bytes are NUL. Size limits apply before Nyx reads a byte.</li>
+            <li>With the index on, an unchanged hash and unchanged cross-file lookups let a rescan replay this file instead of analysing it.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 Parse -->
+  <section class="st" id="parse" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("parse")}</span><div><h2>Parse</h2><p>tree-sitter turns the text into a syntax tree. Point at a node to see the code it covers.</p></div><a class="st-src" href={src("src/ast/")}>src/ast/</a></header>
+      <div class="st-b">
+        <div class="pane-code">{VARIANTS.map((k) => <pre class="code" data-v={k} set:html={code(k)} />)}</div>
+        <div class="art">
+          {VARIANTS.map((k) => {
+            const s = astStats(k);
+            return (
+              <div data-v={k}>
+                <div class="stats"><span><b>{s.nodes}</b> named nodes</span><span><b>{s.leaves}</b> leaves</span><span><b>{s.depth}</b> deep</span><span><b>0</b> errors</span></div>
+                <ul class="outline" set:html={outline(V[k].ast)} />
+              </div>
+            );
+          })}
+          <ul class="facts">
+            <li>Grammar: tree-sitter-python 0.25 on tree-sitter 0.26, the versions Nyx pins. This tree is that parser's output for app.py.</li>
+            <li>Parsing stops after 10 s per file and reports <code>engine.parse_timeout</code> instead of hanging.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 Patterns -->
+  <section class="st" id="patterns" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("patterns")}</span><div><h2>Patterns</h2><p>Some bugs are visible in the tree's shape alone. Nyx matches these with tree-sitter queries.</p></div><a class="st-src" href={src("src/patterns/python.rs")}>src/patterns/</a></header>
+      <div class="st-b">
+        <div class="pane-code">{VARIANTS.map((k) => <pre class="code" data-v={k} set:html={code(k, [{ b: R[k].sink, cls: "m-match" }, { b: R[k].shellKw, cls: "m-match-k" }], [19])} />)}</div>
+        <div class="art">
+          <div class="q">
+            <div class="q-h"><code>py.cmdi.subprocess_shell</code><span>Tier B · High</span></div>
+            <pre class="q-b">{PATTERN_QUERY}</pre>
+          </div>
+          {VARIANTS.map((k) => {
+            const f = finding(k, "py.cmdi.subprocess_shell");
+            const hit = patternHit(k);
+            return (
+              <div class="hit" data-v={k}>
+                <span class="hit-k">match</span>
+                <span><code>{hit?.k}</code> at line {f.line}:{f.col}, confidence <b>{f.confidence}</b></span>
+                <p>{k === "vuln" ? "It fires on structure: a subprocess call with shell=True. It has no idea where cmd came from." : "It still fires. Patterns read the shape, not the data, so they can't see shlex.quote inside build_cmd."}</p>
+              </div>
+            );
+          })}
+          <ul class="facts">
+            <li>All of a language's patterns compile into one combined query, so the tree is walked once. Python has 19.</li>
+            <li>Tier A fires on shape alone. Tier B, like this one, puts a guard in the query: <code>value: (true)</code> means shell=False never matches.</li>
+            <li>In a full scan, a pattern hit on a site that taint analysis proved sanitised can be dropped later.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 Labels -->
+  <section class="st" id="labels" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("labels")}</span><div><h2>Label</h2><p>Each call gets a role: where untrusted data comes from, what cleans it, and what it can damage.</p></div><a class="st-src" href={src("src/labels/")}>src/labels/</a></header>
+      <div class="st-b">
+        <div class="pane-code">{VARIANTS.map((k) => <pre class="code" data-v={k} set:html={code(k, [
+          { b: R[k].paramName, cls: "m-src" }, { b: R[k].san, cls: k === "vuln" ? "m-san-bad" : "m-san" }, { b: R[k].sink, cls: "m-sink" }, { b: R[k].route, cls: "m-entry" },
+        ], [10, 14, 15, 18, 19])} />)}</div>
+        <div class="art">
+          {VARIANTS.map((k) => (
+            <ul class="labels" data-v={k}>
+              {labelRows(k).map((r) => (
+                <li class={`lr lr-${r.role}`} data-hl={`${r.b[0]}-${r.b[1]}`} tabindex="0">
+                  <code>{r.text}</code>
+                  <span class="lr-l">{r.label}</span>
+                  <span class="lr-h">{r.how}</span>
+                </li>
+              ))}
+            </ul>
+          ))}
+          <div class="gate">
+            <div class="gate-h">How the <code>subprocess.run</code> gate decides</div>
+            <div class="gate-r on"><code>shell=True</code><span>armed</span></div>
+            <div class="gate-r on"><code>shell=flag</code><span>armed, because Nyx can't prove flag is False</span></div>
+            <div class="gate-r"><code>(no shell)</code><span>not a sink: Python's default is shell=False</span></div>
+          </div>
+          <ul class="facts">
+            <li>Labels are <code>Source(Cap)</code>, <code>Sanitizer(Cap)</code> or <code>Sink(Cap)</code>. Cap is a 24-bit set of attack classes.</li>
+            <li>Matching runs on callee suffixes in two passes, exact before prefix, so <code>sanitize_</code> can never shadow <code>sanitize_shell</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 CFG -->
+  <section class="st" id="cfg" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("cfg")}</span><div><h2>Control flow</h2><p>Each function becomes a graph of what can run after what. Point at a node to find it in the code.</p></div><a class="st-src" href={src("src/cfg/")}>src/cfg/</a></header>
+      <div class="st-b">
+        <div class="pane-code">{VARIANTS.map((k) => <pre class="code" data-v={k} set:html={code(k, [], [9, 10, 11, 15, 16, 17, 18, 19, 20])} />)}</div>
+        <div class="art">
+          <div class="cfgs">
+            {VARIANTS.map((k) => (
+              <div class="cfg-pair" data-v={k}>
+                <figure><figcaption><code>thumb</code> · {V[k].debug.cfg.thumb.nodes.length} nodes · {V[k].debug.cfg.thumb.edges.length} edges</figcaption><Fragment set:html={cfgSvg(k, "thumb")} /></figure>
+                <figure><figcaption><code>build_cmd</code> · {V[k].debug.cfg.build_cmd.nodes.length} nodes</figcaption><Fragment set:html={cfgSvg(k, "build_cmd")} /></figure>
+              </div>
+            ))}
+          </div>
+          <ul class="facts">
+            <li>Node kinds: Entry, Exit, Seq, If, Loop, Break, Continue, Return, Throw, Call. Edge kinds: Seq, True, False, Back, Exception.</li>
+            <li>An If keeps its condition text (up to 256 characters) and up to 8 variables. The path checker reads them back later.</li>
+            <li>Node 4 is real: the empty False arm of the if, so both arms meet at node 5.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 SSA -->
+  <section class="st" id="ssa" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("ssa")}</span><div><h2>SSA</h2><p>Every value gets one name and one definition, so Nyx can follow it exactly. Where branches meet, a φ picks the value.</p></div><a class="st-src" href={src("src/ssa/")}>src/ssa/</a></header>
+      <div class="st-b">
+        <div class="pane-code">{VARIANTS.map((k) => <pre class="code" data-v={k} set:html={code(k, [], [9, 10, 11, 15, 16, 17, 18, 19, 20])} />)}</div>
+        <div class="art">
+          {VARIANTS.map((k) => (
+            <div class="ssa" data-v={k}>
+              <div class="ssa-f"><div class="ssa-fh"><code>thumb</code></div><Fragment set:html={ssaHtml(k, "thumb")} /></div>
+              <div class="ssa-f"><div class="ssa-fh"><code>build_cmd</code></div><Fragment set:html={ssaHtml(k, "build_cmd")} /></div>
+            </div>
+          ))}
+          <div class="passes" aria-label="Optimisation passes, in order">
+            {["const prop", "fold branches", "copy prop", "aliases", "dead code", "type facts", "XML config", "XPath config", "heap points-to", "module aliases"].map((p, i) => <span><i>{i + 1}</i>{p}</span>)}
+          </div>
+          <ul class="facts">
+            <li>Names a function reads but never defines, like <code>subprocess</code> and <code>build_cmd</code>, come in as parameters (v2, v5 to v8), so lookups stay uniform.</li>
+            <li>Both arms of the if pass the same <code>v1</code> to the φ. For taint, appending ".jpg" changes nothing.</li>
+            <li>Built with dominance frontiers (Cytron et al.). <code>Undef</code> keeps one φ operand per predecessor.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 07 Summaries -->
+  <section class="st" id="summaries" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("summaries")}</span><div><h2>Summaries</h2><p>Pass 1 writes down what each function does at its edges. Pass 2 reads that instead of walking into the callee again.</p></div><a class="st-src" href={src("src/summary/")}>src/summary/</a></header>
+      <div class="st-b one">
+        <div class="art">
+          {VARIANTS.map((k) => {
+            const b = summ(k, "build_cmd"), t = summ(k, "thumb");
+            return (
+              <div class="fns" data-v={k}>
+                <div class="fn">
+                  <div class="fn-h"><code>build_cmd(name)</code></div>
+                  <div class="fn-port in">param 0</div>
+                  <div class="fn-wire"><span class="fn-x">{b.ssa_summary.param_to_return[0].transform}</span></div>
+                  <div class="fn-port out">return</div>
+                  <div class="fn-meta">sanitizer_caps {JSON.stringify(b.sanitizer_caps)} · calls {b.callees.map((c: any) => c.name).join(", ")}</div>
+                </div>
+                <div class="fn">
+                  <div class="fn-h"><code>thumb(name)</code></div>
+                  <div class="fn-port in">param 0</div>
+                  {t.ssa_summary.param_to_sink.length ? (
+                    <div class="fn-wire sink"><span class="fn-x">reaches sink {t.ssa_summary.param_to_sink[0].sink_caps.join(", ")}</span></div>
+                  ) : (
+                    <div class="fn-wire cut"><span class="fn-x">param_to_sink: none</span></div>
+                  )}
+                  <div class="fn-port out sink">subprocess.run</div>
+                  <div class="fn-meta">sink_caps {JSON.stringify(t.sink_caps)} · calls {t.callees.map((c: any) => c.name).join(", ")}</div>
+                </div>
+              </div>
+            );
+          })}
+          <details class="raw"><summary>Raw summaries</summary>{VARIANTS.map((k) => <pre data-v={k}>{JSON.stringify(V[k].summaries.map((s: any) => ({ name: s.name, arity: s.arity, source_caps: s.source_caps, sanitizer_caps: s.sanitizer_caps, sink_caps: s.sink_caps, callees: s.callees.map((c: any) => c.name), ssa_summary: s.ssa_summary })), null, 2)}</pre>)}</details>
+          <ul class="facts">
+            <li data-v="fixed">In the fixed file, thumb's summary has no param-to-sink entry: by the time name reaches subprocess.run, its shell bit is gone. A caller of thumb inherits that fact for free.</li>
+            <li>A transform is <code>Identity</code>, <code>StripBits(Cap)</code> or <code>AddBits(Cap)</code>. That's how a sanitizer two files away still counts.</li>
+            <li>Summaries from every file merge into one global map. With the index on they live in SQLite, and each pass-2 lookup is fingerprinted so a rescan knows exactly which callers a change reopens.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 08 Call order -->
+  <section class="st" id="order" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("order")}</span><div><h2>Call order</h2><p>Pass 2 analyses callees before callers, so every summary a caller needs is already final.</p></div><a class="st-src" href={src("src/callgraph.rs")}>src/callgraph.rs</a></header>
+      <div class="st-b one">
+        <div class="art">
+          <div class="order">
+            <div class="ord"><span class="ord-i">1</span><code>build_cmd</code><span class="ord-why">calls only {SAN.vuln.split(".")[0]}/{SAN.fixed.split(".")[0]} library code</span></div>
+            <div class="ord-arrow" aria-hidden="true">called by</div>
+            <div class="ord"><span class="ord-i">2</span><code>thumb</code><span class="ord-why">calls build_cmd, then subprocess.run</span></div>
+          </div>
+          <div class="scc">
+            <svg viewBox="0 0 220 92" class="scc-svg" role="img" aria-label="Two functions that call each other form a strongly connected component, iterated together until their summaries stop changing.">
+              <circle cx="50" cy="46" r="26"/><circle cx="170" cy="46" r="26"/>
+              <text x="50" y="50" text-anchor="middle">f</text><text x="170" y="50" text-anchor="middle">g</text>
+              <path d="M76,38 C110,16 130,16 144,38" marker-end="url(#scc-a)"/><path d="M144,54 C130,76 110,76 76,54" marker-end="url(#scc-a)"/>
+              <defs><marker id="scc-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker></defs>
+            </svg>
+            <p>No recursion here. When functions do call each other, Nyx finds the cycle (Tarjan's SCC), reruns the group until its summaries stop changing, and stops at 64 rounds. A cycle detector ends it sooner if the state starts repeating.</p>
+          </div>
+          <ul class="facts">
+            <li>A file's level is one more than the highest file it calls. Files on one level run in parallel, sorted by path so results are deterministic.</li>
+            <li>After round one of a fixed point, only files that call a changed function are analysed again.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 09 Points-to -->
+  <section class="st" id="points-to" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("points-to")}</span><div><h2>Points-to</h2><p>Which values might be the same object. It keeps <code>obj.a</code> and <code>obj.b</code> apart, so tainting one field doesn't taint the other.</p></div><a class="st-src" href={src("src/pointer/")}>src/pointer/</a></header>
+      <div class="st-b one">
+        <div class="art">
+          {VARIANTS.map((k) => {
+            const p = V[k].debug.pointer.thumb;
+            const loc = new Map(p.locations.map((l: any) => [l.id, l.display]));
+            return (
+              <div data-v={k}>
+                <div class="pt">
+                  {p.values.map((x: any) => (
+                    <div class="pt-r"><span class="pt-v">v{x.ssa_value}</span><span class="pt-n">{x.var_name ?? "(result)"}</span><span class="pt-a" aria-hidden="true">→</span><span class="pt-l">{x.points_to.map((i: number) => loc.get(i)).join(", ")}</span></div>
+                  ))}
+                </div>
+                <p class="art-note"><code>thumb</code>: {p.location_count} abstract locations, {p.field_reads.length} field reads, {p.field_writes.length} field writes. Nothing here shares an object, which is the answer most code gives.</p>
+              </div>
+            );
+          })}
+          <ul class="facts">
+            <li>Field-sensitive Steensgaard: a flow-insensitive union-find over SSA values. Field chains deeper than 3 fold to Top; at most 32 heap objects per set.</li>
+            <li>The same facts give the lock checker <code>Field(c, mu)</code> for <code>c.mu.Lock()</code> instead of all of <code>c</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 Taint -->
+  <section class="st st-key" id="taint" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("taint")}</span><div><h2>Taint</h2><p>Each tainted value carries 24 bits, one per attack class it could still cause. Sanitizers clear bits. A sink fires if a bit it needs is still lit.</p></div><a class="st-src" href={src("src/taint/")}>src/taint/</a></header>
+      <div class="st-b">
+        <div class="pane-code">{VARIANTS.map((k) => <pre class="code" data-v={k} set:html={code(k, [
+          { b: R[k].paramName, cls: "m-src" }, { b: R[k].san, cls: k === "vuln" ? "m-san-bad" : "m-san" }, { b: R[k].sink, cls: "m-sink" },
+        ], [10, 15, 16, 17, 18, 19])} />)}</div>
+        <div class="art">
+          {VARIANTS.map((k) => {
+            const T = taintSteps(k);
+            return (
+              <div class="taint" data-v={k} data-stepper>
+                <div class="legend"><span class="lg on">lit: can still cause</span><span class="lg off">cleared</span><span class="lg req">the sink needs</span></div>
+                <ol class="tsteps">
+                  {T.steps.map((s, i) => (
+                    <li class="tstep" data-step={i} data-hl={`${s.at[0]}-${s.at[1]}`}>
+                      <div class="ts-h"><span class="ts-i">{i + 1}</span><span class="ts-t">{s.title}</span><code class="ts-w">{s.where}</code><code class="ts-x">{hex(s.value)}</code></div>
+                      <Fragment set:html={register(s.value, { require: s.require, hit: k === "vuln", label: `${s.title}: ${hex(s.value)}` })} />
+                      {s.require ? (
+                        <div class="and">
+                          <span>cmd <code>{hex(s.value)}</code></span><span>&amp; sink <code>{hex(s.require)}</code></span><span>= <code class={k === "vuln" ? "and-hit" : "and-zero"}>{hex(s.value & s.require)}</code></span>
+                        </div>
+                      ) : null}
+                      <p>{s.note}</p>
+                    </li>
+                  ))}
+                </ol>
+                <div class="tctl">
+                  <button type="button" data-step-play>Play</button>
+                  <button type="button" data-step-prev aria-label="Previous step">←</button>
+                  <button type="button" data-step-next aria-label="Next step">→</button>
+                  <span class="tctl-s" data-step-label>step 1 of 4</span>
+                </div>
+                <div class={k === "vuln" ? "tev hit" : "tev"}>
+                  {T.events.length ? (
+                    <span>Taint event at CFG node {T.events[0].sink_node}: <code>{T.events[0].tainted_values[0].var_name}</code> reaches a sink needing <code>{T.events[0].sink_caps.join(", ")}</code>, via a summary.</span>
+                  ) : (
+                    <span>No taint event. The worklist finished with nothing lit where it matters.</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          <ul class="facts">
+            <li>A FIFO worklist over SSA blocks until nothing changes. Joining states ORs the bits; "validated on every path" facts intersect.</li>
+            <li>Each value remembers up to 32 origins. Past that, Nyx keeps a fixed, order-independent subset and notes <code>OriginsTruncated</code> on the finding.</li>
+            <li>One level of context: a small callee (under 500 blocks) is re-run with the actual argument bits, so one helper can be safe at one call and unsafe at another.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11 Bounds & paths -->
+  <section class="st" id="bounds" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("bounds")}</span><div><h2>Bounds &amp; paths</h2><p>Alongside the bits, Nyx tracks what values can be and which branches can actually happen. Either can rule a finding out.</p></div><a class="st-src" href={src("src/abstract_interp/")}>src/abstract_interp/</a></header>
+      <div class="st-b">
+        <div class="pane-code">{VARIANTS.map((k) => <pre class="code" data-v={k} set:html={code(k, [{ b: R[k].cond, cls: "m-cond" }], [16, 17, 18, 19, 20])} />)}</div>
+        <div class="art">
+          {VARIANTS.map((k) => {
+            const ai = V[k].debug["abstract-interp"].thumb;
+            const val = ai.blocks.find((b: any) => b.block_id === 3).values[0];
+            const tf = V[k].debug["type-facts"].thumb;
+            return (
+              <div class="bounds" data-v={k}>
+                <div class="bd"><span class="bd-k">abstract value</span><span>v{val.ssa_value} <code>"ok"</code>: prefix <code>{JSON.stringify(val.string_prefix)}</code>, suffix <code>{JSON.stringify(val.string_suffix)}</code>, no interval</span></div>
+                <div class="bd"><span class="bd-k">type facts</span><span>{tf.facts.length} of {tf.total_values} values typed ({tf.facts.map((f: any) => `v${f.ssa_value}: ${f.kind}`).join(", ")}); {tf.unknown_count} unknown</span></div>
+                <div class="bd"><span class="bd-k">branch</span><span><code>not name.endswith(".jpg")</code>: both arms satisfiable, nothing pruned</span></div>
+              </div>
+            );
+          })}
+          <p class="art-note">Not much to prove in this file. Everything the shell sees comes from the request. Here is where these layers earn their keep:</p>
+          <div class="cases">
+            <div class="case"><code>requests.get("https://api.example.com/" + user)</code><span>Locked prefix: the host can't change, so the SSRF finding is dropped.</span></div>
+            <div class="case"><code>cursor.execute("… LIMIT %d" % int(n))</code><span>A proven Int with a bounded interval can't inject SQL.</span></div>
+            <div class="case"><code>if x &gt; 5 and x &lt; 3: sink(x)</code><span>The branch can't be taken. The path is pruned.</span></div>
+          </div>
+          <ul class="facts">
+            <li>Abstract values: integer intervals, string prefix and suffix (up to 256 and 128 characters), known bits, and path facts like <code>..</code>, absolute and normalised.</li>
+            <li>Branch facts: exact values, exclusions, bounds, null and type per variable, up to 64 entries per path. An unsatisfiable branch is dropped. An optional Z3 backend is available in <code>smt</code> builds.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 12 Symbolic -->
+  <section class="st" id="symex" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("symex")}</span><div><h2>Symbolic execution</h2><p>For each taint finding, Nyx rebuilds the value the sink receives as an expression, path by path, to check that the flow can really happen.</p></div><a class="st-src" href={src("src/symex/")}>src/symex/</a></header>
+      <div class="st-b one">
+        <div class="art">
+          <div data-v="vuln">
+            <div class="sym">
+              <div class="sym-row"><span class="sym-k">verdict</span><b class="sym-ok">{vulnTaint.evidence.symbolic.verdict}</b></div>
+              <div class="sym-row"><span class="sym-k">paths explored</span><b>{vulnTaint.evidence.symbolic.paths_explored}</b></div>
+              <div class="sym-row"><span class="sym-k">constraints checked</span><b>{vulnTaint.evidence.symbolic.constraints_checked}</b></div>
+              <div class="sym-w"><span class="sym-k">witness</span><code>{vulnTaint.evidence.symbolic.witness}</code></div>
+            </div>
+            <p class="art-note">Read the witness from the inside out: a symbolic input goes through <code>htmlEscape(…)</code> and lands, still symbolic, in the shell command. Two paths (one per arm of the if), both reach the sink.</p>
+          </div>
+          <div data-v="fixed">
+            <div class="sym"><div class="sym-row"><span class="sym-k">verdict</span><b>not run</b></div></div>
+            <p class="art-note">Symbolic execution only checks taint findings, and the fixed file has none.</p>
+          </div>
+          <ul class="facts">
+            <li>Up to 8 paths and 500 steps per finding, 3 levels into callees. Deeper expressions become Unknown instead of growing.</li>
+            <li>A confirmed witness raises confidence. An infeasible one lowers it by 5 points, which usually sinks the finding.</li>
+            <li>Off by default, a backwards pass can also walk from each sink to its sources to confirm the flow.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13 Side checks -->
+  <section class="st" id="side" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("side")}</span><div><h2>Side checks</h2><p>Three more analyses run on the same graphs: who can reach this code, how resources are used, and the graph's shape itself.</p></div><a class="st-src" href={src("src/auth_analysis/")}>src/auth_analysis/</a></header>
+      <div class="st-b one">
+        <div class="art">
+          <div class="side">
+            {VARIANTS.map((k) => {
+              const a = V[k].auth;
+              const route = a.routes[0];
+              const unit = a.units.find((u: any) => u.kind === "RouteHandler");
+              return (
+                <div class="sd" data-v={k}>
+                  <div class="sd-h">Auth <a href={src("src/auth_analysis/")}>auth_analysis</a></div>
+                  <p><code>{route.framework} {route.method.toUpperCase()} {route.path}</code> → <code>thumb</code>, params {JSON.stringify(route.handler_params)}, middleware {JSON.stringify(route.middleware)}, auth checks {JSON.stringify(unit.auth_checks)}.</p>
+                  <p class="sd-out">Reachable without signing in. That raises the score later.</p>
+                </div>
+              );
+            })}
+            <div class="sd">
+              <div class="sd-h">Resources <a href={src("src/state/")}>state</a></div>
+              <p>Tracks every file, socket and lock through Open, Closed and Moved, so it can report use after close, double close and leaks.</p>
+              <p class="sd-out">Nothing opened here. Silent.</p>
+            </div>
+            {VARIANTS.map((k) => {
+              const f = finding(k, "cfg-unguarded-sink");
+              return (
+                <div class="sd" data-v={k}>
+                  <div class="sd-h">Graph shape <a href={src("src/cfg_analysis/")}>cfg_analysis</a></div>
+                  <p>Looks for sinks with no guard or sanitizer above them in the function's own graph, unreachable code and gaps in error handling.</p>
+                  {f ? <p class="sd-out warn"><code>{f.id}</code>: {f.message}. With the taint finding gone, this weaker check speaks up, because it doesn't look inside <code>build_cmd</code>.</p> : <p class="sd-out">Quiet. A taint finding already covers this sink, so the weaker structural one is dropped.</p>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 14 Finding -->
+  <section class="st" id="finding" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("finding")}</span><div><h2>Finding</h2><p>The taint event becomes a finding with a rule, a severity and a confidence you can check by hand.</p></div><a class="st-src" href={src("src/evidence.rs")}>src/evidence.rs</a></header>
+      <div class="st-b one">
+        <div class="art">
+          <div data-v="vuln">
+            <div class="fd">
+              <div class="fd-row"><span class="fd-k">rule</span><code>{vulnTaint.id}</code></div>
+              <div class="fd-row"><span class="fd-k">severity</span><span><b>{vulnTaint.severity}</b>, because the source is user input</span></div>
+              <div class="fd-row"><span class="fd-k">steps</span><span>{vulnTaint.evidence.flow_steps.map((s: any) => `${s.kind} line ${s.line}`).join(" → ")}</span></div>
+            </div>
+            <div class="conf">
+              <div class="conf-h">Confidence, in points</div>
+              {[
+                ["source is user input", 3], ["source, sink and snippets recorded", 3], [`${vulnTaint.evidence.hop_count} hops (0 to 3 is free)`, 0],
+                ["needs one bit only", 1], ["crossed a function by summary", -1], ["symbolic witness: flows to the sink", 3],
+              ].map(([l, n]) => <div class="conf-r"><span>{l}</span><b class={(n as number) < 0 ? "neg" : (n as number) === 0 ? "zero" : ""}>{(n as number) > 0 ? "+" : ""}{n}</b></div>)}
+              <div class="conf-r total"><span>total 9, and 5 or more is High</span><b>{vulnTaint.confidence}</b></div>
+            </div>
+          </div>
+          <div data-v="fixed">
+            <div class="fd">
+              {(V.fixed.scan.findings as any[]).map((f) => (
+                <div class="fd-row"><span class="fd-k">{f.severity}</span><span><code>{f.id}</code>, confidence {f.confidence}</span></div>
+              ))}
+            </div>
+            <p class="art-note">No taint finding. What's left: the shell=True pattern (High severity, Medium confidence, as every pattern hit gets) and the structural note. Both still point at a shell, so they stay worth a look.</p>
+          </div>
+          <ul class="facts">
+            <li>Taint flows that end at the same sink line with the same bits are merged, keeping the shortest path. <code>nyx:ignore</code> comments mark findings suppressed instead of hiding them.</li>
+            <li>A finding that hit an analysis limit is capped at Medium. <code>--require-converged</code> drops those in CI.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 15 Rank -->
+  <section class="st" id="rank" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("rank")}</span><div><h2>Rank</h2><p>Every finding gets a score from parts you can read. The most exploitable come first.</p></div><a class="st-src" href={src("src/rank.rs")}>src/rank.rs</a></header>
+      <div class="st-b one">
+        <div class="art">
+          {VARIANTS.map((k) => (
+            <div class="ranks" data-v={k}>
+              {(V[k].scan.findings as any[]).map((f) => (
+                <div class="rk">
+                  <div class="rk-h"><code>{f.id.replace(/ \(source.*\)/, "")}</code><b>{f.rank_score}</b></div>
+                  <div class="rk-bar" role="img" aria-label={`Score ${f.rank_score}: ${rankParts(f).map((p) => `${p.label} ${p.raw}`).join(", ")}`}>
+                    {rankParts(f).map((p) => <span class={`rk-p rk-${p.k}`} style={`flex-grow:${p.n}`}><i>{p.label}</i><em>{p.raw.replace(/ \(.*\)/, "")}</em></span>)}
+                    <span class="rk-rest" style={`flex-grow:${Math.max(0, 100 - f.rank_score)}`}></span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+          <ul class="facts">
+            <li>Severity 60, 30 or 10. Taint-backed +10. Evidence +1 per item (up to 4) plus up to +6 for the source. Unauthenticated route +10. Confidence +3, 0 or −5.</li>
+            <li>A sandbox-confirmed finding gains 20 wherever it is ranked again, and one that hit an analysis limit loses up to 8.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 16 Verify -->
+  <section class="st" id="verify" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("verify")}</span><div><h2>Verify</h2><p>Nyx writes a small harness that drives the real route, runs it in a sandbox with an attack payload and a harmless one, and watches what happens.</p></div><a class="st-src" href={src("src/dynamic/")}>src/dynamic/</a></header>
+      <div class="st-b one">
+        <div class="art">
+          {VARIANTS.map((k) => {
+            const f = finding(k, k === "vuln" ? "taint-" : "py.cmdi");
+            const dv = f.evidence.dynamic_verdict;
+            const a = dv.attempts[0];
+            return (
+              <div class="verify" data-v={k}>
+                <div class="vx">
+                  <div class="vx-c"><span class="vx-k">harness</span><code>app.test_client().open("/thumb/" + payload)</code></div>
+                  <div class="vx-c"><span class="vx-k">payload</span><code>:; echo NYX_PWN_$((113*7))_CMDI</code></div>
+                  <div class="vx-c"><span class="vx-k">oracle</span><span>output contains <code>NYX_PWN_791_CMDI</code></span></div>
+                  <div class="vx-c"><span class="vx-k">control</span><code>benign_safe_cmdi_NYX_BENIGN</code></div>
+                </div>
+                <div class="vr">
+                  <span>sink reached <b>{a.sink_hit ? "yes" : "no"}</b></span>
+                  <span>payload fired <b>{a.triggered ? "yes" : "no"}</b></span>
+                  <span>exit <b>{a.exit_code}</b></span>
+                  <span class={`vr-s ${dv.status === "Confirmed" ? "yes" : "no"}`}>{dv.status}</span>
+                </div>
+                <p class="art-note">{k === "vuln"
+                  ? "The shell computed 113 × 7 and printed the marker; the harmless control didn't. Nyx ran the real handler, not a model of it."
+                  : `This is the shell=True pattern, the only finding left with a harness. The payload reached subprocess.run and shlex.quote kept the shell from running it: ${dv.status}.`}</p>
+                <div class="hard">
+                  <span class="hard-k">sandbox: {dv.hardening_outcome?.backend ?? "linux-process"}</span>
+                  {(dv.hardening_outcome?.primitives ?? []).map((p: any) => <span class={`hp ${p.status}`}>{p.name}</span>)}
+                </div>
+              </div>
+            );
+          })}
+          <ul class="facts">
+            <li>Verdicts: Confirmed, PartiallyConfirmed, NotConfirmed, Inconclusive, Unsupported. NotConfirmed stays open for review; it only means this harness didn't fire.</li>
+            <li>The sandbox is Docker or a restricted process (seccomp on Linux, sandbox-exec on macOS), whichever is available. The run above used a plain process; this machine allowed only two of seven hardening steps.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 17 Report -->
+  <section class="st" id="report" data-stage>
+    <div class="nx-container">
+      <header class="st-h"><span class="st-n">{num("report")}</span><div><h2>Report</h2><p>The same findings, three ways: for you, for scripts, and for GitHub code scanning.</p></div><a class="st-src" href={src("src/output/")}>src/output/</a></header>
+      <div class="st-b one">
+        <div class="art">
+          <div class="tabs" data-tabs>
+            <div class="tab-l" role="tablist" aria-label="Output format">
+              <button type="button" role="tab" aria-selected="true" data-tab="console">Console</button>
+              <button type="button" role="tab" aria-selected="false" data-tab="json">JSON</button>
+              <button type="button" role="tab" aria-selected="false" data-tab="sarif">SARIF</button>
+            </div>
+            {VARIANTS.map((k) => (
+              <div data-v={k}>
+                <pre class="out" role="tabpanel" data-panel="console">$ nyx scan . --no-verify{"\n"}{V[k].console.trim()}</pre>
+                <pre class="out" role="tabpanel" data-panel="json" hidden>$ nyx scan . --format json   <span class="out-c"># trimmed</span>{"\n"}{jsonExcerpt(k)}</pre>
+                <pre class="out" role="tabpanel" data-panel="sarif" hidden>$ nyx scan . --format sarif  <span class="out-c"># trimmed</span>{"\n"}{sarifExcerpt(k)}</pre>
+              </div>
+            ))}
+          </div>
+          <p class="art-note">One wart, shown as captured: the console names the source <code>build_cmd</code>, though it's the route parameter <code>name</code> on line 15. The flow steps in JSON and SARIF point to the right line.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="end">
+    <div class="nx-container end-in">
+      <h2>Run it on your code.</h2>
+      <div class="end-cmd"><code>cargo binstall {NYX.crate}</code><code>nyx scan .</code></div>
+      <p>Then <code>nyx serve</code> opens the same views you saw here, for your own files: CFG, SSA, taint, summaries and more, under Debug.</p>
+      <p class="end-links"><a href="/download">Download</a><a href="/docs/nyx/how-it-works">Docs: how it works</a><a href={GITHUB.nyx}>Source</a></p>
+      <p class="end-cap">Captured from Nyx built from <a href={`${GITHUB.nyx}/commit/65f8b20`}>master at 65f8b20</a> (reports {NYX.version}), on Linux, with default settings and dynamic verification on. The two files are the only input.</p>
+    </div>
+  </section>
+</div>
+</Page>
+
+<style is:global>
+  .hiw {
+    --t-src: var(--nx-accent);
+    --t-sink: var(--nx-high);
+    --t-san: var(--nx-medium);
+    --hiw-code: var(--nx-code-bg);
+  }
+  .hiw [data-v] { }
+  .hiw[data-variant="vuln"] [data-v="fixed"],
+  .hiw[data-variant="fixed"] [data-v="vuln"] { display: none !important; }
+
+  /* ── Hero ─────────────────────────────────────────────── */
+  .hiw .night { background: #0f0e0b; color: #f4f2eb; border-bottom: 1px solid #2c2820; }
+  .hiw .hero { display: grid; gap: 2.5rem; padding-block: 3.25rem 2.5rem; }
+  @media (min-width: 1024px) {
+    .hiw .hero { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 4rem; align-items: center; padding-block: 5rem 3.5rem; }
+  }
+  .hiw h1 { font-size: clamp(2.4rem, 5vw, 3.5rem); line-height: 1.02; font-weight: 750; letter-spacing: -0.035em; }
+  .hiw .lead { margin-top: 1.4rem; font-size: 1.1rem; line-height: 1.6; color: #c9c2b5; max-width: 31rem; }
+  .hiw .swap { margin-top: 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  .hiw .swap-q { color: #a49b8c; font-size: 0.9375rem; margin-right: 0.25rem; }
+  .hiw .swap button {
+    height: 2.5rem; padding-inline: 0.95rem; border-radius: 8px; border: 1px solid #3b352a; background: transparent; color: #f4f2eb; cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .hiw .swap button code { background: none; border: 0; padding: 0; color: inherit; font-size: 0.9rem; }
+  .hiw .swap button:hover { border-color: #5a5042; background: #1b1813; }
+  .hiw .swap button[aria-pressed="true"] { background: #98b8a3; border-color: #98b8a3; color: #0d0c0a; }
+  .hiw .swap button:focus-visible { outline: 2px solid #b4cdbb; outline-offset: 2px; }
+  .hiw .swap-note { margin-top: 0.8rem; color: #a49b8c; font-size: 0.875rem; min-height: 1.4em; }
+
+  .hiw .hero-code { margin: 0; border: 1px solid #2c2820; border-radius: 10px; background: #16140f; overflow: hidden; }
+  .hiw .hero-code figcaption { display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 1rem; border-bottom: 1px solid #2c2820; font-family: var(--font-mono); font-size: 0.75rem; color: #a49b8c; }
+  .hiw .verdict { color: #e08a7f; }
+  .hiw .verdict.ok { color: #98b8a3; }
+  .hiw .hero-code .code { --c-bg: #16140f; --c-fg: #e7e2d6; --c-no: #5c5549; --c-str: #d9c79b; --c-kw: #b9a6d9; --c-fn: #e7e2d6; border: 0; border-radius: 0; }
+
+  .hiw .rail-wrap { padding-block: 0 2.75rem; }
+  .hiw .rail { display: grid; gap: 1.25rem; list-style: none; padding: 0; margin: 0; }
+  @media (min-width: 768px) { .hiw .rail { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; } }
+  .hiw .act { border-top: 1px solid #3b352a; padding-top: 0.7rem; }
+  .hiw .act-n { font-family: var(--font-mono); font-size: 0.75rem; color: #98b8a3; letter-spacing: 0.02em; }
+  .hiw .act ol { list-style: none; padding: 0; margin: 0.4rem 0 0; display: grid; gap: 0.1rem; }
+  .hiw .act a { display: flex; align-items: center; gap: 0.5rem; padding: 0.22rem 0; color: #c9c2b5; text-decoration: none; font-size: 0.9rem; }
+  .hiw .act a:hover { color: #f4f2eb; }
+  .hiw .act .rn { font-family: var(--font-mono); font-size: 0.72rem; color: #6f675a; width: 1.4rem; }
+  .hiw .act .dot { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid #5a5042; flex: none; }
+  .hiw .act a.is-seen .dot { background: #5a5042; }
+  .hiw .act a.is-now { color: #f4f2eb; }
+  .hiw .act a.is-now .dot { background: #98b8a3; border-color: #98b8a3; box-shadow: 0 0 0 3px rgba(152, 184, 163, 0.2); }
+  .hiw .rail-note { margin-top: 1.5rem; font-size: 0.8125rem; color: #7c7468; max-width: 44rem; }
+
+  /* ── Sticky progress bar ─────────────────────────────── */
+  .hiw .bar { position: sticky; top: 3.5rem; z-index: 20; background: var(--nx-header); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--nx-line); }
+  .hiw .bar-in { display: flex; align-items: center; gap: 0.75rem; height: 2.5rem; font-size: 0.8125rem; }
+  .hiw .bar-n { font-family: var(--font-mono); color: var(--nx-accent); font-weight: 600; }
+  .hiw .bar-t { font-weight: 600; color: var(--nx-text); min-width: 7.5rem; }
+  .hiw .bar-track { flex: 1; height: 3px; background: var(--nx-line); border-radius: 2px; overflow: hidden; }
+  .hiw .bar-fill { display: block; height: 100%; width: 0; background: var(--nx-accent); transition: width 0.25s ease; }
+  .hiw .bar-v { font-family: var(--font-mono); font-size: 0.75rem; color: var(--nx-muted); }
+
+  /* ── Stage frame ─────────────────────────────────────── */
+  .hiw .st { padding-block: 3.5rem; border-bottom: 1px solid var(--nx-line); scroll-margin-top: 6.5rem; }
+  .hiw .st-key { background: var(--nx-bg-2); }
+  .hiw .st-h { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 1.1rem; align-items: start; }
+  .hiw .st-n { font-family: var(--font-mono); font-size: 2.25rem; line-height: 1; font-weight: 600; letter-spacing: -0.04em; color: transparent; -webkit-text-stroke: 1px var(--nx-line-strong); padding-top: 0.15rem; }
+  .hiw .st-h h2 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; }
+  .hiw .st-h p { margin-top: 0.4rem; color: var(--nx-text-2); max-width: 40rem; line-height: 1.55; }
+  .hiw .st-src { grid-column: 2; justify-self: start; margin-top: 0.6rem; font-family: var(--font-mono); font-size: 0.75rem; color: var(--nx-muted); text-decoration: none; border: 1px solid var(--nx-line); border-radius: 999px; padding: 0.15rem 0.6rem; }
+  .hiw .st-src:hover { color: var(--nx-accent); border-color: var(--nx-accent); }
+  @media (min-width: 768px) {
+    .hiw .st-h { grid-template-columns: 4.5rem minmax(0, 1fr) auto; }
+    .hiw .st-n { font-size: 3rem; }
+    .hiw .st-src { grid-column: 3; margin-top: 0.4rem; }
+  }
+  .hiw .st-b { margin-top: 2rem; display: grid; gap: 1.5rem; }
+  @media (min-width: 1024px) {
+    .hiw .st-b { grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); gap: 2.5rem; align-items: start; margin-left: 5.6rem; }
+    .hiw .st-b.one { grid-template-columns: minmax(0, 1fr); max-width: 54rem; }
+    .hiw .pane-code { position: sticky; top: 7.5rem; }
+  }
+  .hiw .art { min-width: 0; display: grid; gap: 1.1rem; align-content: start; }
+  .hiw .art-note { color: var(--nx-text-2); font-size: 0.9375rem; line-height: 1.55; }
+  .hiw .facts { list-style: none; padding: 0; margin: 0.25rem 0 0; display: grid; gap: 0.5rem; border-top: 1px dashed var(--nx-line); padding-top: 0.9rem; }
+  .hiw .facts li { position: relative; padding-left: 1.1rem; font-size: 0.875rem; line-height: 1.55; color: var(--nx-muted); }
+  .hiw .facts li::before { content: ""; position: absolute; left: 0.1rem; top: 0.6em; width: 5px; height: 5px; border-radius: 1px; background: var(--nx-line-strong); }
+  .hiw code { font-family: var(--font-mono); font-size: 0.86em; }
+  .hiw .mono { font-family: var(--font-mono); }
+
+  /* ── Code view ───────────────────────────────────────── */
+  .hiw .code {
+    --c-bg: var(--nx-surface); --c-fg: var(--nx-text); --c-no: var(--nx-subtle); --c-str: #8a5a12; --c-kw: #6b3fa0; --c-fn: var(--nx-text);
+    margin: 0; padding: 0.85rem 0; background: var(--c-bg); color: var(--c-fg); border: 1px solid var(--nx-line); border-radius: 10px;
+    font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.7; overflow-x: auto; white-space: pre;
+  }
+  [data-theme="dark"] .hiw .code { --c-str: #d9c79b; --c-kw: #b9a6d9; }
+  .hiw .code .ln { display: flex; padding-right: 1rem; }
+  .hiw .code .no { flex: none; width: 2.6rem; padding-right: 0.9rem; text-align: right; color: var(--c-no); user-select: none; }
+  .hiw .code .tx { flex: 1; }
+  .hiw .code .kw { color: var(--c-kw); }
+  .hiw .code .k-string, .hiw .code .k-string_start, .hiw .code .k-string_content, .hiw .code .k-string_end { color: var(--c-str); }
+  .hiw .code .k-comment { color: var(--c-no); }
+  .hiw .code .k-true { color: var(--c-kw); }
+  .hiw .code .tk { border-radius: 2px; transition: background-color 0.12s, box-shadow 0.12s; }
+  .hiw .code .tk.hl { background: color-mix(in srgb, var(--nx-accent) 26%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--nx-accent) 45%, transparent); }
+  .hiw .code .m-src { color: var(--t-src); font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  .hiw .code .m-sink { background: color-mix(in srgb, var(--t-sink) 14%, transparent); }
+  .hiw .code .m-sink.k-identifier { color: var(--t-sink); }
+  .hiw .code .m-san { background: color-mix(in srgb, var(--t-san) 20%, transparent); }
+  .hiw .code .m-san-bad { background: color-mix(in srgb, var(--t-san) 20%, transparent); text-decoration: line-through wavy color-mix(in srgb, var(--t-sink) 70%, transparent); text-decoration-thickness: 1px; }
+  .hiw .code .m-entry { color: var(--nx-muted); }
+  .hiw .code .m-match { background: color-mix(in srgb, var(--nx-accent) 16%, transparent); }
+  .hiw .code .m-match-k { box-shadow: inset 0 -2px 0 var(--nx-accent); }
+  .hiw .code .m-cond { background: color-mix(in srgb, var(--nx-series-3) 18%, transparent); }
+  .hiw .hero-code .m-src { color: #98b8a3; }
+  .hiw .hero-code .m-sink.k-identifier { color: #e08a7f; }
+  @media (max-width: 1023px) { .hiw .pane-code .ln-out { display: none; } }
+
+  /* ── 01 files ── */
+  .hiw .files { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); font-size: 0.875rem; overflow-x: auto; }
+  .hiw .files-row { display: grid; grid-template-columns: 1fr 1fr 0.6fr 2fr; gap: 1rem; padding: 0.6rem 1rem; min-width: 30rem; }
+  .hiw .files-row.head { color: var(--nx-muted); font-size: 0.75rem; border-bottom: 1px solid var(--nx-line); }
+  .hiw .hash { color: var(--nx-muted); }
+
+  /* ── 02 outline ── */
+  .hiw .stats { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; font-size: 0.875rem; color: var(--nx-muted); }
+  .hiw .stats b { color: var(--nx-text); font-family: var(--font-mono); }
+  .hiw .outline, .hiw .outline ul { list-style: none; margin: 0; padding: 0; }
+  .hiw .outline { margin-top: 0.75rem; max-height: 30rem; overflow: auto; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.6rem 0.5rem; font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.75; }
+  .hiw .outline ul { padding-left: 1rem; border-left: 1px solid var(--nx-line-soft); margin-left: 0.4rem; }
+  .hiw .outline summary { cursor: pointer; list-style: none; }
+  .hiw .outline summary::-webkit-details-marker { display: none; }
+  .hiw .outline summary::before { content: "▸"; display: inline-block; width: 0.9rem; color: var(--nx-subtle); transition: transform 0.12s; }
+  .hiw .outline details[open] > summary::before { transform: rotate(90deg); }
+  .hiw .outline li > .ol-n { padding-left: 0.9rem; }
+  .hiw .ol-n { display: inline-block; border-radius: 4px; padding-inline: 0.2rem; }
+  .hiw .ol-n:hover, .hiw .ol-n:focus-visible, .hiw .ol-n.is-on { background: color-mix(in srgb, var(--nx-accent) 16%, transparent); outline: none; }
+  .hiw .ol-k { color: var(--nx-text); }
+  .hiw .ol-f { color: var(--nx-muted); }
+  .hiw .ol-t { color: var(--c-str, #8a5a12); }
+  .hiw .ol-c { color: var(--nx-subtle); font-size: 0.68rem; }
+
+  /* ── 03 patterns ── */
+  .hiw .q { border: 1px solid var(--nx-line); border-radius: 10px; overflow: hidden; background: var(--nx-surface); }
+  .hiw .q-h { display: flex; justify-content: space-between; gap: 1rem; padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--nx-line); font-size: 0.8rem; color: var(--nx-muted); }
+  .hiw .q-h code { color: var(--nx-text); }
+  .hiw .q-b { margin: 0; padding: 0.85rem 0.9rem; font-family: var(--font-mono); font-size: 0.76rem; line-height: 1.65; overflow-x: auto; color: var(--nx-text-2); }
+  .hiw .hit { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 0.75rem; align-items: baseline; font-size: 0.9rem; }
+  .hiw .hit-k { font-family: var(--font-mono); font-size: 0.72rem; padding: 0.1rem 0.45rem; border-radius: 4px; background: var(--nx-accent-soft); color: var(--nx-accent); }
+  .hiw .hit p { grid-column: 1 / -1; color: var(--nx-text-2); font-size: 0.9375rem; }
+
+  /* ── 04 labels ── */
+  .hiw .labels { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+  .hiw .lr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 0.75rem; padding: 0.7rem 0.85rem; border: 1px solid var(--nx-line); border-left: 3px solid var(--nx-line-strong); border-radius: 8px; background: var(--nx-surface); cursor: default; outline: none; transition: border-color 0.12s, background-color 0.12s; }
+  .hiw .lr:hover, .hiw .lr:focus-visible, .hiw .lr.is-on { background: var(--nx-bg-2); }
+  .hiw .lr code { font-size: 0.8rem; overflow-wrap: anywhere; }
+  .hiw .lr-l { font-family: var(--font-mono); font-size: 0.72rem; color: var(--nx-muted); text-align: right; }
+  .hiw .lr-h { grid-column: 1 / -1; font-size: 0.85rem; color: var(--nx-text-2); }
+  .hiw .lr-source { border-left-color: var(--t-src); } .hiw .lr-source .lr-l { color: var(--t-src); }
+  .hiw .lr-sink { border-left-color: var(--t-sink); } .hiw .lr-sink .lr-l { color: var(--t-sink); }
+  .hiw .lr-sanitizer { border-left-color: var(--t-san); } .hiw .lr-sanitizer .lr-l { color: var(--t-san); }
+  .hiw .gate { border: 1px solid var(--nx-line); border-radius: 10px; overflow: hidden; font-size: 0.85rem; }
+  .hiw .gate-h { padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 0.8rem; }
+  .hiw .gate-r { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.75rem; padding: 0.5rem 0.9rem; border-top: 1px solid var(--nx-line-soft); color: var(--nx-muted); }
+  .hiw .gate-r:first-of-type { border-top: 0; }
+  .hiw .gate-r.on span { color: var(--t-sink); }
+
+  /* ── 05 cfg ── */
+  .hiw .cfg-pair { display: grid; gap: 1rem; }
+  @media (min-width: 640px) { .hiw .cfg-pair { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; } }
+  .hiw .cfg-pair figure { margin: 0; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.6rem 0.4rem 0.4rem; }
+  .hiw .cfg-pair figcaption { font-size: 0.75rem; color: var(--nx-muted); padding: 0 0.5rem 0.3rem; }
+  .hiw .cfg { width: 100%; height: auto; display: block; font-family: var(--font-mono); font-size: 10.5px; }
+  .hiw .cfg .e { fill: none; stroke: var(--nx-line-strong); stroke-width: 1.3; }
+  .hiw .cfg .e-true { stroke: var(--nx-accent); }
+  .hiw .cfg .e-false { stroke: var(--nx-medium); stroke-dasharray: 4 3; }
+  .hiw .cfg .arrh { fill: var(--nx-line-strong); }
+  .hiw .cfg .e-l { font-size: 9px; fill: var(--nx-muted); }
+  .hiw .cfg .e-l-true { fill: var(--nx-accent); } .hiw .cfg .e-l-false { fill: var(--nx-medium); }
+  .hiw .cfg .n rect { fill: var(--nx-bg); stroke: var(--nx-line-strong); stroke-width: 1; transition: fill 0.12s, stroke 0.12s; }
+  .hiw .cfg .n-entry rect, .hiw .cfg .n-exit rect { fill: var(--nx-bg-2); }
+  .hiw .cfg .n-if rect { stroke: var(--nx-series-3); }
+  .hiw .cfg .n-sink rect { stroke: var(--t-sink); stroke-width: 1.6; }
+  .hiw .cfg .n-san rect { stroke: var(--t-san); stroke-width: 1.6; }
+  .hiw .cfg .n[tabindex] { cursor: pointer; outline: none; }
+  .hiw .cfg .n[tabindex]:hover rect, .hiw .cfg .n[tabindex]:focus-visible rect, .hiw .cfg .n.is-on rect { fill: var(--nx-accent-soft); stroke: var(--nx-accent); }
+  .hiw .cfg .n-id { fill: var(--nx-subtle); font-size: 9.5px; }
+  .hiw .cfg .n-k { fill: var(--nx-muted); }
+  .hiw .cfg .n-t { fill: var(--nx-text); }
+  .hiw .cfg .n-lab { font-size: 9px; fill: var(--nx-muted); }
+  .hiw .cfg .n-lab-sink { fill: var(--t-sink); } .hiw .cfg .n-lab-san { fill: var(--t-san); }
+
+  /* ── 06 ssa ── */
+  .hiw .ssa { display: grid; gap: 0.75rem; }
+  @media (min-width: 640px) { .hiw .ssa { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; } }
+  .hiw .ssa-f { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.55rem 0; font-family: var(--font-mono); font-size: 0.74rem; line-height: 1.7; overflow-x: auto; }
+  .hiw .ssa-fh { padding: 0 0.85rem 0.35rem; color: var(--nx-muted); }
+  .hiw .s-blk { border-top: 1px solid var(--nx-line-soft); padding: 0.3rem 0; }
+  .hiw .s-h { padding: 0 0.85rem; color: var(--nx-accent); font-weight: 600; }
+  .hiw .s-h i { font-style: normal; color: var(--nx-subtle); font-weight: 400; }
+  .hiw .s-h span { color: var(--nx-subtle); font-weight: 400; }
+  .hiw .s-i { padding: 0 0.85rem 0 1.6rem; white-space: pre; color: var(--nx-text-2); }
+  .hiw .s-i[tabindex] { cursor: pointer; outline: none; }
+  .hiw .s-i[tabindex]:hover, .hiw .s-i[tabindex]:focus-visible, .hiw .s-i.is-on { background: var(--nx-accent-soft); }
+  .hiw .s-param { color: var(--nx-subtle); }
+  .hiw .s-phi { color: var(--nx-text); }
+  .hiw .s-phi .s-v:first-child { color: var(--nx-medium); }
+  .hiw .s-v { color: var(--nx-text); }
+  .hiw .s-c { color: var(--nx-series-3); }
+  .hiw .s-n { color: var(--nx-subtle); }
+  .hiw .s-t { padding: 0 0.85rem 0 1.6rem; color: var(--nx-muted); font-style: italic; }
+  .hiw .passes { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .hiw .passes span { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; padding: 0.2rem 0.55rem 0.2rem 0.25rem; border: 1px solid var(--nx-line); border-radius: 999px; color: var(--nx-text-2); }
+  .hiw .passes i { font-style: normal; font-family: var(--font-mono); font-size: 0.66rem; width: 1.15rem; height: 1.15rem; display: inline-grid; place-items: center; border-radius: 50%; background: var(--nx-bg-2); color: var(--nx-muted); }
+
+  /* ── 07 summaries ── */
+  .hiw .fns { display: grid; gap: 1rem; }
+  @media (min-width: 640px) { .hiw .fns { grid-template-columns: 1fr 1fr; } }
+  .hiw .fn { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.9rem; display: grid; grid-template-columns: auto 1fr auto; gap: 0.75rem 0.5rem; align-items: center; }
+  .hiw .fn-h { grid-column: 1 / -1; }
+  .hiw .fn-port { font-family: var(--font-mono); font-size: 0.72rem; padding: 0.25rem 0.5rem; border-radius: 6px; border: 1px solid var(--nx-line-strong); color: var(--nx-text-2); white-space: nowrap; }
+  .hiw .fn-port.in { border-color: var(--t-src); color: var(--t-src); }
+  .hiw .fn-port.sink { border-color: var(--t-sink); color: var(--t-sink); }
+  .hiw .fn-wire { position: relative; height: 2.2rem; display: grid; place-items: center; }
+  .hiw .fn-wire::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px solid var(--t-src); }
+  .hiw .fn-wire.sink::before { border-top-color: var(--t-sink); }
+  .hiw .fn-x { position: relative; font-family: var(--font-mono); font-size: 0.7rem; background: var(--nx-surface); padding: 0.1rem 0.4rem; border: 1px solid var(--t-san); border-radius: 4px; color: var(--nx-text); text-align: center; }
+  .hiw .fn-wire.sink .fn-x { border-color: var(--t-sink); }
+  .hiw .fn-wire.cut::before { border-top: 2px dashed var(--nx-line-strong); }
+  .hiw .fn-wire.cut .fn-x { border-color: var(--nx-line-strong); color: var(--nx-muted); }
+  .hiw .fn-meta { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 0.7rem; color: var(--nx-muted); overflow-wrap: anywhere; }
+  .hiw .raw summary { cursor: pointer; font-size: 0.85rem; color: var(--nx-muted); }
+  .hiw .raw pre { margin-top: 0.5rem; padding: 0.85rem; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); font-size: 0.72rem; line-height: 1.55; overflow-x: auto; max-height: 24rem; }
+
+  /* ── 08 order ── */
+  .hiw .order { display: grid; gap: 0.5rem; justify-items: start; }
+  .hiw .ord { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem; padding: 0.6rem 0.9rem; border: 1px solid var(--nx-line); border-radius: 8px; background: var(--nx-surface); }
+  .hiw .ord-i { font-family: var(--font-mono); font-size: 0.72rem; color: var(--nx-accent); }
+  .hiw .ord-why { font-size: 0.85rem; color: var(--nx-muted); }
+  .hiw .ord-arrow { font-size: 0.75rem; color: var(--nx-subtle); padding-left: 1.1rem; position: relative; }
+  .hiw .ord-arrow::before { content: "↑"; position: absolute; left: 0.2rem; }
+  .hiw .scc { display: grid; gap: 1rem; align-items: center; }
+  @media (min-width: 640px) { .hiw .scc { grid-template-columns: 11rem 1fr; } }
+  .hiw .scc p { font-size: 0.9375rem; color: var(--nx-text-2); }
+  .hiw .scc-svg { width: 100%; max-width: 11rem; }
+  .hiw .scc-svg circle { fill: var(--nx-surface); stroke: var(--nx-line-strong); }
+  .hiw .scc-svg text { font-family: var(--font-mono); font-size: 14px; fill: var(--nx-text); }
+  .hiw .scc-svg path { fill: none; stroke: var(--nx-accent); stroke-width: 1.4; }
+  .hiw .scc-svg marker path { fill: var(--nx-accent); stroke: none; }
+
+  /* ── 09 points-to ── */
+  .hiw .pt { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); font-family: var(--font-mono); font-size: 0.76rem; padding: 0.4rem 0; overflow-x: auto; }
+  .hiw .pt-r { display: grid; grid-template-columns: 3rem 8.5rem 1.2rem 1fr; padding: 0.2rem 0.9rem; min-width: 22rem; }
+  .hiw .pt-v { color: var(--nx-muted); } .hiw .pt-n { color: var(--nx-text); } .hiw .pt-a { color: var(--nx-subtle); } .hiw .pt-l { color: var(--nx-series-3); }
+
+  /* ── 10 taint ── */
+  .hiw .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.75rem; color: var(--nx-muted); }
+  .hiw .lg::before { content: ""; display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 2px; margin-right: 0.35rem; vertical-align: -0.12rem; }
+  .hiw .lg.on::before { background: var(--t-src); }
+  .hiw .lg.off::before { border: 1px dashed var(--nx-line-strong); }
+  .hiw .lg.req::before { box-shadow: inset 0 0 0 2px var(--t-sink); }
+  .hiw .tsteps { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.6rem; }
+  .hiw .tstep { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.8rem 0.9rem; transition: opacity 0.25s, border-color 0.25s, transform 0.25s; }
+  .hiw [data-stepper].is-stepping .tstep { opacity: 0.32; }
+  .hiw [data-stepper].is-stepping .tstep.is-cur { opacity: 1; border-color: var(--nx-accent); }
+  .hiw [data-stepper].is-stepping .tstep.is-done { opacity: 0.6; }
+  .hiw .ts-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.7rem; }
+  .hiw .ts-i { font-family: var(--font-mono); font-size: 0.7rem; width: 1.3rem; height: 1.3rem; display: inline-grid; place-items: center; border-radius: 50%; background: var(--nx-accent-soft); color: var(--nx-accent); }
+  .hiw .ts-t { font-weight: 600; }
+  .hiw .ts-w { color: var(--nx-muted); font-size: 0.72rem; }
+  .hiw .ts-x { margin-left: auto; color: var(--nx-text); font-size: 0.75rem; }
+  .hiw .tstep p { margin-top: 0.55rem; font-size: 0.875rem; color: var(--nx-text-2); line-height: 1.5; }
+  .hiw .reg { margin-top: 0.6rem; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; }
+  @media (min-width: 640px) { .hiw .reg { grid-template-columns: repeat(24, minmax(0, 1fr)); } }
+  .hiw .reg .b { position: relative; height: 1.9rem; border-radius: 3px; display: grid; place-items: end center; padding-bottom: 2px; transition: background-color 0.35s, border-color 0.35s, color 0.35s; }
+  .hiw .reg .b i { font-style: normal; font-family: var(--font-mono); font-size: 0.5rem; letter-spacing: -0.02em; writing-mode: vertical-rl; transform: rotate(180deg); line-height: 1; max-height: 1.7rem; overflow: hidden; }
+  @media (min-width: 640px) { .hiw .reg .b { height: 2.6rem; } .hiw .reg .b i { font-size: 0.52rem; max-height: 2.4rem; } }
+  .hiw .reg .on { background: color-mix(in srgb, var(--t-src) 78%, transparent); color: var(--nx-accent-contrast); }
+  .hiw .reg .off { border: 1px dashed var(--nx-line-strong); color: var(--nx-subtle); }
+  .hiw .reg .req { box-shadow: 0 0 0 2px var(--t-sink); }
+  .hiw .reg .hit { background: var(--t-sink); color: #fff; animation: hiw-pulse 1.8s ease-in-out infinite; }
+  @keyframes hiw-pulse { 50% { box-shadow: 0 0 0 2px var(--t-sink), 0 0 0 6px color-mix(in srgb, var(--t-sink) 25%, transparent); } }
+  .hiw .and { margin-top: 0.6rem; display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; font-size: 0.8rem; color: var(--nx-muted); }
+  .hiw .and code { color: var(--nx-text); }
+  .hiw .and .and-hit { color: var(--t-sink); font-weight: 700; }
+  .hiw .and .and-zero { color: var(--t-src); font-weight: 700; }
+  .hiw .tctl { display: flex; align-items: center; gap: 0.4rem; }
+  .hiw .tctl button { height: 2.1rem; min-width: 2.4rem; padding-inline: 0.8rem; border: 1px solid var(--nx-line-strong); border-radius: 7px; background: var(--nx-surface); color: var(--nx-text); cursor: pointer; font-size: 0.85rem; }
+  .hiw .tctl button:hover { border-color: var(--nx-accent); }
+  .hiw .tctl button:focus-visible { outline: 2px solid var(--nx-focus); outline-offset: 2px; }
+  .hiw .tctl [data-step-play] { background: var(--nx-accent); border-color: var(--nx-accent); color: var(--nx-accent-contrast); font-weight: 600; }
+  .hiw .tctl-s { margin-left: 0.4rem; font-size: 0.8rem; color: var(--nx-muted); font-family: var(--font-mono); }
+  .hiw .tev { padding: 0.7rem 0.9rem; border-radius: 8px; font-size: 0.875rem; background: var(--nx-accent-soft); color: var(--nx-text); }
+  .hiw .tev.hit { background: var(--nx-high-soft); }
+
+  /* ── 11 bounds ── */
+  .hiw .bounds { display: grid; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); overflow: hidden; }
+  .hiw .bd { display: grid; grid-template-columns: 8rem 1fr; gap: 0.75rem; padding: 0.6rem 0.9rem; border-top: 1px solid var(--nx-line-soft); font-size: 0.85rem; color: var(--nx-text-2); }
+  .hiw .bd:first-child { border-top: 0; }
+  .hiw .bd-k { color: var(--nx-muted); font-size: 0.78rem; }
+  .hiw .cases { display: grid; gap: 0.5rem; }
+  .hiw .case { display: grid; gap: 0.2rem; padding: 0.6rem 0.85rem; border-left: 2px solid var(--nx-series-3); background: var(--nx-bg-2); border-radius: 0 6px 6px 0; }
+  .hiw .case code { font-size: 0.76rem; overflow-wrap: anywhere; }
+  .hiw .case span { font-size: 0.85rem; color: var(--nx-text-2); }
+
+  /* ── 12 symex ── */
+  .hiw .sym { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.4rem 0; }
+  .hiw .sym-row, .hiw .sym-w { display: grid; grid-template-columns: 10rem 1fr; gap: 0.75rem; padding: 0.4rem 0.9rem; font-size: 0.875rem; }
+  .hiw .sym-k { color: var(--nx-muted); font-size: 0.8rem; }
+  .hiw .sym-ok { color: var(--t-sink); }
+  .hiw .sym-w code { font-size: 0.74rem; overflow-wrap: anywhere; line-height: 1.6; }
+  @media (max-width: 639px) { .hiw .sym-row, .hiw .sym-w { grid-template-columns: 1fr; gap: 0.15rem; } }
+
+  /* ── 13 side ── */
+  .hiw .side { display: grid; gap: 0.75rem; }
+  @media (min-width: 768px) { .hiw .side { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .hiw .sd { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.85rem 0.9rem; display: grid; gap: 0.5rem; align-content: start; font-size: 0.85rem; color: var(--nx-text-2); }
+  .hiw .sd-h { display: flex; justify-content: space-between; font-weight: 600; color: var(--nx-text); }
+  .hiw .sd-h a { font-family: var(--font-mono); font-weight: 400; font-size: 0.7rem; color: var(--nx-muted); text-decoration: none; }
+  .hiw .sd code { font-size: 0.74rem; overflow-wrap: anywhere; }
+  .hiw .sd-out { color: var(--nx-text); border-top: 1px dashed var(--nx-line); padding-top: 0.5rem; }
+  .hiw .sd-out.warn { color: var(--nx-medium); }
+
+  /* ── 14 finding ── */
+  .hiw .fd { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.35rem 0; }
+  .hiw .fd-row { display: grid; grid-template-columns: 6rem 1fr; gap: 0.75rem; padding: 0.4rem 0.9rem; font-size: 0.875rem; color: var(--nx-text-2); }
+  .hiw .fd-k { color: var(--nx-muted); font-size: 0.8rem; }
+  .hiw .conf { border: 1px solid var(--nx-line); border-radius: 10px; overflow: hidden; }
+  .hiw .conf-h { padding: 0.55rem 0.9rem; font-size: 0.8rem; color: var(--nx-muted); border-bottom: 1px solid var(--nx-line); }
+  .hiw .conf-r { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0.9rem; font-size: 0.875rem; border-top: 1px solid var(--nx-line-soft); }
+  .hiw .conf-r b { font-family: var(--font-mono); color: var(--nx-accent); }
+  .hiw .conf-r b.neg { color: var(--nx-high); } .hiw .conf-r b.zero { color: var(--nx-muted); }
+  .hiw .conf-r.total { background: var(--nx-bg-2); font-weight: 600; }
+
+  /* ── 15 rank ── */
+  .hiw .ranks { display: grid; gap: 1.1rem; }
+  .hiw .rk-h { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: 0.85rem; }
+  .hiw .rk-h b { font-family: var(--font-mono); font-size: 1.4rem; }
+  .hiw .rk-bar { margin-top: 0.4rem; display: flex; height: 2.6rem; border-radius: 6px; overflow: hidden; border: 1px solid var(--nx-line); }
+  .hiw .rk-p { position: relative; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding-inline: 0.45rem; color: #fff; border-right: 1px solid rgba(255, 255, 255, 0.35); overflow: hidden; white-space: nowrap; }
+  .hiw .rk-p i { font-style: normal; font-size: 0.66rem; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; }
+  .hiw .rk-p em { font-style: normal; font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700; }
+  .hiw .rk-severity { background: var(--nx-high); }
+  .hiw .rk-analysis_kind { background: var(--nx-series-4); }
+  .hiw .rk-evidence { background: var(--nx-medium); }
+  .hiw .rk-exposure { background: var(--nx-series-3); }
+  .hiw .rk-confidence { background: var(--nx-accent); color: var(--nx-accent-contrast); }
+  .hiw .rk-rest { background: repeating-linear-gradient(135deg, var(--nx-bg-2) 0 6px, var(--nx-bg) 6px 12px); }
+
+  /* ── 16 verify ── */
+  .hiw .verify { display: grid; gap: 0.9rem; }
+  .hiw .vx { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.35rem 0; }
+  .hiw .vx-c { display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.75rem; padding: 0.4rem 0.9rem; font-size: 0.85rem; color: var(--nx-text-2); }
+  .hiw .vx-c code { font-size: 0.76rem; overflow-wrap: anywhere; }
+  .hiw .vx-k { color: var(--nx-muted); font-size: 0.78rem; }
+  .hiw .vr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.2rem; font-size: 0.875rem; color: var(--nx-muted); }
+  .hiw .vr b { color: var(--nx-text); }
+  .hiw .vr-s { margin-left: auto; font-weight: 700; padding: 0.3rem 0.75rem; border-radius: 999px; }
+  .hiw .vr-s.yes { background: var(--nx-high-soft); color: var(--nx-high); }
+  .hiw .vr-s.no { background: var(--nx-accent-soft); color: var(--nx-accent); }
+  .hiw .hard { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; font-size: 0.72rem; }
+  .hiw .hard-k { color: var(--nx-muted); margin-right: 0.25rem; }
+  .hiw .hp { font-family: var(--font-mono); padding: 0.12rem 0.45rem; border-radius: 4px; border: 1px solid var(--nx-line); color: var(--nx-subtle); }
+  .hiw .hp.applied { border-color: var(--nx-accent); color: var(--nx-accent); }
+
+  /* ── 17 report ── */
+  .hiw .tab-l { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--nx-line); }
+  .hiw .tab-l button { padding: 0.5rem 0.9rem; border: 0; background: none; color: var(--nx-muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 0.875rem; }
+  .hiw .tab-l button[aria-selected="true"] { color: var(--nx-text); border-bottom-color: var(--nx-accent); font-weight: 600; }
+  .hiw .tab-l button:focus-visible { outline: 2px solid var(--nx-focus); outline-offset: -2px; }
+  .hiw .out { margin: 0.75rem 0 0; padding: 1rem 1.1rem; border-radius: 10px; background: #16140f; color: #e7e2d6; font-family: var(--font-mono); font-size: 0.74rem; line-height: 1.6; overflow: auto; max-height: 30rem; white-space: pre; border: 1px solid #2c2820; }
+  .hiw .out-c { color: #7c7468; }
+
+  /* ── End ── */
+  .hiw .end { background: #0f0e0b; color: #f4f2eb; }
+  .hiw .end-in { padding-block: 4rem 4.5rem; display: grid; gap: 1.1rem; justify-items: start; }
+  .hiw .end h2 { font-size: clamp(1.8rem, 3.4vw, 2.4rem); font-weight: 750; letter-spacing: -0.03em; }
+  .hiw .end-cmd { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .hiw .end-cmd code { padding: 0.5rem 0.85rem; border: 1px solid #2c2820; border-radius: 8px; background: #16140f; color: #e7e2d6; font-size: 0.875rem; }
+  .hiw .end p { color: #c9c2b5; max-width: 40rem; }
+  .hiw .end code { color: #e7e2d6; }
+  .hiw .end-links { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+  .hiw .end-links a, .hiw .end-cap a { color: #98b8a3; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #3f5a49; }
+  .hiw .end-cap { font-size: 0.8125rem; color: #7c7468 !important; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hiw *, .hiw *::before { transition: none !important; animation: none !important; }
+  }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>(".hiw");
+  if (root) {
+    // ── Variant switch ───────────────────────────────────────────────────
+    const buttons = root.querySelectorAll<HTMLButtonElement>("[data-set-variant]");
+    const setVariant = (v: string, push = true) => {
+      root.dataset.variant = v;
+      buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.setVariant === v)));
+      if (push) history.replaceState(null, "", v === "fixed" ? "?fixed" + location.hash : location.pathname + location.hash);
+    };
+    buttons.forEach((b) => b.addEventListener("click", () => setVariant(b.dataset.setVariant!)));
+    if (location.search.includes("fixed")) setVariant("fixed", false);
+
+    // ── Link anything with data-hl to the code in the same stage ─────────
+    const clear = (scope: Element) => scope.querySelectorAll(".tk.hl, .is-on").forEach((e) => e.classList.remove("hl", "is-on"));
+    const light = (el: HTMLElement) => {
+      const stage = el.closest("[data-stage], .hero-code") ?? root;
+      const variant = el.closest<HTMLElement>("[data-v]")?.dataset.v ?? root.dataset.variant;
+      const [a, b] = el.dataset.hl!.split("-").map(Number);
+      clear(stage);
+      el.classList.add("is-on");
+      stage.querySelectorAll<HTMLElement>(`.code[data-v="${variant}"] .tk`).forEach((t) => {
+        const [s, e] = t.dataset.b!.split("-").map(Number) as [number, number];
+        if (s >= a! && e <= b! && e > s) t.classList.add("hl");
+      });
+    };
+    root.addEventListener("pointerover", (ev) => {
+      const el = (ev.target as Element).closest<HTMLElement>("[data-hl]");
+      if (el && !el.closest("[data-stepper].is-stepping")) light(el);
+    });
+    root.addEventListener("focusin", (ev) => {
+      const el = (ev.target as Element).closest<HTMLElement>("[data-hl]");
+      if (el) light(el);
+    });
+    root.addEventListener("pointerout", (ev) => {
+      const el = (ev.target as Element).closest<HTMLElement>("[data-hl]");
+      const to = (ev as PointerEvent).relatedTarget as Element | null;
+      if (el && !(to && el.contains(to)) && !el.closest("[data-stepper].is-stepping")) clear(el.closest("[data-stage]") ?? root);
+    });
+    // Code → tree: pointing at a token opens and marks its leaf in the outline.
+    root.querySelectorAll<HTMLElement>("#parse .code").forEach((pre) => {
+      pre.addEventListener("pointerover", (ev) => {
+        const tk = (ev.target as Element).closest<HTMLElement>(".tk");
+        if (!tk) return;
+        const stage = pre.closest("[data-stage]")!;
+        const target = stage.querySelector<HTMLElement>(`[data-v="${pre.dataset.v}"] .outline [data-hl="${tk.dataset.b}"]`);
+        if (!target) return;
+        clear(stage);
+        tk.classList.add("hl");
+        let d = target.parentElement?.closest("details");
+        while (d) { d.open = true; d = d.parentElement?.closest("details") ?? null; }
+        target.classList.add("is-on");
+        const box = target.closest<HTMLElement>(".outline")!;
+        const top = target.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+        box.scrollTo({ top: top - box.clientHeight / 2, behavior: "smooth" });
+      });
+    });
+
+    // ── Taint stepper ───────────────────────────────────────────────────
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    root.querySelectorAll<HTMLElement>("[data-stepper]").forEach((st) => {
+      const steps = [...st.querySelectorAll<HTMLElement>(".tstep")];
+      const label = st.querySelector<HTMLElement>("[data-step-label]")!;
+      const play = st.querySelector<HTMLButtonElement>("[data-step-play]")!;
+      let cur = -1;
+      let timer = 0;
+      const go = (i: number) => {
+        cur = Math.max(0, Math.min(steps.length - 1, i));
+        st.classList.add("is-stepping");
+        steps.forEach((s, j) => { s.classList.toggle("is-cur", j === cur); s.classList.toggle("is-done", j < cur); });
+        label.textContent = `step ${cur + 1} of ${steps.length}`;
+        light(steps[cur]!);
+        steps[cur]!.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+      };
+      const stop = () => { clearInterval(timer); timer = 0; play.textContent = "Play"; };
+      play.addEventListener("click", () => {
+        if (timer) return stop();
+        play.textContent = "Pause";
+        go(cur >= steps.length - 1 ? 0 : cur + 1);
+        timer = window.setInterval(() => { if (cur >= steps.length - 1) return stop(); go(cur + 1); }, 2200);
+      });
+      st.querySelector("[data-step-next]")!.addEventListener("click", () => { stop(); go(cur + 1); });
+      st.querySelector("[data-step-prev]")!.addEventListener("click", () => { stop(); go(cur - 1); });
+      steps.forEach((s, j) => s.addEventListener("click", () => { stop(); go(j); }));
+    });
+
+    // ── Output tabs ─────────────────────────────────────────────────────
+    root.querySelectorAll<HTMLElement>("[data-tabs]").forEach((t) => {
+      t.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) => b.addEventListener("click", () => {
+        t.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+        t.querySelectorAll<HTMLElement>("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== b.dataset.tab));
+      }));
+    });
+
+    // ── Rail + progress bar follow the scroll ───────────────────────────
+    const sections = [...root.querySelectorAll<HTMLElement>("[data-stage]")];
+    const rail = new Map([...root.querySelectorAll<HTMLAnchorElement>("[data-rail]")].map((a) => [a.dataset.rail!, a]));
+    const barN = root.querySelector<HTMLElement>("[data-bar-n]")!;
+    const barT = root.querySelector<HTMLElement>("[data-bar-t]")!;
+    const fill = root.querySelector<HTMLElement>("[data-bar-fill]")!;
+    const update = () => {
+      const y = innerHeight * 0.35;
+      let idx = 0;
+      sections.forEach((s, i) => { if (s.getBoundingClientRect().top < y) idx = i; });
+      const s = sections[idx]!;
+      barN.textContent = s.querySelector(".st-n")!.textContent;
+      barT.textContent = s.querySelector("h2")!.textContent;
+      fill.style.width = `${((idx + 1) / sections.length) * 100}%`;
+      sections.forEach((x, i) => {
+        const a = rail.get(x.id);
+        a?.classList.toggle("is-now", i === idx);
+        a?.classList.toggle("is-seen", i < idx);
+      });
+    };
+    let raf = 0;
+    addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(update); }, { passive: true });
+    update();
+  }
+</script>
