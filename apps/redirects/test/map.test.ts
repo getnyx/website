@@ -43,6 +43,14 @@ describe("redirect map", () => {
     expect(missing).toEqual([]);
   });
 
+  it("redirects the legacy sitemap to the live sitemap index", () => {
+    for (const host of ["nyxsec.dev", "www.nyxsec.dev"]) {
+      const res = worker.fetch(new Request(`https://${host}/sitemap.xml`));
+      expect(res.status).toBe(301);
+      expect(res.headers.get("location")).toBe("https://getnyx.io/sitemap-index.xml");
+    }
+  });
+
   it("answers with a 301", async () => {
     const res = worker.fetch(new Request("https://www.nyxsec.dev/scanner"));
     expect(res.status).toBe(301);

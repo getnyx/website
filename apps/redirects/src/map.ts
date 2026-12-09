@@ -18,6 +18,7 @@ const EXACT: Record<string, string> = {
   "/agent": "/nyctos",
   "/news": "/blog",
   "/news/feed.xml": "/rss.xml",
+  "/sitemap.xml": "/sitemap-index.xml",
   "/docs": "/docs",
   "/docs/nyx": "/docs/nyx",
   "/docs/agent": "/docs/nyctos",
