@@ -186,10 +186,15 @@ const paint = (s: string) =>
   }
   .trace-body {
     grid-area: 1 / 1;
-    align-self: center;
+    align-self: start;
     display: grid;
     position: relative;
     transition: opacity 0.35s ease;
+  }
+  @media (min-width: 1024px) {
+    .trace-body {
+      align-self: center;
+    }
   }
   .trace-body:not(.is-active) {
     visibility: hidden;
