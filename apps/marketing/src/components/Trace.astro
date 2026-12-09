@@ -1,13 +1,13 @@
 ---
 /**
  * The home page's picture of what Nyx does: a tainted value followed from a
- * request handler to the call where it does damage. Three bug classes; the
- * page starts on a random one and moves to the next every few seconds. Drawn
- * in HTML so it stays sharp and reads as text to a screen reader.
+ * request handler to the call where it does damage. Five examples in five
+ * languages; the page starts on a random one and moves to the next every few
+ * seconds. Drawn in HTML so it stays sharp and reads as text to a screen reader.
  *
  * Every snippet is the real file, with its real line numbers, and Nyx 0.9.0
  * and the nightly build report each one (taint-unsanitised-flow on the sink
- * line). The fixed versions are not reported.
+ * line).
  */
 type Row = { ln: number; code: string; on?: boolean; step?: number; sink?: boolean; note?: string };
 type File = { path: string; rows: Row[] };
@@ -94,6 +94,64 @@ const cases: Case[] = [
       ],
       verdict: "Command injection from a query parameter to <code>exec</code>",
       meta: "1 file · 3 steps",
+    },
+  },
+  {
+    id: "path",
+    name: "Path traversal",
+    lang: "Java",
+    vuln: {
+      label: "A query parameter in FileController.java reaches Files.readAllBytes in Storage.java through four steps. Nyx reports it as high-severity path traversal.",
+      files: [
+        {
+          path: "FileController.java",
+          rows: [
+            { ln: 6, code: `    @GetMapping("/files")` },
+            { ln: 7, code: `    public byte[] download(@RequestParam String [[name]]) throws IOException {`, on: true, step: 1, note: "Source: a query parameter" },
+            { ln: 8, code: `        return Storage.read([[name]]);`, on: true, step: 2, note: "Passed to another file" },
+          ],
+        },
+        {
+          path: "Storage.java",
+          rows: [
+            { ln: 5, code: `    static byte[] read(String [[name]]) throws IOException {`, on: true },
+            { ln: 6, code: `        Path path = Paths.get("/srv/uploads", [[name]]);`, on: true, step: 3, note: "Nothing stops ../" },
+            { ln: 7, code: `        return {{Files.readAllBytes}}([[path]]);`, on: true, step: 4, sink: true, note: "Sink: reads any file" },
+          ],
+        },
+      ],
+      verdict: "Path traversal from a query parameter to <code>Files.readAllBytes</code>",
+      meta: "2 files · 4 steps",
+    },
+  },
+  {
+    id: "cmdc",
+    name: "Command injection",
+    lang: "C",
+    vuln: {
+      label: "Bytes read from a socket in main.c reach system in backup.c through four steps. Nyx reports it as high-severity command injection.",
+      files: [
+        {
+          path: "main.c",
+          rows: [
+            { ln: 4, code: `void handle(int sock) {` },
+            { ln: 5, code: `    char dest[256];` },
+            { ln: 6, code: `    recv(sock, [[dest]], sizeof dest - 1, 0);`, on: true, step: 1, note: "Source: bytes from the network" },
+            { ln: 7, code: `    run_backup([[dest]]);`, on: true, step: 2, note: "Passed to another file" },
+          ],
+        },
+        {
+          path: "backup.c",
+          rows: [
+            { ln: 5, code: `int run_backup(const char *[[dest]]) {`, on: true },
+            { ln: 6, code: `    char cmd[512];` },
+            { ln: 7, code: `    snprintf([[cmd]], sizeof cmd, "tar czf %s /var/data", [[dest]]);`, on: true, step: 3, note: "Built into a shell command" },
+            { ln: 8, code: `    return {{system}}([[cmd]]);`, on: true, step: 4, sink: true, note: "Sink: runs it in a shell" },
+          ],
+        },
+      ],
+      verdict: "Command injection from a socket read to <code>system</code>",
+      meta: "2 files · 4 steps",
     },
   },
 ];
