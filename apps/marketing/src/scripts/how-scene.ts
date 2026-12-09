@@ -133,7 +133,7 @@ export function mount(root: HTMLElement) {
     code: [-275, -290, 275, 275], radial: [-330, -330, 330, 330],
     cfg: () => [L.TX - L.ARM - 110, -420, L.BX + 110, 290], sum: () => [L.TX - L.ARM - 110, -420, L.LX + 90, 290],
     symex: () => [L.TX - 120, -60, L.LX + 330, 300], side: () => [L.TX - 250, L.GY - 140, L.TX + 360, L.GY + 250],
-    find: [-390, -250, 410, 250], verify: [-300, -270, 300, 290],
+    find: () => (portrait ? [-250, -330, 250, 330] : [-390, -250, 410, 250]), verify: [-300, -270, 300, 290],
   } as const;
   type Box = readonly [number, number, number, number] | number[];
 
@@ -448,7 +448,10 @@ export function mount(root: HTMLElement) {
     17: report,
   };
 
-  function crystalXY(i: number): [number, number] { return i === 0 ? [-170, -20] : [215, -20]; }
+  function crystalXY(i: number): [number, number] {
+    if (portrait) return i === 0 ? [0, -150] : [0, 215];
+    return i === 0 ? [-170, -20] : [215, -20];
+  }
 
   async function taint() {
     const [gx, gy] = [L.TX, L.GY - 95];
@@ -741,10 +744,18 @@ export function mount(root: HTMLElement) {
   // ── Drawing ──────────────────────────────────────────────────────────────
   function text(s: string, x: number, y: number, size: number, col: string, align: CanvasTextAlign = "center", font = MONO, weight = "") {
     ctx.font = `${weight}${weight ? " " : ""}${size}px ${font}`;
-    ctx.textAlign = align;
     ctx.textBaseline = "middle";
     ctx.fillStyle = col;
-    ctx.fillText(s, x, y);
+    // keep labels on screen: slide them in from the edge rather than cut them
+    const w = ctx.measureText(s).width, m = 10;
+    let x0 = align === "center" ? x - w / 2 : align === "right" ? x - w : x;
+    const tf = ctx.getTransform();
+    if (tf.b === 0 && tf.c === 0 && tf.e === 0 && tf.f === 0) {
+      if (x0 + w > W - m) x0 = W - m - w;
+      if (x0 < m) x0 = m;
+    }
+    ctx.textAlign = "left";
+    ctx.fillText(s, x0, y);
   }
   function pill(x: number, y: number, w: number, h: number, r: number) {
     ctx.beginPath();
