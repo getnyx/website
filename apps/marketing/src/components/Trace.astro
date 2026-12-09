@@ -1,18 +1,18 @@
 ---
 /**
  * The home page's picture of what Nyx does: a tainted value followed from a
- * request handler to the call where it does damage, for three bug classes,
- * each with the fixed version Nyx does not flag. Drawn in HTML so it stays
- * sharp and reads as text to a screen reader.
+ * request handler to the call where it does damage. Three bug classes; the
+ * page starts on a random one and moves to the next every few seconds. Drawn
+ * in HTML so it stays sharp and reads as text to a screen reader.
  *
- * Every snippet is the real file, with its real line numbers. Nyx 0.9.0 and
- * the nightly build report each vulnerable version (taint-unsanitised-flow on
- * the sink line) and report nothing on each fixed version.
+ * Every snippet is the real file, with its real line numbers, and Nyx 0.9.0
+ * and the nightly build report each one (taint-unsanitised-flow on the sink
+ * line). The fixed versions are not reported.
  */
-type Row = { ln: number; code: string; on?: boolean; step?: number; sink?: boolean; ok?: boolean; note?: string };
+type Row = { ln: number; code: string; on?: boolean; step?: number; sink?: boolean; note?: string };
 type File = { path: string; rows: Row[] };
 type Variant = { files: File[]; verdict: string; meta?: string; label: string };
-type Case = { id: string; name: string; lang: string; vuln: Variant; fixed: Variant };
+type Case = { id: string; name: string; lang: string; vuln: Variant };
 
 // Tokens wrapped in [[...]] carry the tainted value; {{...}} is the sink.
 const cases: Case[] = [
@@ -45,30 +45,6 @@ const cases: Case[] = [
       verdict: "SQL injection from a query parameter to <code>conn.execute</code>",
       meta: "2 files · 4 steps",
     },
-    fixed: {
-      label: "The fixed db.py binds the id as a query parameter. Nyx reports nothing.",
-      files: [
-        {
-          path: "views.py",
-          rows: [
-            { ln: 6, code: `@app.get("/user")` },
-            { ln: 7, code: `def user():` },
-            { ln: 8, code: `    user_id = [[request.args.get("id")]]`, on: true, step: 1, note: "Source: a query parameter" },
-            { ln: 9, code: `    return find_user([[user_id]])`, on: true, step: 2, note: "Passed to another file" },
-          ],
-        },
-        {
-          path: "db.py",
-          rows: [
-            { ln: 3, code: `def find_user([[user_id]]):`, on: true },
-            { ln: 4, code: `    with sqlite3.connect("app.db") as conn:` },
-            { ln: 5, code: `        query = "SELECT name FROM users WHERE id = ?"` },
-            { ln: 6, code: `        return conn.execute(query, ([[user_id]],)).fetchone()`, on: true, step: 3, ok: true, note: "Bound as a parameter" },
-          ],
-        },
-      ],
-      verdict: "The id is bound as a parameter, so it never becomes SQL.",
-    },
   },
   {
     id: "ssrf",
@@ -97,30 +73,6 @@ const cases: Case[] = [
       verdict: "Server-side request forgery from a query parameter to <code>http.Get</code>",
       meta: "2 files · 3 steps",
     },
-    fixed: {
-      label: "The fixed fetch.go checks the URL against an allowlist before fetching it. Nyx reports nothing.",
-      files: [
-        {
-          path: "handler.go",
-          rows: [
-            { ln: 5, code: `func previewHandler(w http.ResponseWriter, r *http.Request) {` },
-            { ln: 6, code: `	target := [[r.URL.Query().Get("url")]]`, on: true, step: 1, note: "Source: a query parameter" },
-            { ln: 7, code: `	if err := fetchPreview([[target]]); err != nil {`, on: true, step: 2, note: "Passed to another file" },
-          ],
-        },
-        {
-          path: "fetch.go",
-          rows: [
-            { ln: 10, code: `func fetchPreview([[target]] string) error {`, on: true },
-            { ln: 11, code: `	if _, ok := allowed[[[target]]]; !ok {`, on: true, step: 3, ok: true, note: "Checked against an allowlist" },
-            { ln: 12, code: `		return errors.New("url not allowed")` },
-            { ln: 13, code: `	}` },
-            { ln: 14, code: `	resp, err := http.Get(target)` },
-          ],
-        },
-      ],
-      verdict: "Only URLs on the allowlist reach <code>http.Get</code>.",
-    },
   },
   {
     id: "cmd",
@@ -143,22 +95,6 @@ const cases: Case[] = [
       verdict: "Command injection from a query parameter to <code>exec</code>",
       meta: "1 file · 3 steps",
     },
-    fixed: {
-      label: "The fixed app.js passes the host to execFile as one argument, with no shell. Nyx reports nothing.",
-      files: [
-        {
-          path: "app.js",
-          rows: [
-            { ln: 5, code: `app.get("/ping", (req, res) => {` },
-            { ln: 6, code: `  const host = [[req.query.host]];`, on: true, step: 1, note: "Source: a query parameter" },
-            { ln: 7, code: `  const args = ["-c", "1", "--", [[host]]];`, on: true, step: 2, ok: true, note: "Kept as one argument" },
-            { ln: 8, code: `  execFile("ping", args, (err, out) => res.end(out));` },
-            { ln: 9, code: `});` },
-          ],
-        },
-      ],
-      verdict: "<code>execFile</code> runs ping directly, so there is no shell to inject into.",
-    },
   },
 ];
 
@@ -168,67 +104,62 @@ const paint = (s: string) =>
     .replace(/\[\[([^[\]]+?)\]\]/g, '<mark class="t">$1</mark>')
     .replace(/\{\{(.+?)\}\}/g, '<mark class="s">$1</mark>');
 
-const panels = cases.flatMap((c) => [
-  { c, mode: "vuln" as const, v: c.vuln },
-  { c, mode: "fixed" as const, v: c.fixed },
-]);
+
 ---
 <figure class="trace" data-trace>
-  <div class="trace-controls">
-    <div class="trace-tabs" role="group" aria-label="Bug class">
-      {cases.map((c, i) => (
-        <button type="button" class="trace-tab" data-case={c.id} aria-pressed={i === 0 ? "true" : "false"}>
-          {c.name}<span class="trace-lang">{c.lang}</span>
-        </button>
-      ))}
-    </div>
-    <div class="trace-mode" role="group" aria-label="Version">
-      <button type="button" data-mode="vuln" aria-pressed="true">Vulnerable</button>
-      <button type="button" data-mode="fixed" aria-pressed="false">Fixed</button>
-    </div>
-  </div>
-
-  {panels.map(({ c, mode, v }, pi) => {
-    let order = 0;
-    return (
-      <div
-        class:list={["trace-body", mode === "fixed" && "is-fixed"]}
-        data-panel={`${c.id}:${mode}`}
-        hidden={pi !== 0}
-        role="img"
-        aria-label={v.label}
-      >
-        {v.files.map((f, fi) => (
-          <>
-            {fi > 0 && (
-              <div class="row bridge" style={`--i:${order++}`} aria-hidden="true">
-                <span class="rail" />
-                <span class="bridge-text">into {f.path}</span>
-              </div>
-            )}
-            <div class="file" aria-hidden="true">
-              <div class="file-head">{f.path}</div>
-              {f.rows.map((r) => (
-                <div class:list={["row", { on: r.on, sink: r.sink, ok: r.ok }]} style={r.on ? `--i:${order++}` : undefined}>
-                  <span class="rail">{r.step && <span class="step">{r.step}</span>}</span>
-                  <span class="ln">{r.ln}</span>
-                  <code class="code" tabindex="-1" set:html={paint(r.code)} />
-                  {r.note && <span class="note">{r.note}</span>}
+  <div class="trace-stage">
+    {cases.map(({ id, vuln: v }, pi) => {
+      let order = 0;
+      return (
+        <div class:list={["trace-body", pi === 0 && "is-active"]} data-case={id} role="img" aria-label={v.label}>
+          {v.files.map((f, fi) => (
+            <>
+              {fi > 0 && (
+                <div class="row bridge" style={`--i:${order++}`} aria-hidden="true">
+                  <span class="rail" />
+                  <span class="bridge-text">into {f.path}</span>
                 </div>
-              ))}
-            </div>
-          </>
-        ))}
-        <div class="verdict" style={`--i:${order++}`} aria-hidden="true">
-          <span class="sev">{mode === "fixed" ? "No finding" : "High"}</span>
-          <span set:html={v.verdict} />
-          {v.meta && <span class="meta">{v.meta}</span>}
+              )}
+              <div class="file" aria-hidden="true">
+                <div class="file-head">{f.path}</div>
+                {f.rows.map((r) => (
+                  <div class:list={["row", { on: r.on, sink: r.sink }]} style={r.on ? `--i:${order++}` : undefined}>
+                    <span class="rail">{r.step && <span class="step">{r.step}</span>}</span>
+                    <span class="ln">{r.ln}</span>
+                    <code class="code" tabindex="-1" set:html={paint(r.code)} />
+                    {r.note && <span class="note">{r.note}</span>}
+                  </div>
+                ))}
+              </div>
+            </>
+          ))}
+          <div class="verdict" style={`--i:${order++}`} aria-hidden="true">
+            <span class="sev">High</span>
+            <span set:html={v.verdict} />
+            {v.meta && <span class="meta">{v.meta}</span>}
+          </div>
         </div>
-      </div>
-    );
-  })}
-  <figcaption class="trace-cap">Real files. Nyx 0.9.0 reports each vulnerable version and nothing on each fix.</figcaption>
+      );
+    })}
+  </div>
+  <div class="trace-dots" aria-hidden="true">
+    {cases.map((c, i) => <span class:list={["dot", i === 0 && "is-active"]} data-case={c.id} />)}
+  </div>
 </figure>
+<script is:inline>
+  // Start on a random example, before first paint.
+  (function () {
+    var fig = document.currentScript && document.currentScript.previousElementSibling;
+    if (!fig) return;
+    var bodies = fig.querySelectorAll(".trace-body");
+    var dots = fig.querySelectorAll(".dot");
+    var n = Math.floor(Math.random() * bodies.length);
+    for (var i = 0; i < bodies.length; i++) {
+      bodies[i].classList.toggle("is-active", i === n);
+      if (dots[i]) dots[i].classList.toggle("is-active", i === n);
+    }
+  })();
+</script>
 
 <style>
   .trace {
@@ -242,89 +173,51 @@ const panels = cases.flatMap((c) => [
     --taint-soft: rgba(152, 184, 163, 0.14);
     --sink: #e08a7f;
     --sink-soft: rgba(224, 138, 127, 0.16);
-    --safe: #c9c2b5;
     margin: 0;
     min-width: 0;
     color: var(--ink);
     font-size: 0.8125rem;
   }
 
-  /* Controls: bug class on the left, vulnerable or fixed on the right. */
-  .trace-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
-    margin-bottom: 0.75rem;
+  /* All examples share one grid cell, so the figure keeps the height of the
+     tallest and the page below never jumps when the example changes. */
+  .trace-stage {
+    display: grid;
   }
-  .trace-tabs,
-  .trace-mode {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.375rem;
-  }
-  .trace-tab,
-  .trace-mode button {
-    font: inherit;
-    font-size: 0.8125rem;
-    line-height: 1.2;
-    color: var(--ink-2);
-    background: transparent;
-    border: 1px solid var(--night-line);
-    border-radius: 999px;
-    padding: 0.35rem 0.75rem;
-    cursor: pointer;
-    transition: color 0.15s, border-color 0.15s, background-color 0.15s;
-  }
-  .trace-tab:hover,
-  .trace-mode button:hover {
-    color: var(--ink);
-    border-color: var(--ink-3);
-  }
-  .trace-tab[aria-pressed="true"] {
-    color: var(--ink);
-    border-color: var(--taint);
-    background: var(--taint-soft);
-  }
-  .trace-lang {
-    margin-left: 0.4rem;
-    font-size: 0.6875rem;
-    color: var(--ink-2);
-  }
-  .trace-tab[aria-pressed="true"] .trace-lang {
-    color: var(--taint);
-  }
-  .trace-mode {
-    gap: 0;
-    border: 1px solid var(--night-line);
-    border-radius: 999px;
-    padding: 2px;
-  }
-  .trace-mode button {
-    border: 0;
-    padding: 0.3rem 0.7rem;
-  }
-  .trace-mode button[data-mode="vuln"][aria-pressed="true"] {
-    color: var(--night);
-    background: var(--sink);
-  }
-  .trace-mode button[data-mode="fixed"][aria-pressed="true"] {
-    color: var(--night);
-    background: var(--taint);
-  }
-  .trace-tab:focus-visible,
-  .trace-mode button:focus-visible {
-    outline: 2px solid var(--taint);
-    outline-offset: 2px;
-  }
-
   .trace-body {
+    grid-area: 1 / 1;
+    align-self: start;
     display: grid;
     position: relative;
+    transition: opacity 0.35s ease;
   }
-  .trace-body[hidden] {
-    display: none;
+  .trace-body:not(.is-active) {
+    visibility: hidden;
+    opacity: 0;
+  }
+  .trace-dots {
+    display: flex;
+    gap: 0.375rem;
+    margin-top: 0.75rem;
+  }
+  .dot {
+    position: relative;
+    overflow: hidden;
+    width: 1.5rem;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--night-line);
+  }
+  .dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--ink-2);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  .dot.is-active::after {
+    transform: scaleX(1);
   }
   .file {
     border: 1px solid var(--night-line);
@@ -358,9 +251,6 @@ const panels = cases.flatMap((c) => [
   }
   .row.sink .note {
     color: var(--sink);
-  }
-  .row.ok .note {
-    color: var(--safe);
   }
   .ln {
     font-family: var(--font-mono);
@@ -418,9 +308,6 @@ const panels = cases.flatMap((c) => [
     transform-origin: top;
     z-index: 1;
   }
-  .trace-body.is-fixed::before {
-    background: linear-gradient(var(--taint) 70%, var(--safe));
-  }
   .step {
     position: absolute;
     top: 0.92rem;
@@ -442,11 +329,6 @@ const panels = cases.flatMap((c) => [
     border-color: var(--sink);
     color: var(--night);
     background: var(--sink);
-  }
-  .row.ok .step {
-    border-color: var(--safe);
-    color: var(--night);
-    background: var(--safe);
   }
   .bridge {
     min-height: 2.6rem;
@@ -471,9 +353,6 @@ const panels = cases.flatMap((c) => [
     color: var(--ink);
     font-size: 0.875rem;
   }
-  .is-fixed .verdict {
-    border-left-color: var(--taint);
-  }
   .verdict :global(code) {
     font-family: var(--font-mono);
     font-size: 0.8125rem;
@@ -488,16 +367,8 @@ const panels = cases.flatMap((c) => [
     letter-spacing: 0.06em;
     color: var(--sink);
   }
-  .is-fixed .sev {
-    color: var(--taint);
-  }
   .meta {
     margin-left: auto;
-    font-size: 0.75rem;
-    color: var(--ink-2);
-  }
-  .trace-cap {
-    margin-top: 0.6rem;
     font-size: 0.75rem;
     color: var(--ink-2);
   }
@@ -531,6 +402,19 @@ const panels = cases.flatMap((c) => [
       animation-delay: calc(0.3s + var(--i, 0) * 0.16s);
     }
   }
+  @media (prefers-reduced-motion: no-preference) {
+    .trace.rotating .dot.is-active::after {
+      animation: nx-fill var(--dwell, 8s) linear both;
+    }
+    .trace.rotating.paused .dot.is-active::after {
+      animation-play-state: paused;
+    }
+  }
+  @keyframes nx-fill {
+    from {
+      transform: scaleX(0);
+    }
+  }
   @keyframes nx-draw {
     from {
       transform: scaleY(0);
@@ -544,10 +428,14 @@ const panels = cases.flatMap((c) => [
 </style>
 
 <script>
-  // Run the line from the centre of the first step to the centre of the last.
+  // Show one example at a time and move to the next every few seconds.
+  // Rotation pauses while the pointer or focus is on it, while it is off
+  // screen or the tab is hidden, and is off for reduced motion.
+  const DWELL = 8000;
+
   function place(body: HTMLElement) {
     const steps = body.querySelectorAll<HTMLElement>(".step");
-    if (steps.length < 2 || body.hidden) return;
+    if (steps.length < 2) return;
     const box = body.getBoundingClientRect();
     const a = steps[0]!.getBoundingClientRect();
     const b = steps[steps.length - 1]!.getBoundingClientRect();
@@ -556,57 +444,89 @@ const panels = cases.flatMap((c) => [
     body.style.setProperty("--rail-h", `${b.top - a.top}px`);
   }
 
-  function play(body: HTMLElement) {
-    body.classList.remove("play");
-    void body.offsetWidth; // restart the animation
-    body.classList.add("play");
+  function restart(el: Element, cls: string) {
+    el.classList.remove(cls);
+    void (el as HTMLElement).offsetWidth;
+    el.classList.add(cls);
   }
 
   for (const fig of document.querySelectorAll<HTMLElement>("[data-trace]")) {
     const bodies = [...fig.querySelectorAll<HTMLElement>(".trace-body")];
-    const tabs = [...fig.querySelectorAll<HTMLButtonElement>("[data-case]")];
-    const modes = [...fig.querySelectorAll<HTMLButtonElement>("[data-mode]")];
-    let current = tabs[0]?.dataset.case ?? "";
-    let mode = "vuln";
+    const dots = [...fig.querySelectorAll<HTMLElement>(".dot")];
+    let index = Math.max(0, bodies.findIndex((b) => b.classList.contains("is-active")));
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let visible = false;
+    let hovered = false;
+    let left = DWELL;
+    let started = 0;
+    let timer = 0;
 
-    function show() {
-      for (const t of tabs) t.setAttribute("aria-pressed", String(t.dataset.case === current));
-      for (const m of modes) m.setAttribute("aria-pressed", String(m.dataset.mode === mode));
-      for (const b of bodies) {
-        const on = b.dataset.panel === `${current}:${mode}`;
-        b.hidden = !on;
-        if (on) {
-          place(b);
-          play(b);
-        }
+    fig.style.setProperty("--dwell", `${DWELL}ms`);
+    bodies.forEach(place);
+
+    function show(i: number) {
+      index = (i + bodies.length) % bodies.length;
+      bodies.forEach((b, j) => b.classList.toggle("is-active", j === index));
+      dots.forEach((d, j) => d.classList.toggle("is-active", j === index));
+      restart(bodies[index]!, "play");
+      const dot = dots[index];
+      if (dot) restart(dot, "is-active");
+      left = DWELL;
+    }
+
+    function running() {
+      return !still && visible && !hovered && !document.hidden;
+    }
+
+    function tick() {
+      clearTimeout(timer);
+      fig.classList.toggle("paused", !running());
+      if (!running()) return;
+      started = performance.now();
+      timer = window.setTimeout(() => {
+        show(index + 1);
+        tick();
+      }, left);
+    }
+
+    function pause() {
+      if (timer && running()) left = Math.max(0, left - (performance.now() - started));
+      clearTimeout(timer);
+      timer = 0;
+    }
+
+    function update() {
+      pause();
+      tick();
+    }
+
+    if (!still) fig.classList.add("rotating");
+
+    fig.addEventListener("pointerenter", () => {
+      pause();
+      hovered = true;
+      tick();
+    });
+    fig.addEventListener("pointerleave", () => {
+      hovered = false;
+      update();
+    });
+    document.addEventListener("visibilitychange", update);
+
+    let first = true;
+    new IntersectionObserver((entries) => {
+      const was = visible;
+      pause();
+      visible = entries.some((e) => e.isIntersecting);
+      if (visible && first) {
+        first = false;
+        show(index);
+      } else if (visible && !was) {
+        left = Math.max(left, 1500);
       }
-    }
+      tick();
+    }).observe(fig);
 
-    tabs.forEach((t) =>
-      t.addEventListener("click", () => {
-        current = t.dataset.case ?? current;
-        mode = "vuln";
-        show();
-      }),
-    );
-    modes.forEach((m) =>
-      m.addEventListener("click", () => {
-        mode = m.dataset.mode ?? mode;
-        show();
-      }),
-    );
-
-    // Play the first panel once it scrolls into view.
-    const first = bodies.find((b) => !b.hidden);
-    if (first) {
-      place(first);
-      new IntersectionObserver((entries, io) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          play(first);
-          io.disconnect();
-        }
-      }).observe(first);
-    }
     const ro = new ResizeObserver(() => bodies.forEach(place));
     bodies.forEach((b) => ro.observe(b));
   }
