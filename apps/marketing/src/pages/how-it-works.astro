@@ -146,11 +146,11 @@ function cfgSvg(k: VariantKey, fn: "thumb" | "build_cmd"): string {
       ? `<rect x="${x - w / 2}" y="${y - 14}" width="${w}" height="28" rx="14"/>`
       : `<rect x="${x - w / 2}" y="${y - 15}" width="${w}" height="30" rx="5"/>`;
     const tag = `<text class="n-id" x="${x - w / 2 + 7}" y="${y + 4}">${n.id}</text>`;
-    const label = n.kind === "Entry" || n.kind === "Exit"
+    const body = n.kind === "Entry" || n.kind === "Exit"
       ? `<text class="n-t" x="${x}" y="${y + 4}" text-anchor="middle">${n.kind}</text>`
       : `${tag}<text class="n-k" x="${x - w / 2 + 26}" y="${y + 4}">${n.kind}</text><text class="n-t" x="${x - w / 2 + 26 + (n.kind.length + 1) * CH}" y="${y + 4}">${esc(label(n))}</text>`;
     const lab = n.labels.length ? `<text class="n-lab n-lab-${role}" x="${x + w / 2 - 4}" y="${y - 19}" text-anchor="end">${esc(n.labels.join(" "))}</text>` : "";
-    nodes += `<g class="${cls}"${hl}><title>${esc(`node ${n.id} · ${n.kind} · line ${n.line}${n.labels.length ? " · " + n.labels.join(" ") : ""}`)}</title>${shape}${label}${lab}</g>`;
+    nodes += `<g class="${cls}"${hl}><title>${esc(`node ${n.id} · ${n.kind} · line ${n.line}${n.labels.length ? " · " + n.labels.join(" ") : ""}`)}</title>${shape}${body}${lab}</g>`;
     void byId;
   }
   return `<svg class="cfg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Control-flow graph of ${fn}: ${g.nodes.length} nodes, ${g.edges.length} edges, as Nyx built it.">
