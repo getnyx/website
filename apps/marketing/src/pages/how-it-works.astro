@@ -235,7 +235,7 @@ const top = DATA.v.vuln.findings[0]!;
 ---
 <Page
   title="How Nyx works"
-  description="Launch an attacker's input into a Flask route and watch every pass of a Nyx scan catch it: syntax tree, control flow, SSA, 24 taint bits, a solver, a score and a sandboxed exploit. Then fix the code and watch it re-run."
+  description="Launch an attacker's input into a Flask route and watch every pass of a Nyx scan catch it, from syntax tree to taint bits to a sandboxed exploit. Then fix the code and watch Nyx re-run."
   path="/how-it-works"
   jsonLd={jsonLd}
 >
@@ -316,10 +316,10 @@ const top = DATA.v.vuln.findings[0]!;
   .nx-how .beat-src:hover { color: var(--fg); }
   .nx-how[data-beat="0"] .hud { opacity: 0; }
 
-  .nx-how .intro { position: absolute; left: 50%; bottom: clamp(70px, 12vh, 140px); transform: translateX(-50%); text-align: center; z-index: 3; width: min(92vw, 560px); transition: opacity .5s, transform .6s; }
-  .nx-how .intro.gone { opacity: 0; transform: translate(-50%, 20px); pointer-events: none; }
+  .nx-how .intro { position: absolute; left: clamp(18px, 4vw, 56px); top: 50%; transform: translateY(-50%); text-align: left; z-index: 3; width: min(30vw, 380px); transition: opacity .5s, transform .6s; }
+  .nx-how .intro.gone { opacity: 0; transform: translateY(calc(-50% + 20px)); pointer-events: none; }
   .nx-how .intro-k { margin: 0; font: 600 12px/1 var(--font-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--hot); }
-  .nx-how .intro-t { margin: 12px 0 22px; font: 600 clamp(20px, 2.6vw, 28px)/1.25 var(--font-sans); letter-spacing: -.02em; color: var(--fg); }
+  .nx-how .intro-t { margin: 12px 0 22px; font: 700 clamp(24px, 2.6vw, 36px)/1.15 var(--font-sans); letter-spacing: -.03em; color: var(--fg); }
   .nx-how .intro-h { margin: 16px 0 0; font: 11px/1 var(--font-mono); color: var(--dim); letter-spacing: .12em; }
   .nx-how .go { position: relative; width: 112px; height: 112px; border-radius: 50%; border: 0; cursor: pointer; background: radial-gradient(circle at 50% 42%, #fff4e8 0, #ffb48d 18%, var(--hot) 42%, #b9361f 100%); color: #1a0904; font: 800 17px/1 var(--font-sans); letter-spacing: -.01em; box-shadow: 0 0 0 1px rgba(255,134,86,.5), 0 0 60px rgba(255,120,70,.55), 0 0 140px rgba(255,90,50,.25); transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .3s; }
   .nx-how .go::before, .nx-how .go::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; border: 1px solid rgba(255,134,86,.45); animation: how-ring 2.4s cubic-bezier(.2,.6,.2,1) infinite; }
@@ -372,6 +372,10 @@ const top = DATA.v.vuln.findings[0]!;
 
   @media (max-width: 760px), (max-aspect-ratio: 4/5) {
     .nx-how .hud { left: 16px; right: 16px; top: 16px; bottom: auto; max-width: none; }
+    .nx-how .intro { left: 50%; top: auto; bottom: 28px; transform: translateX(-50%); text-align: center; width: min(92vw, 420px); }
+    .nx-how .intro.gone { transform: translate(-50%, 20px); }
+    .nx-how .intro-t { font-size: 22px; margin: 10px 0 18px; }
+    .nx-how .go { width: 88px; height: 88px; font-size: 15px; }
     .nx-how .beat-name { font-size: clamp(40px, 13vw, 64px); }
     .nx-how .beat-stat { font-size: 11.5px; margin-top: 8px; }
     .nx-how .beat-src { display: none; }

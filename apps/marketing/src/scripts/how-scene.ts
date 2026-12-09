@@ -132,8 +132,8 @@ export function mount(root: HTMLElement) {
   const B = {
     code: [-275, -290, 275, 275], radial: [-330, -330, 330, 330],
     cfg: () => [L.TX - L.ARM - 110, -420, L.BX + 110, 290], sum: () => [L.TX - L.ARM - 110, -420, L.LX + 90, 290],
-    symex: () => [L.TX - 120, -60, L.LX + 330, 300], side: () => [L.TX - 230, -470, L.TX + 230, -170],
-    find: [-300, -230, 360, 230], verify: [-300, -270, 300, 290],
+    symex: () => [L.TX - 120, -60, L.LX + 330, 300], side: () => [L.TX - 250, L.GY - 140, L.TX + 360, L.GY + 250],
+    find: [-390, -250, 410, 250], verify: [-300, -270, 300, 290],
   } as const;
   type Box = readonly [number, number, number, number] | number[];
 
@@ -142,6 +142,7 @@ export function mount(root: HTMLElement) {
   let parts: Part[] = [];
   const fx: Record<string, S> = {};
   const F = (k: string) => (fx[k] ??= new S(0, 70, 1));
+  const put = (k: string, v: number) => { const f = F(k); f.v = v; f.t = v; f.vel = 0; };
   const comet = { x: new S(0, 160, 0.9), y: new S(0, 160, 0.9), a: new S(0, 60, 1), halo: new S(1, 80, 0.8), rot: new S(0, 50, 0.85), trail: [] as [number, number][], ghost: null as null | { x: number; y: number; a: number; trail: [number, number][] }, lit: [] as S[], free: true, pull: null as null | [number, number] };
   let crack: { pts: [number, number][]; t: number }[] = [];
   const counters = { rank: 0, rank2: 0, typed: 0 };
@@ -250,7 +251,7 @@ export function mount(root: HTMLElement) {
   let camBox: Box | (() => Box) = B.code;
   function curBox(): Box { const b = camBox as Box | (() => Box); return typeof b === "function" ? b() : b; }
   function safe() {
-    if (portrait) return { x: 14, y: 150, w: W - 28, h: H - 150 - 80 };
+    if (portrait) return beat === 0 ? { x: 14, y: 24, w: W - 28, h: H - 24 - 270 } : { x: 14, y: 150, w: W - 28, h: H - 150 - 80 };
     const left = Math.min(W * 0.3, 420);
     return { x: left, y: 30, w: W - left - 30, h: H - 30 - 76 };
   }
@@ -333,7 +334,7 @@ export function mount(root: HTMLElement) {
   function set(e: Ent, x: number, y: number, a: number, wp = 0, wa = wp) { e.x.t = x; e.y.t = y; e.a.t = a; e.wp = wp; e.wa = wa; }
   function applyBeat(b: number) {
     const lensOn = b >= 7;
-    const dim = b === 16 ? 0.04 : b >= 14 && b <= 15 ? 0.13 : 1;
+    const dim = b >= 14 && b <= 16 ? 0.04 : 1;
     // glyphs: code → stars
     for (const g of glyphs) {
       if (b <= 1) { set(g, g.hx, g.hy, 1, (1 - g.seed) * 0.25); g.m.t = 0; continue; }
@@ -380,10 +381,13 @@ export function mount(root: HTMLElement) {
     on("bounds", b === 11);
     on("symex", b === 12);
     on("side", b === 13);
-    on("tainted", b >= 10 && b <= 13 ? 1 : b === 17 ? 1 : 0);
+    on("tainted", b >= 11 && b <= 13 ? 1 : b === 17 ? 1 : 0);
     on("findings", b === 14 ? 1 : b === 15 ? 0.0 : 0);
     on("rank", b === 15);
+    for (const k of ["scan", "radar", "blast", "pay", "ben"]) put(k, 0);
     on("sphere", b === 16);
+    if (b !== 16) { for (const k of ["out", "out2", "stamp"]) F(k).t = 0; crack = []; }
+    if (b !== 15) F("rankT").t = 0;
     on("lock", 0);
     if (b !== 10) { comet.a.t = 0; comet.ghost = null; }
     if (b < 10) comet.lit.forEach((l) => { l.t = 1; });
@@ -422,11 +426,11 @@ export function mount(root: HTMLElement) {
   }
 
   const scripts: Record<number, () => Promise<void>> = {
-    1: async () => { F("scan").v = 0; F("scan").t = 0; await tween(1700, (t) => { F("scan").v = ease(t); }); },
+    1: async () => { put("scan", 0); F("scan").t = 0; await tween(1700, (t) => { put("scan", ease(t)); }); },
     3: async () => {
       await wait(250);
-      await tween(1500, (t) => { F("radar").v = easeOut(t); });
-      F("radar").v = 0;
+      await tween(1500, (t) => { put("radar", easeOut(t)); });
+      put("radar", 0);
     },
     10: taint,
     14: async () => {
@@ -438,25 +442,26 @@ export function mount(root: HTMLElement) {
       }
     },
     15: async () => {
-      counters.rank = 0; counters.rank2 = 0; F("rankT").v = 0;
+      counters.rank = 0; counters.rank2 = 0; put("rankT", 0);
       await wait(350);
       const [a, b2] = [V.findings[0]?.score ?? 0, V.findings[1]?.score ?? 0];
-      await tween(1900, (t) => { const e = easeOut(t); F("rankT").v = e; counters.rank = Math.round(a * e); counters.rank2 = Math.round(b2 * e); });
+      await tween(1900, (t) => { const e = easeOut(t); put("rankT", e); counters.rank = Math.round(a * e); counters.rank2 = Math.round(b2 * e); });
     },
     16: verify,
     17: report,
   };
 
-  function crystalXY(i: number): [number, number] { return i === 0 ? [-120, -20] : [200, 70]; }
+  function crystalXY(i: number): [number, number] { return i === 0 ? [-170, -20] : [215, -20]; }
 
   async function taint() {
-    const [gx, gy] = [L.TX, L.GY];
+    const [gx, gy] = [L.TX, L.GY - 95];
     comet.lit.forEach((l) => { l.t = 1; l.snap(); });
     comet.trail = []; comet.ghost = null; comet.free = true; comet.pull = null;
     comet.x.t = gx; comet.y.t = gy; comet.x.snap(); comet.y.snap();
     comet.a.t = 1; comet.halo.t = 1; comet.rot.t = 0; comet.rot.snap();
     F("lock").t = 0; F("verdict").t = 0; F("verdict").snap();
-    camBox = () => [L.TX - 260, -470, L.TX + 260, -150];
+    F("tainted").t = 0;
+    camBox = () => [L.TX - L.ARM - 110, L.GY - 190, L.LX + 90, 290];
     // aim: wait for the player
     root.dataset.phase = "aim";
     setHint(matchMedia("(pointer: coarse)").matches ? "pull the comet back, let go" : "drag the comet back and let go");
@@ -473,7 +478,7 @@ export function mount(root: HTMLElement) {
     const E0 = at("thumb", 0), I = at("thumb", 2), T = at("thumb", 3), Fp = at("thumb", 4), C5 = at("thumb", 5), S6 = at("thumb", 6);
     camBox = () => { const x = comet.x.v, y = comet.y.v; return [x - 240, y - 190, x + 240, y + 190]; };
     burst(start[0], start[1], 26, C.hot, 260, 0.8);
-    await flyPath([start, [gx, gy + 20], E0, I], 520);
+    await flyPath([start, [gx, gy + 20], [L.TX, L.GY], E0, I], 520);
     // the branch: both arms can run, so the value goes down both
     comet.ghost = { x: I[0], y: I[1], a: 1, trail: [] };
     await flyPath([I, T, C5], 360, [I, Fp, C5]);
@@ -482,13 +487,13 @@ export function mount(root: HTMLElement) {
     // into build_cmd's summary: the escape switches one bit off
     const lens: [number, number] = [L.LX, L.LY];
     await flyPath([C5, lens], 380);
-    await tween(420, () => {});
+    await wait(700);
     comet.lit[V.sanBit]!.t = 0;
     const ang = (V.sanBit / 24) * Math.PI * 2;
     parts.push({ x: lens[0] + Math.cos(ang) * 26, y: lens[1] + Math.sin(ang) * 26, vx: 40, vy: -60, life: 1.6, max: 1.6, r: 3.4, col: C.san, drag: 0.6, g: 160 });
     burst(lens[0], lens[1], 22, C.san, 160, 0.8);
     F("stripped").t = 1;
-    await wait(700);
+    await wait(1200);
     F("stripped").t = 0;
     await flyPath([lens, C5, S6], 420);
     // the sink checks its bit
@@ -506,24 +511,25 @@ export function mount(root: HTMLElement) {
       shake = 16;
       burst(S6[0], S6[1], 120, C.bad, 520, 1.4, 2.8);
       burst(S6[0], S6[1], 60, C.hot, 300, 1.2, 2);
-      F("blast").v = 0; F("blast").t = 0;
-      void tween(900, (t) => { F("blast").v = t; });
+      put("blast", 0); F("blast").t = 0;
+      void tween(900, (t) => { put("blast", t); });
     } else {
       burst(S6[0], S6[1], 70, C.san, 160, 1.4, 2);
       comet.a.t = 0;
     }
-    await wait(1500);
+    await wait(2800);
     comet.halo.t = 1; F("lock").t = 0;
     if (hit) comet.a.t = 0;
+    F("tainted").t = 1;
     camBox = B.sum;
     root.dataset.phase = "idle";
   }
 
   async function verify() {
-    F("pay").v = 0; F("pay").t = 0; F("ben").v = 0; F("ben").t = 0; F("out").t = 0; F("out").snap(); F("stamp").t = 0; F("stamp").snap();
+    put("pay", 0); F("pay").t = 0; put("ben", 0); F("ben").t = 0; F("out").t = 0; F("out").snap(); F("stamp").t = 0; F("stamp").snap();
     crack = [];
     await wait(600);
-    await tween(1300, (t) => { F("pay").v = easeOut(t); });
+    await tween(1300, (t) => { put("pay", easeOut(t)); });
     burst(-150, -10, 50, V.verify.triggered ? C.hot : C.san, 240, 0.9);
     F("out").t = 1;
     if (V.verify.triggered) {
@@ -539,7 +545,7 @@ export function mount(root: HTMLElement) {
     }
     await wait(900);
     if (V.verify.differential) {
-      await tween(1100, (t) => { F("ben").v = easeOut(t); });
+      await tween(1100, (t) => { put("ben", easeOut(t)); });
       F("out2").t = 1;
       await wait(500);
     }
@@ -616,7 +622,8 @@ export function mount(root: HTMLElement) {
   function showFix(on: boolean) {
     ui.fix.hidden = !on;
     if (on) {
-      F("tainted").t = vk === "vuln" ? 1 : 0;
+      camBox = () => [L.TX - L.ARM - 110, -420, L.LX + 90, portrait ? 520 : 440];
+      F("tainted").t = 1;
       F("lensHi").t = 1;
       ui.lenses.forEach((l) => { const me = l.dataset.lens === vk; l.classList.toggle("now", me); l.setAttribute("aria-pressed", String(me)); });
       const q = ui.fix.querySelector(".fix-q");
@@ -686,11 +693,11 @@ export function mount(root: HTMLElement) {
     const r = canvas.getBoundingClientRect();
     mouse.x = (e.clientX - r.left) / Math.max(1, W) - 0.5; mouse.y = (e.clientY - r.top) / Math.max(1, H) - 0.5;
     if (!pulling) return;
-    let dx = wx(e.clientX - r.left) - L.TX, dy = wy(e.clientY - r.top) - L.GY;
+    let dx = wx(e.clientX - r.left) - L.TX, dy = wy(e.clientY - r.top) - (L.GY - 95);
     const d = Math.hypot(dx, dy), max = 120;
     if (d > max) { dx *= max / d; dy *= max / d; }
     comet.pull = [dx, dy];
-    comet.x.t = L.TX + dx; comet.y.t = L.GY + dy;
+    comet.x.t = L.TX + dx; comet.y.t = L.GY - 95 + dy;
   });
   const release = (e: PointerEvent) => {
     if (!pulling) {
@@ -858,7 +865,7 @@ export function mount(root: HTMLElement) {
     const tainted = F("tainted").v;
     const bad = V.caps.event;
     for (const e of edges) {
-      const a = e.a.v;
+      const a = e.a.v * (1 - 0.82 * clamp(F("lock").v));
       if (a < 0.01) continue;
       const p = edgePts(e);
       if (!p) continue;
@@ -920,8 +927,9 @@ export function mount(root: HTMLElement) {
       }
     }
     // nodes
+    const lockDim = 1 - 0.82 * clamp(F("lock").v);
     for (const n of nodes) {
-      const a = n.a.v;
+      const a = n.a.v * (n.role === "sink" ? 1 : lockDim);
       if (a < 0.01) continue;
       const x = sx(n.x.v), y = sy(n.y.v);
       const { w, h, fs, label } = nodeBox(n);
@@ -954,7 +962,7 @@ export function mount(root: HTMLElement) {
   }
 
   function drawLens(t: number) {
-    const a = F("lens").v;
+    const a = F("lens").v * (1 - 0.82 * clamp(F("lock").v));
     if (a < 0.01) return;
     const hi = F("lensHi").v;
     const x = sx(L.LX), y = sy(L.LY), rx = px(62, 44), ry = px(40, 28);
@@ -1135,14 +1143,14 @@ export function mount(root: HTMLElement) {
     ctx.globalCompositeOperation = "source-over";
     if (root.dataset.phase === "aim" || root.dataset.phase === "pull") {
       // the band
-      const gx = sx(L.TX), gy = sy(L.GY);
+      const gx = sx(L.TX), gy = sy(L.GY - 95);
       const d = Math.hypot(x - gx, y - gy);
       if (d > 4) {
         ctx.strokeStyle = rgba(C.hot, 0.5); ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(gx - 40 * z, gy); ctx.lineTo(x, y); ctx.lineTo(gx + 40 * z, gy); ctx.stroke();
       }
       ui.hint.style.left = `${x}px`;
-      ui.hint.style.top = `${y + 56 * z + 22}px`;
+      ui.hint.style.top = `${y - 56 * z - 34}px`;
     }
   }
 
@@ -1176,14 +1184,16 @@ export function mount(root: HTMLElement) {
         ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke();
         let acc = -Math.PI / 2;
         const cols: Record<string, string> = { severity: C.bad, analysis_kind: C.hot, evidence: C.ssa, exposure: C.src, confidence: C.san };
-        const total = f.parts.reduce((s2, p) => s2 + p.n, 0) || 1;
+        let left = T * f.score;
         for (const p of f.parts) {
           if (!p.n) continue;
           const len = (p.n / 100) * Math.PI * 2;
-          const show = clamp(T * (f.score / total));
-          const end = acc + len * show;
-          ctx.strokeStyle = rgba(cols[p.key] ?? C.fg, rk);
-          ctx.beginPath(); ctx.arc(x, y, R, acc, Math.max(acc, end - 0.02)); ctx.stroke();
+          const end = acc + len * clamp(left / p.n);
+          left -= p.n;
+          if (end > acc + 0.01) {
+            ctx.strokeStyle = rgba(cols[p.key] ?? C.fg, rk);
+            ctx.beginPath(); ctx.arc(x, y, R, acc, end - 0.02); ctx.stroke();
+          }
           if (big && T > 0.95) {
             const mid = acc + len / 2, lx = x + Math.cos(mid) * (R + px(30, 22)), ly = y + Math.sin(mid) * (R + px(30, 22));
             text(`+${p.n} ${p.key === "analysis_kind" ? "analysis" : p.key}`, lx, ly, px(12, 9.5), rgba(cols[p.key] ?? C.fg, rk), Math.cos(mid) > 0.2 ? "left" : Math.cos(mid) < -0.2 ? "right" : "center");
@@ -1227,11 +1237,11 @@ export function mount(root: HTMLElement) {
     };
     flyTxt(D.payload, pay, -760, C.hot);
     flyTxt(D.benign, F("ben").v, 760, C.src);
-    const out = F("out").v;
+    const out = F("out").v * a;
     if (out > 0.01) {
       text("$ shell output", x - R * 0.55, y - R * 0.28, px(12, 9.5), rgba(C.dim, out), "left");
       text(broken ? D.marker : "(no marker)", x - R * 0.55, y - R * 0.08, px(19, 13), rgba(broken ? C.bad : C.san, out), "left", MONO, "700");
-      if (V.verify.differential) text("benign run: no marker", x - R * 0.55, y + R * 0.12, px(12, 9.5), rgba(C.src, F("out2").v), "left");
+      if (V.verify.differential) text("benign run: no marker", x - R * 0.55, y + R * 0.12, px(12, 9.5), rgba(C.src, F("out2").v * a), "left");
       text(`sink reached ${V.verify.sinkHit ? "yes" : "no"} · exit ${V.verify.exit ?? "–"}`, x - R * 0.55, y + R * 0.3, px(11.5, 9.5), rgba(C.fg, 0.6 * out), "left");
     }
     if (crack.length) {
@@ -1244,7 +1254,7 @@ export function mount(root: HTMLElement) {
       }
       bloom(sx(-150), sy(-10), px(120, 70), C.bad, 0.35 * a * (0.8 + 0.2 * Math.sin(t * 0.008)));
     }
-    const st = F("stamp").v;
+    const st = F("stamp").v * a;
     if (st > 0.01) {
       const ok = V.verify.status === "Confirmed";
       const label = ok ? "CONFIRMED" : "NOT CONFIRMED";
@@ -1280,7 +1290,7 @@ export function mount(root: HTMLElement) {
   let last = 0, visible = true, raf = 0;
   function frame(t: number) {
     raf = 0;
-    const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016);
+    const dt = Math.min(0.25, last ? (t - last) / 1000 : 0.016);
     last = t; now = t;
     // tweens
     const active = tweens; tweens = [];
@@ -1290,7 +1300,16 @@ export function mount(root: HTMLElement) {
       tw.fn(k);
       if (k >= 1) tw.done(); else tweens.push(tw);
     }
-    // springs
+    // springs, in small steps so a slow frame catches up instead of lagging
+    const steps = Math.max(1, Math.ceil(dt / (1 / 90)));
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) stepAll(h);
+    shake *= Math.exp(-dt * 6);
+    shakeX = (Math.random() - 0.5) * shake; shakeY = (Math.random() - 0.5) * shake;
+    draw(t, dt);
+    if (visible) raf = requestAnimationFrame(frame);
+  }
+  function stepAll(dt: number) {
     const stepEnt = (e: Ent) => {
       if (e.wp > 0) e.wp -= dt; else { e.x.step(dt); e.y.step(dt); }
       if (e.wa > 0) e.wa -= dt; else e.a.step(dt);
@@ -1304,9 +1323,8 @@ export function mount(root: HTMLElement) {
     comet.lit.forEach((l) => l.step(dt));
     fitBox(curBox());
     cam.x.step(dt); cam.y.step(dt); cam.z.step(dt);
-    shake *= Math.exp(-dt * 6);
-    shakeX = (Math.random() - 0.5) * shake; shakeY = (Math.random() - 0.5) * shake;
-
+  }
+  function draw(t: number, dt: number) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (bg) ctx.drawImage(bg, 0, 0, W, H);
     drawFar(t);
@@ -1321,7 +1339,6 @@ export function mount(root: HTMLElement) {
     drawSphere(t);
     drawComet(t);
     drawParts(dt);
-    if (visible) raf = requestAnimationFrame(frame);
   }
   function kick() { if (!raf && visible) { last = 0; raf = requestAnimationFrame(frame); } }
 
