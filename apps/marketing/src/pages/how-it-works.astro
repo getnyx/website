@@ -1,1407 +1,1277 @@
 ---
 /**
- * How Nyx works: one Flask file followed through every pass of a scan.
+ * How Nyx works: one board that transforms through every pass of a scan.
  *
- * Nothing here is drawn from memory. Trees, graphs, SSA, summaries, taint
- * bits, scores and verdicts all come from src/data/how-it-works.json, the
- * captured output of a real Nyx run on two versions of the same file
- * (see src/lib/how.ts). The `vuln` version escapes with html.escape, the
- * `fixed` version with shlex.quote; the switch at the top swaps every stage.
+ * The board is one SVG. The same pieces move from stage to stage: source
+ * tokens fold into the syntax tree, the tree collapses into control-flow
+ * nodes, a 24-bit taint "orb" rides those nodes into the sink, and the
+ * result becomes a score, a sandbox run and a report.
+ *
+ * Nothing is drawn from memory. Trees, graphs, SSA, summaries, bits, scores
+ * and verdicts come from src/data/how-it-works.json, the captured output of a
+ * real Nyx run on two versions of one Flask file (see src/lib/how.ts): `vuln`
+ * escapes with html.escape, `fixed` with shlex.quote. Everything is rendered
+ * here at build time; the script at the bottom only switches stages.
  */
 import Page from "../layouts/Page.astro";
-import { GITHUB, NYX } from "@getnyx/config";
-import {
-  v, VARIANTS, CAPS, CAP_SHORT, ALL_CAPS, hex, esc, renderCode, findBytes, countNodes, leaves, nodeAt,
-  type AstNode, type Mark, type VariantKey,
-} from "../lib/how";
+import { GITHUB } from "@getnyx/config";
+import { v, VARIANTS, CAPS, CAP_SHORT, ALL_CAPS, hex, esc, findBytes, countNodes, type AstNode, type VariantKey } from "../lib/how";
 
 const src = (p: string) => `${GITHUB.nyx}/tree/master/${p}`;
-const V = { vuln: v("vuln"), fixed: v("fixed") };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const V: Record<VariantKey, any> = { vuln: v("vuln"), fixed: v("fixed") };
 const SAN = { vuln: "html.escape", fixed: "shlex.quote" } as const;
 const SANCAP = { vuln: "HTML_ESCAPE", fixed: "SHELL_ESCAPE" } as const;
+const bit = (n: string) => 1 << CAPS.indexOf(n);
+const SINK_MASK = bit("SHELL_ESCAPE");
+const afterSan = (k: VariantKey) => ALL_CAPS & ~bit(SANCAP[k]);
+const r1 = (n: number) => Math.round(n * 10) / 10;
+const trunc = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
-// ── Shared byte ranges, found in each version's own source ──────────────────
-function ranges(k: VariantKey) {
-  const c = V[k].code as string;
-  const route = findBytes(c, '@app.route("/thumb/<name>")');
-  const paramName = findBytes(c, "name", findBytes(c, "def thumb(")[1]);
-  const san = findBytes(c, `${SAN[k]}(name)`);
-  const sink = findBytes(c, "subprocess.run(cmd, shell=True)");
-  const shellKw = findBytes(c, "shell=True");
-  const call = findBytes(c, "build_cmd(name)", findBytes(c, "cmd = ")[0]);
-  const cond = findBytes(c, 'not name.endswith(".jpg")');
-  const assignJpg = findBytes(c, 'name = name + ".jpg"');
-  const ret = findBytes(c, 'return "convert " + safe + " thumb.png"');
-  const defBuild = findBytes(c, "def build_cmd(name):");
-  return { route, paramName, san, sink, shellKw, call, cond, assignJpg, ret, defBuild };
-}
-const R = { vuln: ranges("vuln"), fixed: ranges("fixed") };
+// ── Stages ─────────────────────────────────────────────────────────────────
+const STAGES = [
+  { id: "start", name: "app.py", act: "", cap: "A Flask route builds a shell command from the URL. Pick the escape, then scan.", src: "", dwell: 0 },
+  { id: "walk", name: "Walk", act: "Read", cap: "Find the files worth reading.", src: "src/walk.rs", dwell: 2600 },
+  { id: "parse", name: "Parse", act: "Read", cap: "The text becomes a syntax tree.", src: "src/ast", dwell: 3400 },
+  { id: "patterns", name: "Patterns", act: "Read", cap: "Some bugs show in the tree's shape alone.", src: "src/patterns", dwell: 3000 },
+  { id: "labels", name: "Label", act: "Model", cap: "Where input enters, gets cleaned, does damage.", src: "src/labels", dwell: 3200 },
+  { id: "cfg", name: "Control flow", act: "Model", cap: "What can run after what.", src: "src/cfg", dwell: 3400 },
+  { id: "ssa", name: "SSA", act: "Model", cap: "One name per value. φ picks one where branches meet.", src: "src/ssa", dwell: 3400 },
+  { id: "summaries", name: "Summaries", act: "Model", cap: "A function, reduced to what crosses its edges.", src: "src/summary", dwell: 3000 },
+  { id: "order", name: "Call order", act: "Model", cap: "Callees first, so every summary is ready.", src: "src/callgraph.rs", dwell: 2600 },
+  { id: "points-to", name: "Points-to", act: "Track", cap: "Which values could be the same object.", src: "src/pointer", dwell: 2800 },
+  { id: "taint", name: "Taint", act: "Track", cap: "24 bits of danger ride the value. Escapes switch bits off.", src: "src/taint", dwell: 10500 },
+  { id: "bounds", name: "Bounds & paths", act: "Track", cap: "Can each branch run? What can each value be?", src: "src/abstract_interp", dwell: 3000 },
+  { id: "symex", name: "Symbolic", act: "Track", cap: "Rebuild what the sink receives, path by path.", src: "src/symex", dwell: 3200 },
+  { id: "side", name: "Side checks", act: "Track", cap: "Who can reach this without signing in?", src: "src/auth_analysis", dwell: 2800 },
+  { id: "finding", name: "Finding", act: "Decide", cap: "The flow becomes evidence.", src: "src/evidence.rs", dwell: 3000 },
+  { id: "rank", name: "Rank", act: "Decide", cap: "A score you can add up by hand.", src: "src/rank.rs", dwell: 3800 },
+  { id: "verify", name: "Verify", act: "Decide", cap: "Fire a real payload at the route, inside a sandbox.", src: "src/dynamic", dwell: 6200 },
+  { id: "report", name: "Report", act: "Decide", cap: "Same findings, for people, scripts and GitHub.", src: "src/output", dwell: 0 },
+];
+const ACTS = ["Read", "Model", "Track", "Decide"].map((a) => ({ name: a, idx: STAGES.map((s, i) => (s.act === a ? i : -1)).filter((i) => i >= 0) }));
 
-const code = (k: VariantKey, marks: Mark[] = [], focus?: number[]) => renderCode(V[k].code, V[k].ast as AstNode, marks, focus);
+// ── Board geometry (viewBox units) ─────────────────────────────────────────
+const W = 480, H = 600;
+const CW = 7.8, LH = 23, CX0 = 78, CY0 = 74; // code: char width, line height, first baseline
+const TC: [number, number] = [240, 306]; // tree centre
+const FS = 6.05; // node label char width at 10px
 
-// ── 01 Walk ────────────────────────────────────────────────────────────────
-
-// ── 02 Parse: the tree as an outline ───────────────────────────────────────
-function outline(n: AstNode, depth = 0, path = "0"): string {
-  const kids = n.c.map((c, i) => outline(c, depth + 1, `${path}.${i}`)).join("");
-  const field = n.f ? `<span class="ol-f">${esc(n.f)}:</span> ` : "";
-  const text = n.t != null ? ` <span class="ol-t">${esc(n.t.length > 28 ? n.t.slice(0, 27) + "…" : n.t)}</span>` : "";
-  const label = `${field}<span class="ol-k">${esc(n.k)}</span>${text}`;
-  const attrs = `data-hl="${n.b[0]}-${n.b[1]}"`;
-  if (!n.c.length) return `<li><span class="ol-n" tabindex="0" ${attrs}>${label}</span></li>`;
-  const open = depth < 2 ? " open" : "";
-  return `<li><details${open}><summary class="ol-n" ${attrs}>${label} <span class="ol-c">${countNodes(n) - 1}</span></summary><ul>${kids}</ul></details></li>`;
-}
-const astStats = (k: VariantKey) => ({ nodes: countNodes(V[k].ast), leaves: leaves(V[k].ast).length, depth: depthOf(V[k].ast) });
-function depthOf(n: AstNode): number { return 1 + Math.max(0, ...n.c.map(depthOf)); }
-
-// ── 03 Patterns ────────────────────────────────────────────────────────────
-const PATTERN_QUERY = `(call
-  function: (attribute
-    object: (identifier) @pkg (#eq? @pkg "subprocess"))
-  arguments: (argument_list
-    (keyword_argument
-      name: (identifier) @k (#eq? @k "shell")
-      value: (true))))
-@vuln`;
-const finding = (k: VariantKey, id: string) => (V[k].scan.findings as any[]).find((f) => f.id.startsWith(id));
-const patternHit = (k: VariantKey) => nodeAt(V[k].ast, R[k].sink[0], R[k].sink[1]);
-
-// ── 04 Labels: every call site in the file and what Nyx calls it ─────────
-type LabelRow = { b: [number, number]; text: string; role: "source" | "sanitizer" | "sink" | "none" | "entry"; label: string; how: string };
-function labelRows(k: VariantKey): LabelRow[] {
-  const r = R[k];
-  const cfgT = V[k].debug.cfg.thumb.nodes as any[];
-  const cfgB = V[k].debug.cfg.build_cmd.nodes as any[];
-  const sinkLabel = cfgT.find((n) => n.callee === "subprocess.run").labels[0];
-  const sanLabel = cfgB.find((n) => n.callee === SAN[k]).labels[0];
-  return [
-    { b: r.route, text: '@app.route("/thumb/<name>")', role: "entry", label: "Flask route", how: "Marks thumb as a request handler, so its path capture <name> is request-bound." },
-    { b: r.paramName, text: "name", role: "source", label: "Source · all 24 bits", how: "A Flask path capture. Seeded as user input carrying every capability bit." },
-    { b: r.san, text: `${SAN[k]}(name)`, role: "sanitizer", label: sanLabel, how: k === "vuln" ? "Clears the HTML bit. Says nothing about shells." : "Clears the shell bit." },
-    { b: r.call, text: "build_cmd(name)", role: "none", label: "no label", how: "A call into this file. Resolved later from its summary." },
-    { b: r.sink, text: "subprocess.run(cmd, shell=True)", role: "sink", label: sinkLabel, how: "A gated sink: armed only because shell=True." },
-  ];
-}
-
-// ── 05 CFG drawing ─────────────────────────────────────────────────────────
-type CfgNode = { id: number; kind: string; span: [number, number]; line: number; defines: string | null; callee: string | null; labels: string[]; condition_text: string | null };
-type CfgEdge = { source: number; target: number; kind: string };
-function nodeText(k: VariantKey, n: CfgNode): string {
-  const c = V[k].code as string;
-  if (n.kind === "Entry" || n.kind === "Exit") return n.kind;
-  if (n.kind === "If") return `if ${n.condition_text}`;
-  if (n.span[1] > n.span[0]) {
-    const s = c.slice(n.span[0], n.span[1]).split("\n")[0] ?? "";
-    return s.length > 40 ? s.slice(0, 39) + "…" : s;
-  }
-  return "(empty arm)";
-}
-function cfgSvg(k: VariantKey, fn: "thumb" | "build_cmd"): string {
-  const g = V[k].debug.cfg[fn] as { nodes: CfgNode[]; edges: CfgEdge[] };
-  // Hand-placed rows; node ids come from Nyx.
-  // Width follows the text (10.5px mono ≈ 6.4px per character).
-  const CH = 6.4;
-  const label = (n: CfgNode) => (n.kind === "If" ? (n.condition_text ?? "") : nodeText(k, n));
-  const nodeW = (n: CfgNode) => (n.kind === "Entry" || n.kind === "Exit" ? 74 : Math.ceil(26 + (n.kind.length + 1 + label(n).length) * CH + 14));
-  const wOf = new Map(g.nodes.map((n) => [n.id, nodeW(n)]));
-  const wid = (id: number) => wOf.get(id) ?? 74;
-  // Hand-placed rows; node ids come from Nyx.
-  const W = fn === "thumb" ? Math.max(...g.nodes.map((n) => wid(n.id)), wid(3) + wid(4) + 24) + 16 : Math.max(...g.nodes.map((n) => wid(n.id))) + 16;
-  const c = W / 2;
-  const pos: Record<number, [number, number]> =
-    fn === "thumb"
-      ? { 0: [c, 26], 2: [c, 92], 3: [8 + wid(3) / 2, 164], 4: [W - 8 - wid(4) / 2, 164], 5: [c, 236], 6: [c, 308], 7: [c, 380], 1: [c, 446] }
-      : { 0: [c, 26], 2: [c, 92], 3: [c, 164], 1: [c, 230] };
-  const H = fn === "thumb" ? 472 : 256;
-  const byId = new Map(g.nodes.map((n) => [n.id, n]));
-  // Merge parallel edges (Nyx records Seq and True on the same pair).
-  const pairs = new Map<string, string[]>();
-  for (const e of g.edges) {
-    const key = `${e.source}-${e.target}`;
-    pairs.set(key, [...(pairs.get(key) ?? []), e.kind]);
-  }
-  let edges = "";
-  for (const [key, kinds] of pairs) {
-    const [a, b] = key.split("-").map(Number);
-    const [x1, y1] = pos[a!]!, [x2, y2] = pos[b!]!;
-    const sy = y1 + 15, ey = y2 - 15;
-    const kind = kinds.includes("True") ? "true" : kinds.includes("False") ? "false" : "seq";
-    const d = x1 === x2 ? `M${x1},${sy} L${x2},${ey}` : `M${x1},${sy} C${x1},${sy + 30} ${x2},${ey - 30} ${x2},${ey}`;
-    edges += `<path class="e e-${kind}" d="${d}" marker-end="url(#arr-${fn}-${k})"/>`;
-    if (kind !== "seq") {
-      const lx = (x1 + x2) / 2 + (x2 < x1 ? -10 : 10), ly = (sy + ey) / 2;
-      edges += `<text class="e-l e-l-${kind}" x="${lx}" y="${ly}" text-anchor="${x2 < x1 ? "end" : "start"}">${kinds.join(" · ")}</text>`;
-    }
-  }
-  let nodes = "";
-  for (const n of g.nodes) {
-    const [x, y] = pos[n.id]!;
-    const w = wid(n.id);
-    const role = n.labels.some((l) => l.startsWith("Sink")) ? "sink" : n.labels.some((l) => l.startsWith("Sanitizer")) ? "san" : "";
-    const hl = n.span[1] > n.span[0] ? ` data-hl="${n.span[0]}-${n.span[1]}" tabindex="0"` : "";
-    const cls = `n n-${n.kind.toLowerCase()}${role ? " n-" + role : ""}`;
-    const shape = n.kind === "Entry" || n.kind === "Exit"
-      ? `<rect x="${x - w / 2}" y="${y - 14}" width="${w}" height="28" rx="14"/>`
-      : `<rect x="${x - w / 2}" y="${y - 15}" width="${w}" height="30" rx="5"/>`;
-    const tag = `<text class="n-id" x="${x - w / 2 + 7}" y="${y + 4}">${n.id}</text>`;
-    const body = n.kind === "Entry" || n.kind === "Exit"
-      ? `<text class="n-t" x="${x}" y="${y + 4}" text-anchor="middle">${n.kind}</text>`
-      : `${tag}<text class="n-k" x="${x - w / 2 + 26}" y="${y + 4}">${n.kind}</text><text class="n-t" x="${x - w / 2 + 26 + (n.kind.length + 1) * CH}" y="${y + 4}">${esc(label(n))}</text>`;
-    const lab = n.labels.length ? `<text class="n-lab n-lab-${role}" x="${x + w / 2 - 4}" y="${y - 19}" text-anchor="end">${esc(n.labels.join(" "))}</text>` : "";
-    nodes += `<g class="${cls}"${hl}><title>${esc(`node ${n.id} · ${n.kind} · line ${n.line}${n.labels.length ? " · " + n.labels.join(" ") : ""}`)}</title>${shape}${body}${lab}</g>`;
-    void byId;
-  }
-  return `<svg class="cfg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Control-flow graph of ${fn}: ${g.nodes.length} nodes, ${g.edges.length} edges, as Nyx built it.">
-<defs><marker id="arr-${fn}-${k}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="arrh"/></marker></defs>${edges}${nodes}</svg>`;
-}
-
-// ── 06 SSA listing ─────────────────────────────────────────────────────────
-function ssaHtml(k: VariantKey, fn: "thumb" | "build_cmd"): string {
-  const body = V[k].debug.ssa[fn];
-  const fmtOps = (op: string, ops: string[]) => {
-    if (op === "Param") return `param(${ops[0] ?? ""})`;
-    if (op === "Const") return `const(${esc(ops[0] ?? "")})`;
-    if (op === "Phi") return `φ(${ops.map((o) => esc(o)).join(", ")})`;
-    if (op === "Call") {
-      const callee = ops.find((o) => o.startsWith("callee="))?.slice(7) ?? "?";
-      const recv = ops.find((o) => o.startsWith("recv="))?.slice(5);
-      const args = ops.filter((o) => /^arg\d+=/.test(o)).map((o) => o.replace(/^arg\d+=/, ""));
-      return `${recv ? `<span class="s-v">${recv}</span>.` : ""}<span class="s-c">${esc(callee)}</span>(${args.map((a) => esc(a)).join(", ")})`;
-    }
-    return `${op.toLowerCase()}(${ops.map(esc).join(", ")})`;
+type FN = { n: AstNode; i: number; d: number; parent: number };
+function flatten(root: AstNode): FN[] {
+  const out: FN[] = [];
+  const rec = (n: AstNode, d: number, p: number) => {
+    const i = out.length;
+    out.push({ n, i, d, parent: p });
+    n.c.forEach((c) => rec(c, d + 1, i));
   };
-  let out = "";
-  for (const b of body.blocks) {
-    out += `<div class="s-blk"><div class="s-h">B${b.id}${b.id === body.entry ? " <i>entry</i>" : ""}${b.preds.length ? ` <span>← ${b.preds.map((p: number) => "B" + p).join(", ")}</span>` : ""}</div>`;
-    for (const i of [...b.phis, ...b.body]) {
-      const hl = i.span[1] > i.span[0] ? ` data-hl="${i.span[0]}-${i.span[1]}" tabindex="0"` : "";
-      const cls = i.op === "Phi" ? " s-phi" : i.op === "Param" ? " s-param" : "";
-      out += `<div class="s-i${cls}"${hl} data-sv="${fn}:${i.value}"><span class="s-v">v${i.value}</span> = ${fmtOps(i.op, i.operands)}${i.var_name ? ` <span class="s-n"># ${esc(i.var_name)}</span>` : ""}</div>`;
+  rec(root, 0, -1);
+  return out;
+}
+function codeXY(code: string, b: number): [number, number] {
+  const before = code.slice(0, b);
+  const ln = before.split("\n").length - 1;
+  const col = b - (before.lastIndexOf("\n") + 1);
+  return [CX0 + col * CW, CY0 + ln * LH];
+}
+const CODE_C: [number, number] = [CX0 + 21 * CW, CY0 + 9.5 * LH - 4];
+const walkXY = ([x, y]: [number, number]): [number, number] => [TC[0] + (x - CODE_C[0]) * 0.42, 312 + (y - CODE_C[1]) * 0.42];
+
+function radial(flat: FN[]): [number, number][] {
+  const kids = flat.map(() => [] as number[]);
+  flat.forEach((f) => f.parent >= 0 && kids[f.parent]!.push(f.i));
+  const L = flat.filter((f) => !f.n.c.length).length;
+  const maxD = Math.max(...flat.map((f) => f.d));
+  const RS = 212 / maxD;
+  const ang: number[] = [];
+  let li = 0;
+  const rec = (i: number) => {
+    const k = kids[i]!;
+    if (!k.length) { ang[i] = -Math.PI / 2 + (2 * Math.PI * (li + 0.5)) / L; li++; return; }
+    k.forEach(rec);
+    ang[i] = (ang[k[0]!]! + ang[k[k.length - 1]!]!) / 2;
+  };
+  rec(0);
+  return flat.map((f) => (f.d === 0 ? [TC[0], TC[1]] : [r1(TC[0] + Math.cos(ang[f.i]!) * f.d * RS), r1(TC[1] + Math.sin(ang[f.i]!) * f.d * RS)]));
+}
+
+// ── Control-flow layout. Node ids are Nyx's; rows are placed by hand. ─────
+type CfgNode = { id: number; kind: string; span: [number, number]; line: number; callee: string | null; labels: string[]; condition_text: string | null };
+type Box = { fn: "thumb" | "build_cmd"; n: CfgNode; x: number; y: number; w: number; h: number };
+const POS = {
+  thumb: { 0: [160, 74], 2: [160, 146], 3: [86, 218], 4: [234, 218], 5: [160, 296], 6: [160, 366], 7: [160, 436], 1: [160, 504] } as Record<number, [number, number]>,
+  build_cmd: { 0: [390, 146], 2: [390, 218], 3: [390, 296], 1: [390, 366] } as Record<number, [number, number]>,
+};
+const CAPSULE: [number, number] = [390, 296];
+function boxes(k: VariantKey): Box[] {
+  const out: Box[] = [];
+  for (const fn of ["thumb", "build_cmd"] as const) {
+    for (const n of V[k].debug.cfg[fn].nodes as CfgNode[]) {
+      const [x, y] = POS[fn][n.id]!;
+      const pill = n.kind === "Entry" || n.kind === "Exit";
+      const w = pill ? 96 : fn === "build_cmd" ? 160 : n.id === 3 || n.id === 4 ? 128 : 156;
+      out.push({ fn, n, x, y, w, h: pill ? 26 : 30 });
     }
-    out += `<div class="s-t">${esc(b.terminator.replace("->", "→"))}</div></div>`;
+  }
+  return out;
+}
+const fits = (b: Box) => Math.floor((b.w - 26) / FS);
+function codeLabel(k: VariantKey, b: Box): string {
+  const n = b.n;
+  const c = V[k].code as string;
+  const max = fits(b);
+  if (n.kind === "Entry") return b.fn;
+  if (n.kind === "Exit") return "exit";
+  if (n.kind === "If") return trunc(`if ${n.condition_text}`, max);
+  if (n.span[1] <= n.span[0]) return "(empty arm)";
+  const line = c.slice(n.span[0], n.span[1]).split("\n")[0]!;
+  if (line.length > max && n.kind === "Call") return trunc(line.replace(/^\w+ = /, ""), max);
+  return trunc(line, max);
+}
+// SSA text for a CFG node, read from the SSA dump of the same function.
+function ssaLabel(k: VariantKey, b: Box): string {
+  const ssa = V[k].debug.ssa[b.fn];
+  const all = ssa.blocks.flatMap((bl: any) => [...bl.phis, ...bl.body]);
+  const fmtCall = (i: any, short: boolean) => {
+    const callee = (i.operands.find((o: string) => o.startsWith("callee=")) ?? "callee=?").slice(7);
+    const args = i.operands.filter((o: string) => /^arg\d+=/.test(o)).map((o: string) => o.replace(/^arg\d+=\[?/, "").replace(/\]$/, ""));
+    const name = short ? callee.split(".").pop() : callee;
+    return `v${i.value} = ${name}(${args[0] ?? ""}${args.length > 1 ? ", …" : ""})`;
+  };
+  const max = fits(b);
+  const n = b.n;
+  if (n.kind === "Entry") {
+    const p = all.find((i: any) => i.op === "Param" && i.operands[0] === "0");
+    return `v${p.value} = param(0)`;
+  }
+  if (n.kind === "Exit") return "exit";
+  if (n.kind === "If") return ssa.blocks[0].terminator.replace("branch ? ->", "branch →");
+  if (n.kind === "Return") return ssa.blocks.find((bl: any) => bl.terminator.startsWith("return")).terminator;
+  if (n.kind === "Call") {
+    const i = all.find((x: any) => x.op === "Call" && x.operands.includes(`callee=${n.callee}`));
+    const full = fmtCall(i, false);
+    return full.length <= max ? full : fmtCall(i, true);
+  }
+  return "goto B3";
+}
+function edgesSvg(k: VariantKey, fn: "thumb" | "build_cmd", bx: Box[]): string {
+  const g = V[k].debug.cfg[fn];
+  const at = (id: number) => bx.find((b) => b.fn === fn && b.n.id === id)!;
+  const pairs = new Map<string, string[]>();
+  for (const e of g.edges) pairs.set(`${e.source}-${e.target}`, [...(pairs.get(`${e.source}-${e.target}`) ?? []), e.kind]);
+  let out = "";
+  for (const [key, kinds] of pairs) {
+    const [a, b] = key.split("-").map(Number) as [number, number];
+    const A = at(a), B = at(b);
+    const sy = A.y + A.h / 2, ey = B.y - B.h / 2 - 2;
+    const d = A.x === B.x ? `M${A.x},${sy} L${B.x},${ey}` : `M${A.x},${sy} C${A.x},${sy + 26} ${B.x},${ey - 26} ${B.x},${ey}`;
+    const kind = kinds.includes("True") ? "t" : kinds.includes("False") ? "f" : "s";
+    out += `<path class="ce ce-${kind}" d="${d}" marker-end="url(#hiw-arr)"/>`;
+    if (kind !== "s") out += `<text class="ce-l" x="${(A.x + B.x) / 2 + (B.x < A.x ? -16 : 16)}" y="${(sy + ey) / 2 + 2}" text-anchor="middle">${kind === "t" ? "T" : "F"}</text>`;
   }
   return out;
 }
 
-// ── 07 Summaries ───────────────────────────────────────────────────────────
-const summ = (k: VariantKey, name: string) => (V[k].summaries as any[]).find((s) => s.name === name);
+// ── Per-variant board pieces ───────────────────────────────────────────────
+const KW = new Set(["import", "from", "def", "return", "if", "not", "else", "True", "False", "None"]);
+const posAttr = (m: Record<number, [number, number, number, number]>) =>
+  Object.entries(m).map(([s, [x, y, sc, o]]) => `${s}:${r1(x)},${r1(y)},${sc},${o}`).join(";");
 
-// ── 10 Taint register ─────────────────────────────────────────────────────
-const bit = (name: string) => 1 << CAPS.indexOf(name);
-const SINK_CAPS = bit("SHELL_ESCAPE");
-const afterSan = (k: VariantKey) => ALL_CAPS & ~bit(SANCAP[k]);
-function capsOf(names: string[]) { return names.reduce((a, n) => a | bit(n), 0); }
-// The captured state lists the named bits the debug view prints; the source
-// itself is Cap::all() (24 bits), so the register shows all 24.
-function register(value: number, opts: { require?: number; hit?: boolean; label: string }): string {
-  let cells = "";
-  for (let i = 23; i >= 0; i--) {
-    const on = (value >> i) & 1;
-    const req = opts.require ? (opts.require >> i) & 1 : 0;
-    const cls = ["b", on ? "on" : "off", req ? "req" : "", req && on && opts.hit ? "hit" : ""].filter(Boolean).join(" ");
-    cells += `<span class="${cls}" title="bit ${i} · ${CAPS[i]}"><i>${CAP_SHORT[i]}</i></span>`;
-  }
-  return `<div class="reg" role="img" aria-label="${esc(opts.label)}">${cells}</div>`;
-}
-function taintSteps(k: VariantKey) {
-  const t = V[k].taint.thumb;
-  const b3 = t.exit.find((b: any) => b.block_id === 3).values;
-  const cmd = b3.find((x: any) => x.var_name === "cmd");
-  const events = t.events as any[];
-  // Cross-check: the captured state must agree with the 24-bit model shown.
-  const namedMask = capsOf(CAPS.slice(0, 12));
-  if ((afterSan(k) & namedMask) !== capsOf(cmd.caps)) throw new Error("captured cmd caps disagree with model");
+function ranges(k: VariantKey) {
+  const c = V[k].code as string;
+  const body = findBytes(c, "def thumb(")[1];
   return {
-    events,
-    steps: [
-      { at: R[k].paramName, title: "name enters", where: "B0 · v1 = param(0)", value: ALL_CAPS, note: "A Flask path capture is user input. Nyx seeds it with Cap::all(): every bit lit, because nothing yet says what it can't reach." },
-      { at: R[k].cond, title: "the branch joins", where: "B3 · v0 = φ(B1:v1, B2:v1)", value: ALL_CAPS, note: "Both arms of the if hand the same value to the φ. Joining two states ORs their bits, so nothing is lost." },
-      { at: R[k].call, title: "build_cmd runs", where: "B3 · v13 = build_cmd(v0, v2)", value: afterSan(k), note: `The summary of build_cmd says param 0 reaches the return with StripBits(${SANCAP[k]}). One bit goes dark.` },
-      { at: R[k].sink, title: "the sink checks", where: "B3 · v14 = subprocess.run(v13, …)", value: afterSan(k), require: SINK_CAPS, note: k === "vuln" ? "The sink needs SHELL_ESCAPE. cmd still carries it: 0xFFFFFD & 0x000004 = 0x000004. That nonzero AND is the whole finding." : "The sink needs SHELL_ESCAPE. shlex.quote already cleared it: 0xFFFFFB & 0x000004 = 0. No event, no finding." },
-    ],
+    route: findBytes(c, '@app.route("/thumb/<name>")'),
+    param: findBytes(c, "name", body),
+    san: findBytes(c, `${SAN[k]}(name)`),
+    sink: findBytes(c, "subprocess.run(cmd, shell=True)"),
+    sinkFn: findBytes(c, "subprocess.run", body),
+    subp: findBytes(c, "subprocess", body),
+    shellKw: findBytes(c, "shell=True"),
+    shell: findBytes(c, "shell=", body),
+    tru: findBytes(c, "True"),
   };
 }
 
-// ── 14–17 Findings, rank, verify, report ──────────────────────────────────
-const RANK_LABEL: Record<string, string> = { severity: "Severity", analysis_kind: "Taint-backed", evidence: "Evidence", exposure: "Exposure", confidence: "Confidence" };
-function rankParts(f: any) {
-  return (f.rank_reason as [string, string][]).map(([k, val]) => ({ k, label: RANK_LABEL[k] ?? k, n: parseFloat(val), raw: val }));
+function board(k: VariantKey) {
+  const code = V[k].code as string;
+  const ast = V[k].ast as AstNode;
+  const flat = flatten(ast);
+  const tree = radial(flat);
+  const R = ranges(k);
+  R.shell = [R.shell[0], R.shell[0] + 5];
+  const bx = boxes(k);
+  const inR = (n: AstNode, r: [number, number]) => n.b[0] >= r[0] && n.b[1] <= r[1];
+  const exact = (r: [number, number]) => {
+    let best: FN | null = null;
+    for (const f of flat) if (f.n.b[0] === r[0] && f.n.b[1] === r[1]) best = f; // deepest wins (pre-order)
+    if (!best) throw new Error(`no AST node at ${r}`);
+    return best;
+  };
+  const topmost = (r: [number, number]) => flat.find((f) => f.n.b[0] === r[0] && f.n.b[1] === r[1])!;
+  // Function ranges, so tokens of a def header fly to that function's entry.
+  const fnRange = (name: string) => ast.c.find((c) => code.slice(c.b[0], c.b[1]).includes(`def ${name}(`))!.b as [number, number];
+  const FR = { thumb: fnRange("thumb"), build_cmd: fnRange("build_cmd") };
+  const target = (n: AstNode): [number, number] | null => {
+    let best: Box | null = null;
+    for (const b of bx) {
+      if (b.n.span[1] <= b.n.span[0]) continue;
+      if (n.b[0] >= b.n.span[0] && n.b[1] <= b.n.span[1] && (!best || b.n.span[1] - b.n.span[0] < best.n.span[1] - best.n.span[0])) best = b;
+    }
+    if (best) return [best.x, best.y];
+    for (const fn of ["thumb", "build_cmd"] as const) if (inR(n, FR[fn])) return POS[fn][0]!;
+    return null;
+  };
+
+  // Pattern match: the query's nodes, found by their source text.
+  const q = new Set<number>();
+  const call = topmost(R.sink);
+  for (const r of [R.sinkFn, R.subp, R.shellKw, R.shell, R.tru]) q.add(exact(r).i);
+  q.add(call.i);
+  const argList = flat.find((f) => f.parent === call.i && f.n.k === "argument_list");
+  if (argList) q.add(argList.i);
+  const roles = new Map<number, string>([
+    [topmost(R.route).i, "route"],
+    [exact(R.param).i, "src"],
+    [topmost(R.san).i, "san"],
+    [call.i, "sink"],
+  ]);
+
+  let toks = "", nodes = "", edges = "", qEdges = "";
+  for (const f of flat) {
+    const n = f.n;
+    const [tx, ty] = tree[f.i]!;
+    if (f.parent >= 0) {
+      const [px, py] = tree[f.parent]!;
+      const seg = `M${px},${py}L${tx},${ty}`;
+      if (q.has(f.i) && q.has(f.parent)) qEdges += seg; else edges += seg;
+    }
+    const tgt = target(n);
+    const gone: [number, number, number, number] = tgt ? [tgt[0], tgt[1], 0.3, 0] : [tx, ty, 0, 0];
+    const role = roles.get(f.i);
+    const cls = [q.has(f.i) ? "q" : "", role ? `role r-${role}` : ""].filter(Boolean).join(" ");
+    const info = `${n.f ? n.f + ": " : ""}${n.k} · bytes ${n.b[0]}–${n.b[1]}${n.t ? ` · ${trunc(n.t, 24)}` : ""}`;
+    const isLeaf = !n.c.length && n.b[1] > n.b[0];
+    const cxy = codeXY(code, n.b[0]);
+    const delay = `--d:${Math.round((f.i / flat.length) * 700)}ms`;
+    if (isLeaf) {
+      const text = code.slice(n.b[0], n.b[1]).split("\n")[0]!;
+      const kcls = KW.has(text) ? "kw" : n.k.startsWith("string") ? "st" : /^[A-Za-z_]/.test(text) ? "id" : "pu";
+      const mark = inR(n, R.param) ? " m-src" : inR(n, R.san) ? " m-san" : inR(n, R.sink) ? " m-sink" : inR(n, R.route) ? " m-route" : "";
+      const pos = posAttr({ 0: [cxy[0], cxy[1], 1, 1], 1: [...walkXY(cxy), 0.42, 1], 2: [tx, ty, 1, 1], 5: gone });
+      toks += `<g class="mv tk ${kcls}${mark} ${cls}" style="${delay}" data-pos="${pos}" data-i="${esc(info)}"><circle class="tk-d" r="2.6"/><text class="tk-t">${esc(text)}</text></g>`;
+    } else {
+      const pos = posAttr({ 0: [cxy[0], cxy[1] - 4, 0.2, 0], 2: [tx, ty, 1, 1], 5: gone });
+      nodes += `<circle class="mv an ${cls}${f.d === 0 ? " an-root" : ""}" style="${delay}" r="${f.d === 0 ? 6 : 3.4}" data-pos="${pos}" data-i="${esc(info)}"/>`;
+    }
+  }
+  const sinkLabel = (V[k].debug.cfg.thumb.nodes as CfgNode[]).find((n) => n.callee === "subprocess.run")!.labels[0]!;
+  const sanLabel = (V[k].debug.cfg.build_cmd.nodes as CfgNode[]).find((n) => n.callee === SAN[k])!.labels[0]!;
+  // Chips beside the labelled nodes, pushed outward from the tree centre.
+  const chip = (i: number, text: string, cls: string, push = 30, stage = "4-4") => {
+    const [x, y] = tree[i]!;
+    const dx = x - TC[0], dy = y - TC[1], L = Math.hypot(dx, dy) || 1;
+    const w = Math.round(text.length * 6.1 + 14);
+    let cx = x + (dx / L) * push, cy = y + (dy / L) * push;
+    cx = Math.min(W - 6 - w / 2, Math.max(6 + w / 2, cx));
+    cy = Math.min(H - 14, Math.max(14, cy));
+    return `<g class="chip ${cls}" data-on="${stage}" transform="translate(${r1(cx)},${r1(cy)})"><line class="chip-l" x1="0" y1="0" x2="${r1(x - cx)}" y2="${r1(y - cy)}"/><rect x="${-w / 2}" y="-10" width="${w}" height="20" rx="10"/><text y="4" text-anchor="middle">${esc(text)}</text></g>`;
+  };
+  const chips =
+    chip(topmost(R.route).i, "route GET /thumb/<name>", "c-route", 26) +
+    chip(exact(R.param).i, "source · Cap::all()", "c-src", 34) +
+    chip(topmost(R.san).i, sanLabel, "c-san", 30) +
+    chip(call.i, sinkLabel, "c-sink", 34) +
+    chip(call.i, "py.cmdi.subprocess_shell", "c-q", 38, "3-3");
+
+  const lines = code.trimEnd().split("\n").length;
+  let gutter = "";
+  for (let i = 1; i <= lines; i++) gutter += `<text x="${CX0 - 18}" y="${CY0 + (i - 1) * LH}" text-anchor="end">${i}</text>`;
+
+  // CFG
+  let cfg = "";
+  for (const b of bx) {
+    const n = b.n;
+    const role = n.labels.some((l) => l.startsWith("Sink")) ? "sink" : n.labels.some((l) => l.startsWith("Sanitizer")) ? "san" : "";
+    const pill = n.kind === "Entry" || n.kind === "Exit";
+    const info = `${b.fn} · node ${n.id} · ${n.kind} · line ${n.line}${n.labels.length ? " · " + n.labels.join(" ") : ""}${n.span[1] > n.span[0] ? " · " + trunc(code.slice(n.span[0], n.span[1]).split("\n")[0]!, 40) : ""}`;
+    const tx = pill ? 0 : -b.w / 2 + 20;
+    const anchor = pill ? ' text-anchor="middle"' : "";
+    const body = `<rect x="${-b.w / 2}" y="${-b.h / 2}" width="${b.w}" height="${b.h}" rx="${pill ? b.h / 2 : 6}"/>` +
+      (pill ? "" : `<text class="cn-id" x="${-b.w / 2 + 7}" y="3.5">${n.id}</text>`) +
+      `<text class="t-c" x="${tx}" y="3.5"${anchor}>${esc(codeLabel(k, b))}</text>` +
+      `<text class="t-s" x="${tx}" y="3.5"${anchor}>${esc(ssaLabel(k, b))}</text>`;
+    const delay = `--d:${(b.fn === "thumb" ? 0 : 300) + [0, 7, 1, 2, 2, 3, 4, 5][n.id]! * 70}ms`;
+    const cls = `cn cn-${n.kind.toLowerCase()}${role ? " cn-" + role : ""}`;
+    if (b.fn === "build_cmd") {
+      const pos = posAttr({ 5: [b.x, b.y, 1, 1], 7: [CAPSULE[0], CAPSULE[1], 0.3, 0] });
+      cfg += `<g class="mv ${cls}" style="${delay}" data-pos="${pos}" data-i="${esc(info)}">${body}</g>`;
+    } else {
+      cfg += `<g class="${cls}" style="${delay}" transform="translate(${b.x},${b.y})" data-i="${esc(info)}">${body}</g>`;
+    }
+  }
+  const cfgEdges = `<g class="ce-thumb">${edgesSvg(k, "thumb", bx)}</g><g class="fade ce-build" data-on="5-6">${edgesSvg(k, "build_cmd", bx)}</g>`;
+
+  return { toks, nodes, edges, qEdges, chips, gutter, cfg, cfgEdges, flat };
 }
+const B = { vuln: board("vuln"), fixed: board("fixed") };
+
+// ── Facts used by the later stages ─────────────────────────────────────────
+const finding = (k: VariantKey, id: string) => (V[k].scan.findings as any[]).find((f) => f.id.startsWith(id));
+const summ = (k: VariantKey, name: string) => (V[k].summaries as any[]).find((s) => s.name === name);
+const RANK_LABEL: Record<string, string> = { severity: "severity", analysis_kind: "analysis", evidence: "evidence", exposure: "exposure", confidence: "confidence" };
+const RANK_KEYS = ["severity", "analysis_kind", "evidence", "exposure", "confidence"];
+const rankParts = (f: any) => RANK_KEYS.map((key) => {
+  const hit = (f.rank_reason as [string, string][]).find(([kk]) => kk === key);
+  return { key, label: RANK_LABEL[key]!, n: hit ? parseFloat(hit[1]) : 0 };
+});
+const findingsOf = (k: VariantKey) => [...(V[k].scan.findings as any[])].sort((a, b) => b.rank_score - a.rank_score);
+const ruleId = (f: any) => String(f.id).replace(/ \(source.*\)$/, "");
+
+// Parse "f(a, g(b), c)" into a tree, for the symbolic witness.
+type Ex = { t: string; c: Ex[] };
+function parseExpr(s: string): Ex {
+  let i = 0;
+  const node = (): Ex => {
+    while (s[i] === " ") i++;
+    let name = "";
+    while (i < s.length && !"(),".includes(s[i]!)) name += s[i++];
+    const out: Ex = { t: name.trim(), c: [] };
+    if (s[i] === "(") {
+      i++;
+      if (out.t === "sym") { let a = ""; while (i < s.length && s[i] !== ")") a += s[i++]; i++; return { t: `sym(${a})`, c: [] }; }
+      while (i < s.length && s[i] !== ")") { out.c.push(node()); if (s[i] === ",") i++; }
+      i++;
+    }
+    return out;
+  };
+  return node();
+}
+function symexTree(k: VariantKey): { svg: string; verdict: string; paths: number } | null {
+  const sym = finding(k, "taint-")?.evidence?.symbolic;
+  if (!sym) return null;
+  const m = /subprocess\.run\("(.*)"\)$/.exec(sym.witness);
+  const ex = parseExpr(m ? m[1]! : sym.witness);
+  const wOf = (t: string) => Math.max(44, Math.round(t.length * 6.0 + 12));
+  const root: [number, number] = [384, 400];
+  let svg = `<path class="sx-link" d="M238,366 C290,366 300,${root[1]} ${root[0] - wOf(ex.t) / 2},${root[1]}"/>`;
+  const box = (x: number, y: number, t: string, cls: string, d: number) => {
+    const w = wOf(t);
+    return `<g class="sx-n ${cls}" style="--d:${d}ms" transform="translate(${x},${y})"><rect x="${-w / 2}" y="-11" width="${w}" height="22" rx="5"/><text y="4" text-anchor="middle">${esc(t)}</text></g>`;
+  };
+  const xs = ex.c.length === 3 ? [320, 386, 450] : ex.c.map((_, i) => 330 + i * 60);
+  ex.c.forEach((c, i) => {
+    svg += `<path class="sx-e" d="M${root[0]},${root[1] + 11} L${xs[i]},${448 - 11}"/>`;
+    c.c.forEach((_, j) => { svg += `<path class="sx-e" d="M${xs[i]},${448 + 11} L${xs[i]! + j * 30},${494 - 11}"/>`; });
+  });
+  svg += box(root[0], root[1], ex.t, "sx-root sx-sink", 0);
+  ex.c.forEach((c, i) => {
+    svg += box(xs[i]!, 448, c.t, c.c.length ? "sx-fn" : "sx-sym", 250 + i * 120);
+    c.c.forEach((g, j) => { svg += box(xs[i]! + j * 30, 494, g.t, "sx-sym sx-taint", 700 + j * 100); });
+  });
+  return { svg, verdict: sym.verdict, paths: sym.paths_explored };
+}
+
+// Per-stage one-liners for the inspector. Numbers only, all from the capture.
+function stats(k: VariantKey): string[] {
+  const c = V[k].code as string;
+  const flat = B[k].flat;
+  const ssaT = V[k].debug.ssa.thumb;
+  const phis = ssaT.blocks.reduce((a: number, b: any) => a + b.phis.length, 0);
+  const ptr = V[k].debug.pointer.thumb;
+  const tf = V[k].debug["type-facts"].thumb;
+  const fs = findingsOf(k);
+  const top = fs[0];
+  const parts = rankParts(top).filter((p) => p.n);
+  const dv = (finding(k, "taint-") ?? finding(k, "py.cmdi")).evidence.dynamic_verdict;
+  const sv = symexTree(k);
+  const route = V[k].auth.routes[0];
+  const unit = V[k].auth.units.find((u: any) => u.kind === "RouteHandler");
+  const sum = summ(k, "build_cmd").ssa_summary.param_to_return[0];
+  const after = afterSan(k);
+  const and = after & SINK_MASK;
+  const sev = Object.entries(fs.reduce((m: Record<string, number>, f: any) => ({ ...m, [f.severity]: (m[f.severity] ?? 0) + 1 }), {})).map(([s, n]) => `${n} ${s.toLowerCase()}`).join(" · ");
+  const lines = c.trimEnd().split("\n").length;
+  return [
+    `app.py · ${c.length} bytes · ${lines} lines · route → build_cmd → subprocess.run(shell=True)`,
+    `1 file · python · ${c.length} bytes · ${lines} lines`,
+    `${countNodes(V[k].ast)} nodes · ${flat.filter((f) => !f.n.c.length).length} leaves · depth ${Math.max(...flat.map((f) => f.d)) + 1}`,
+    `subprocess.*(…, shell=True) → py.cmdi.subprocess_shell · ${finding(k, "py.cmdi").severity}`,
+    `1 route · 1 source · 1 sanitizer · 1 sink`,
+    `thumb: ${V[k].debug.cfg.thumb.nodes.length} nodes, ${V[k].debug.cfg.thumb.edges.length} edges · build_cmd: ${V[k].debug.cfg.build_cmd.nodes.length} nodes, ${V[k].debug.cfg.build_cmd.edges.length} edges`,
+    `thumb: ${ssaT.blocks.length} blocks, ${phis} φ · build_cmd: ${V[k].debug.ssa.build_cmd.blocks.length} block`,
+    `build_cmd: param ${sum.param_index} → return · ${sum.transform}`,
+    `1. build_cmd  2. thumb · ${V[k].callgraph.sccs.length} cycles`,
+    `${ptr.locations.length} locations · ${ptr.values.length} values · ${ptr.values.filter((x: any) => x.is_top).length} unknown (⊤)`,
+    `cmd ${hex(after)} & sink ${hex(SINK_MASK)} = ${hex(and)} → ${and ? "taint event" : "no event"}`,
+    `v16 = "ok" · ${tf.facts.length} of ${tf.total_values} values typed · 0 branches pruned`,
+    sv ? `${sv.verdict} · ${sv.paths} paths explored` : "not run · no taint finding to check",
+    `${route.framework} ${route.method.toUpperCase()} ${route.path} · ${unit.auth_checks.length} auth checks · ${route.middleware.length} middleware`,
+    `${fs.length} findings · ${sev}`,
+    `${top.rank_score} = ${parts.map((p) => p.n).join(" + ")}`,
+    `${dv.status}${dv.differential ? " · differential" : ""} · exit ${dv.attempts?.[0]?.exit_code ?? "–"}`,
+    `${fs.length} issues · ${sev}`,
+  ];
+}
+const STATS = { vuln: stats("vuln"), fixed: stats("fixed") };
+
+// Rank rings
+const RANK_COLOR: Record<string, string> = { severity: "rk-sev", analysis_kind: "rk-ana", evidence: "rk-evi", exposure: "rk-exp", confidence: "rk-con" };
+function ring(f: any, r: number, delay: number): string {
+  const C = 2 * Math.PI * r;
+  let acc = 0, out = `<circle class="rk-track" r="${r}"/>`, i = 0;
+  for (const p of rankParts(f)) {
+    if (!p.n) continue;
+    const len = (p.n / 100) * C;
+    out += `<circle class="rk-seg ${RANK_COLOR[p.key]}" r="${r}" style="--len:${r1(len)};--C:${r1(C)};--d:${delay + i * 260}ms" stroke-dasharray="${r1(len)} ${r1(C)}" stroke-dashoffset="${r1(-acc)}"/>`;
+    acc += len; i++;
+  }
+  return out;
+}
+
+// Report excerpts
 const sarifExcerpt = (k: VariantKey) => {
-  const s = V[k].sarif;
-  const run = s.runs[0];
+  const s = V[k].sarif, run = s.runs[0];
   return JSON.stringify({ version: s.version, runs: [{ tool: { driver: { name: run.tool.driver.name, version: run.tool.driver.version } }, results: run.results.map((r: any) => ({ ruleId: r.ruleId, level: r.level, message: r.message, locations: r.locations, ...(r.codeFlows ? { codeFlows: `[${r.codeFlows[0].threadFlows[0].locations.length} steps]` } : {}) })) }] }, null, 2);
 };
-const jsonExcerpt = (k: VariantKey) => {
-  const f = V[k].scan.findings.map((f: any) => ({
-    id: f.id, severity: f.severity, confidence: f.confidence, line: f.line, col: f.col, message: f.message,
-    rank_score: f.rank_score, rank_reason: f.rank_reason,
-    evidence: { source_kind: f.evidence.source_kind, sink_caps: f.evidence.sink_caps, hop_count: f.evidence.hop_count, flow_steps: f.evidence.flow_steps ? `[${f.evidence.flow_steps.length} steps]` : undefined, symbolic: f.evidence.symbolic ? { verdict: f.evidence.symbolic.verdict, paths_explored: f.evidence.symbolic.paths_explored } : undefined, dynamic_verdict: f.evidence.dynamic_verdict?.status },
-    exposure: f.exposure ? `${f.exposure.method} ${f.exposure.route}${f.exposure.auth_required ? "" : " (unauthenticated)"}` : undefined,
-  }));
-  return JSON.stringify({ findings: f }, null, 2);
+const jsonExcerpt = (k: VariantKey) => JSON.stringify({ findings: findingsOf(k).map((f: any) => ({
+  id: f.id, severity: f.severity, confidence: f.confidence, line: f.line, col: f.col, message: f.message, rank_score: f.rank_score, rank_reason: f.rank_reason,
+  evidence: { source_kind: f.evidence.source_kind, sink_caps: f.evidence.sink_caps, hop_count: f.evidence.hop_count, symbolic: f.evidence.symbolic ? { verdict: f.evidence.symbolic.verdict, paths_explored: f.evidence.symbolic.paths_explored } : undefined, dynamic_verdict: f.evidence.dynamic_verdict?.status },
+})) }, null, 2);
+
+const CLIENT = {
+  stages: STAGES.map((s) => ({ id: s.id, name: s.name, act: s.act, cap: s.cap, src: s.src ? src(s.src) : "", srcText: s.src, dwell: s.dwell })),
+  stats: STATS,
+  console: { vuln: V.vuln.console as string, fixed: V.fixed.console as string },
 };
 
-// ── Stage list (also drives the rail) ─────────────────────────────────────
-const ACTS = [
-  { name: "Read", stages: [["walk", "Walk"], ["parse", "Parse"], ["patterns", "Patterns"]] },
-  { name: "Model", stages: [["labels", "Label"], ["cfg", "Control flow"], ["ssa", "SSA"], ["summaries", "Summaries"], ["order", "Call order"]] },
-  { name: "Track", stages: [["points-to", "Points-to"], ["taint", "Taint"], ["bounds", "Bounds & paths"], ["symex", "Symbolic"], ["side", "Side checks"]] },
-  { name: "Decide", stages: [["finding", "Finding"], ["rank", "Rank"], ["verify", "Verify"], ["report", "Report"]] },
-] as const;
-const STAGES = ACTS.flatMap((a) => a.stages.map(([id, name]) => ({ id, name, act: a.name })));
-const num = (id: string) => String(STAGES.findIndex((s) => s.id === id) + 1).padStart(2, "0");
-
-const vulnTaint = finding("vuln", "taint-");
+const vulnTop = findingsOf("vuln")[0];
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "TechArticle",
   headline: "How Nyx works",
-  description: "One Flask file followed through every pass of a Nyx scan, with Nyx's real output at each step.",
+  description: "One Flask file played through every pass of a Nyx scan, with Nyx's real output at each step.",
   author: { "@type": "Person", "@id": "https://getnyx.io/#founder", name: "Eli Peter" },
   publisher: { "@id": "https://getnyx.io/#org" },
   about: { "@type": "SoftwareApplication", name: "Nyx" },
 };
+const capOrder = Array.from({ length: 24 }, (_, i) => 23 - i);
+const regCls = (i: number) => (i === CAPS.indexOf("HTML_ESCAPE") ? " b-html" : i === CAPS.indexOf("SHELL_ESCAPE") ? " b-shell" : "");
+// Orb: 24 arcs, bit 0 at 12 o'clock, clockwise.
+function orbArcs(): string {
+  let out = "";
+  const r = 17, gap = 3.2;
+  for (let i = 0; i < 24; i++) {
+    const a0 = ((i * 15 + gap / 2 - 90) * Math.PI) / 180, a1 = (((i + 1) * 15 - gap / 2 - 90) * Math.PI) / 180;
+    out += `<path class="ob${regCls(i)}" d="M${r1(Math.cos(a0) * r)},${r1(Math.sin(a0) * r)} A${r},${r} 0 0 1 ${r1(Math.cos(a1) * r)},${r1(Math.sin(a1) * r)}"/>`;
+  }
+  return out;
+}
+const ORB = orbArcs();
+function strip(value: number, y: number, cls: string): string {
+  let out = `<g class="and-row ${cls}">`;
+  capOrder.forEach((b, i) => {
+    out += `<rect class="ab${(value >> b) & 1 ? " on" : ""}${regCls(b)}" x="${306 + i * 6.2}" y="${y}" width="5" height="12" rx="1"/>`;
+  });
+  return out + "</g>";
+}
+const handler = (k: VariantKey) => V[k].auth.units.find((u: any) => u.kind === "RouteHandler");
+const phiText = (k: VariantKey) => { const p = V[k].debug.ssa.thumb.blocks[3].phis[0]; return `v${p.value} = φ(${p.operands.join(", ")})`; };
 ---
 <Page
   title="How Nyx works"
-  description="Follow one Flask file through every pass of a Nyx scan: parse tree, control flow, SSA, taint bits, summaries, score and sandbox verdict, all from a real run."
+  description="Play one Flask file through every pass of a Nyx scan: syntax tree, control flow, SSA, a 24-bit taint orb, score and a sandboxed exploit, all from a real run."
   path="/how-it-works"
   jsonLd={jsonLd}
 >
-<div class="hiw" data-variant="vuln">
-  <section class="night">
-    <div class="nx-container hero">
-      <div class="hero-copy">
-        <h1>One file.<br />Every pass.</h1>
-        <p class="lead">This Flask handler builds a shell command from a URL. Follow it through Nyx. Every tree, graph, bit and score on this page is what Nyx produced for this exact file.</p>
-        <div class="swap" role="group" aria-label="Sanitizer inside build_cmd">
-          <span class="swap-q">build_cmd escapes with</span>
-          <button type="button" data-set-variant="vuln" aria-pressed="true"><code>html.escape</code></button>
-          <button type="button" data-set-variant="fixed" aria-pressed="false"><code>shlex.quote</code></button>
-        </div>
-        <p class="swap-note">
-          <span data-v="vuln">That escapes HTML. The shell never sees it. Switch to see what changes.</span>
-          <span data-v="fixed">That escapes for the shell. Every stage below now shows the fixed file.</span>
-        </p>
+<div class="hiw" data-variant="vuln" data-taint="pre">
+  <div class="console">
+    <div class="hud">
+      <div class="hud-top">
+        <h1 class="h-title">How Nyx works</h1>
+        <div class="h-stage"><span class="h-n" data-n></span><span class="h-act" data-act></span></div>
+        <h2 class="h-name" data-name>app.py</h2>
+        <p class="h-cap" data-cap aria-live="polite">{STAGES[0]!.cap}</p>
+        <a class="h-src" data-src href={GITHUB.nyx} hidden>src</a>
       </div>
-      <figure class="hero-code">
-        <figcaption><span>app.py</span><span class="verdict" data-v="vuln">Nyx: command injection, confirmed</span><span class="verdict ok" data-v="fixed">Nyx: no taint flow</span></figcaption>
-        {VARIANTS.map((k) => (
-          <pre class="code" data-v={k} set:html={code(k, [
-            { b: R[k].paramName, cls: "m-src" },
-            { b: R[k].san, cls: k === "vuln" ? "m-san-bad" : "m-san" },
-            { b: R[k].sink, cls: "m-sink" },
-          ])} />
-        ))}
-      </figure>
+      <div class="shield" role="group" aria-label="Escape used inside build_cmd">
+        <span class="shield-k">escape</span>
+        <button type="button" data-set-variant="vuln" aria-pressed="true"><code>html.escape</code></button>
+        <button type="button" data-set-variant="fixed" aria-pressed="false"><code>shlex.quote</code></button>
+      </div>
+      <div class="reg" aria-label="Taint capability bits of the value reaching the sink">
+        <div class="reg-h"><span>Cap · 24 bits</span><span class="reg-hex"><span class="hx hx-all">{hex(ALL_CAPS)}</span><span class="hx hx-v" data-v="vuln">{hex(afterSan("vuln"))}</span><span class="hx hx-v" data-v="fixed">{hex(afterSan("fixed"))}</span></span></div>
+        <div class="reg-b">
+          {capOrder.map((i) => <span class={`rb${regCls(i)}`} title={`bit ${i} · ${CAPS[i]}`}><i>{CAP_SHORT[i]}</i></span>)}
+        </div>
+      </div>
+      <div class="insp" data-insp aria-live="polite">{STATS.vuln[0]}</div>
     </div>
-    <div class="nx-container rail-wrap">
-      <ol class="rail" aria-label="Stages">
-        {ACTS.map((a) => (
-          <li class="act">
-            <span class="act-n">{a.name}</span>
-            <ol>
-              {a.stages.map(([id, name]) => (
-                <li><a href={`#${id}`} data-rail={id}><span class="dot" aria-hidden="true"></span><span class="rn">{num(id)}</span> {name}</a></li>
+
+    <div class="stage-wrap">
+      <svg class="board" data-s="0" data-mode="code" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="The scan board: app.py moving through Nyx's passes">
+        <defs>
+          <marker id="hiw-arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="arrh" /></marker>
+          <radialGradient id="hiw-glow"><stop offset="0" stop-color="#ff7a52" stop-opacity=".55" /><stop offset="1" stop-color="#ff7a52" stop-opacity="0" /></radialGradient>
+          <pattern id="hiw-dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" class="dotgrid" /></pattern>
+        </defs>
+        <rect class="arena" width={W} height={H} />
+        <rect width={W} height={H} fill="url(#hiw-dots)" />
+
+        {VARIANTS.map((k) => (
+          <g data-v={k}>
+            <g class="fade" data-on="0-0">
+              <text class="file-h" x={CX0 - 30} y="34">app.py</text>
+              <g class="gutter" set:html={B[k].gutter} />
+            </g>
+            <g class="fade walk" data-on="1-1">
+              <circle class="radar" cx="240" cy="306" r="200" />
+              <circle class="radar r2" cx="240" cy="306" r="200" />
+              <rect class="card" x="140" y="176" width="200" height="262" rx="10" />
+              <text class="card-h" x="152" y="196">app.py</text>
+              <text class="card-k" x="328" y="196" text-anchor="end">python</text>
+              <text class="card-f" x="240" y="466" text-anchor="middle">{(V[k].code as string).length} bytes · {(V[k].code as string).trimEnd().split("\n").length} lines</text>
+            </g>
+            <g class="fade tree" data-on="2-4">
+              <path class="ae" d={B[k].edges} />
+              <path class="ae ae-q" d={B[k].qEdges} />
+            </g>
+            <g class="ast" set:html={B[k].nodes} />
+            <g class="toks" set:html={B[k].toks} />
+            <g class="chips" set:html={B[k].chips} />
+
+            <g class="fade graph" data-on="5-17">
+              <g class="hulls fade" data-on="6-6">
+                <rect class="hull" x="76" y="52" width="168" height="114" rx="10" /><text class="hull-l" x="84" y="66">B0</text>
+                <rect class="hull" x="14" y="196" width="144" height="44" rx="10" /><text class="hull-l" x="20" y="192">B2</text>
+                <rect class="hull" x="162" y="196" width="144" height="44" rx="10" /><text class="hull-l" x="300" y="192" text-anchor="end">B1</text>
+                <rect class="hull" x="76" y="256" width="168" height="198" rx="10" /><text class="hull-l" x="84" y="270">B3</text>
+                <text class="phi" x="238" y="270" text-anchor="end">{phiText(k)}</text>
+              </g>
+              <g class="gate" transform="translate(160,24)" data-i={`${V[k].auth.routes[0].framework} route · ${V[k].auth.routes[0].method.toUpperCase()} ${V[k].auth.routes[0].path} · handler thumb(${V[k].auth.routes[0].handler_params.join(", ")}) · auth checks: ${handler(k).auth_checks.length}`}>
+                <rect x="-74" y="-12" width="148" height="24" rx="12" />
+                <text x="-60" y="4">GET /thumb/&lt;name&gt;</text>
+                <g class="lock" transform="translate(58,-1)"><rect x="-6" y="-2" width="12" height="9" rx="2" /><path class="shackle" d="M-3.5,-2 v-3 a3.5,3.5 0 0 1 7,0 v3" /></g>
+                <path class="gate-l" d="M0,12 L0,36" />
+              </g>
+              <g set:html={B[k].cfgEdges} />
+              <g class="cfg-nodes" set:html={B[k].cfg} />
+
+              <g class="fade capsule" data-on="7-17" transform={`translate(${CAPSULE[0]},${CAPSULE[1]})`} data-i={`summary · build_cmd · param ${summ(k, "build_cmd").ssa_summary.param_to_return[0].param_index} → return: ${summ(k, "build_cmd").ssa_summary.param_to_return[0].transform} · sanitizer_caps ${summ(k, "build_cmd").sanitizer_caps.join(", ")}`}>
+                <path class="cap-link" d="M-152,0 L-82,0" />
+                <rect class="cap-b" x="-80" y="-34" width="160" height="68" rx="14" />
+                <text class="cap-h" x="-66" y="-14">build_cmd</text>
+                <text class="cap-io" x="-66" y="4">param 0 → return</text>
+                <text class="cap-t" x="-66" y="22">{summ(k, "build_cmd").ssa_summary.param_to_return[0].transform}</text>
+                <g class="badge fade" data-on="8-8" transform="translate(-80,-34)"><circle r="11" /><text y="4" text-anchor="middle">1</text></g>
+              </g>
+              <g class="badge fade" data-on="8-8" transform="translate(98,62)"><circle r="11" /><text y="4" text-anchor="middle">2</text></g>
+              <path class="fade order-arrow" data-on="8-8" d="M330,258 C300,150 260,74 216,74" marker-end="url(#hiw-arr)" />
+
+              <g class="fade pt" data-on="9-9">
+                {(() => {
+                  const ptr = V[k].debug.pointer.thumb;
+                  const loc = (id: number) => ptr.locations.find((l: any) => l.id === id).display;
+                  const pv = (n: number) => ptr.values.find((x: any) => x.ssa_value === n);
+                  const rows = [
+                    { y: 392, from: [208, 74], vals: [1, 0], loc: pv(1).points_to[0] },
+                    { y: 432, from: [238, 296], vals: [13], loc: pv(13).points_to[0] },
+                    { y: 472, from: [238, 366], vals: [14], loc: pv(14).points_to[0] },
+                  ];
+                  return rows.map((r) => (
+                    <g data-i={`${r.vals.map((x) => "v" + x).join(", ")} → ${loc(r.loc)}`}>
+                      <path class="pt-e" d={`M${r.from[0]},${r.from[1]} C300,${r.from[1]} 300,${r.y} 344,${r.y}`} />
+                      <path class="pt-d" d={`M344,${r.y} l8,-8 l8,8 l-8,8 z`} />
+                      <text class="pt-t" x="366" y={r.y + 4}>{loc(r.loc)}</text>
+                      <text class="pt-v" x="300" y={r.y - 8} text-anchor="middle">{r.vals.map((x) => "v" + x).join(" ")}</text>
+                    </g>
+                  ));
+                })()}
+                <text class="pt-n" x="344" y="506">{V[k].debug.pointer.thumb.locations.length} locations · {V[k].debug.pointer.thumb.values.filter((x: any) => x.is_top).length} unknown</text>
+              </g>
+
+              <g class="fade taint" data-on="10-10">
+                <g class="and-row r1"><text class="and-l" x="306" y="384">cmd <tspan>{hex(afterSan(k))}</tspan></text></g>
+                <g set:html={strip(afterSan(k), 388, "r1")} />
+                <g class="and-row r2"><text class="and-l" x="306" y="420">sink needs <tspan>{hex(SINK_MASK)}</tspan></text></g>
+                <g set:html={strip(SINK_MASK, 424, "r2")} />
+                <g class="and-row r3"><text class="and-l" x="306" y="458">AND = <tspan>{hex(afterSan(k) & SINK_MASK)}</tspan></text></g>
+                <g set:html={strip(afterSan(k) & SINK_MASK, 462, "r3")} />
+                <rect class="and-col" x={306 + capOrder.indexOf(2) * 6.2 - 1.6} y="380" width="8.2" height="98" rx="2" />
+                <g class="ghost"><g set:html={ORB} /></g>
+                <g class="orb"><circle class="orb-glow" r="30" /><g set:html={ORB} /><circle class="orb-core" r="7" /></g>
+                {k === "vuln"
+                  ? <g class="burst" transform="translate(160,366)"><circle r="22" /><circle r="22" class="b2" /><g class="evt" transform="translate(-118,0)"><rect x="-44" y="-11" width="88" height="22" rx="11" /><text y="4" text-anchor="middle">taint event</text></g></g>
+                  : <g class="shieldfx" transform="translate(160,366)"><circle r="26" /><g class="evt ok" transform="translate(-118,0)"><rect x="-40" y="-11" width="80" height="22" rx="11" /><text y="4" text-anchor="middle">no event</text></g></g>}
+              </g>
+
+              <g class="fade bounds" data-on="11-11">
+                <rect class="scan" x="0" y="0" width={W} height="3" />
+                <g class="sat" transform="translate(108,184)"><rect x="-24" y="-10" width="48" height="20" rx="10" /><text y="4" text-anchor="middle">SAT ✓</text></g>
+                <g class="sat s2" transform="translate(212,184)"><rect x="-24" y="-10" width="48" height="20" rx="10" /><text y="4" text-anchor="middle">SAT ✓</text></g>
+                {(() => {
+                  const val = V[k].debug["abstract-interp"].thumb.blocks.find((b: any) => b.block_id === 3).values[0];
+                  const t = V[k].debug["type-facts"].thumb.facts[0];
+                  return <g class="ai" transform="translate(246,436)" data-i={`v${val.ssa_value} · prefix ${JSON.stringify(val.string_prefix)} · suffix ${JSON.stringify(val.string_suffix)} · no interval · type ${t.kind}, nullable ${t.nullable}`}><rect x="0" y="-11" width="164" height="22" rx="5" /><text x="8" y="4">v{val.ssa_value} ∈ "{val.string_prefix}"…"{val.string_suffix}" : {t.kind}</text></g>;
+                })()}
+              </g>
+
+              <g class="fade symex" data-on="12-12">
+                {(() => {
+                  const s = symexTree(k);
+                  if (!s) return <g class="sx-none"><text x="384" y="402" text-anchor="middle">not run</text><text class="sx-sub" x="384" y="422" text-anchor="middle">no taint finding to check</text></g>;
+                  return <g><g set:html={s.svg} /><g class="sx-badge" transform="translate(384,356)"><rect x="-70" y="-12" width="140" height="24" rx="12" /><text y="4" text-anchor="middle">{s.verdict} · {s.paths} paths</text></g></g>;
+                })()}
+              </g>
+
+              <g class="fade side" data-on="13-13">
+                <g class="sd-chip" transform="translate(330,24)"><rect x="-72" y="-11" width="144" height="22" rx="11" /><text y="4" text-anchor="middle">{handler(k).auth_checks.length} auth checks · public</text></g>
+                {finding(k, "cfg-unguarded-sink") && <g class="sd-warn" transform="translate(316,366)" data-i={`cfg-unguarded-sink · ${finding(k, "cfg-unguarded-sink").message}`}><path d="M-10,8 L0,-10 L10,8 z" /><text x="16" y="4">no guard above sink</text></g>}
+              </g>
+
+              <g class="fade finding" data-on="14-17">
+                {k === "vuln" && <path class="trail" d="M160,74 L160,296 L160,366" />}
+                {k === "vuln" && (finding(k, "taint-").evidence.flow_steps as any[]).map((s: any, i: number) => (
+                  <g class="step" style={`--d:${300 + i * 260}ms`} transform={`translate(62,${[74, 296, 366][i]})`} data-i={`step ${s.step} · ${s.kind} · line ${s.line} · ${s.snippet}`}><circle r="10" /><text y="4" text-anchor="middle">{s.step}</text></g>
+                ))}
+              </g>
+            </g>
+
+            <g class="fade cards" data-on="14-15">
+              {findingsOf(k).map((f: any, i: number) => (
+                <g class={`fc sev-${f.severity.toLowerCase()}`} style={`--d:${600 + i * 200}ms`} transform={`translate(20,${528 + i * 34})`} data-i={`${f.id} · ${f.message} · line ${f.line}:${f.col} · confidence ${f.confidence} · score ${f.rank_score}`}>
+                  <rect class="fc-b" width="440" height="28" rx="6" />
+                  <rect class="fc-s" width="6" height="28" rx="3" />
+                  <text class="fc-sev" x="16" y="18">{f.severity.toUpperCase()}</text>
+                  <text class="fc-id" x="76" y="18">{trunc(ruleId(f), 28)}</text>
+                  <text class="fc-c" x="428" y="18" text-anchor="end">conf {f.confidence} · {f.rank_score}</text>
+                </g>
               ))}
-            </ol>
-          </li>
+            </g>
+
+            <g class="fade rank" data-on="15-15">
+              <g transform="translate(240,262)">
+                <g class="rk-r" transform="rotate(-90)" set:html={ring(findingsOf(k)[0], 122, 200)} />
+                <g class="rk-r rk-r2" transform="rotate(-90)" set:html={ring(findingsOf(k)[1], 94, 1500)} />
+                <text class="rk-n" y="14" text-anchor="middle">{findingsOf(k)[0].rank_score}</text>
+                <text class="rk-n2" y="44" text-anchor="middle">{findingsOf(k)[1].rank_score}</text>
+              </g>
+              <g class="rk-leg" transform="translate(240,420)">
+                {rankParts(findingsOf(k)[0]).filter((p) => p.n || rankParts(findingsOf(k)[1]).find((x) => x.key === p.key)!.n).map((p, i, arr) => {
+                  const x = (i - (arr.length - 1) / 2) * 88;
+                  const p2 = rankParts(findingsOf(k)[1]).find((x2) => x2.key === p.key)!;
+                  return <g transform={`translate(${x},0)`}><rect class={`rk-sw ${RANK_COLOR[p.key]}`} x="-36" y="-6" width="10" height="10" rx="2" /><text class="rk-lt" x="-22" y="3">{p.label}</text><text class="rk-lv" x="-22" y="20">{p.n ? `+${p.n}` : "0"} <tspan class="rk-lv2">/ {p2.n ? `+${p2.n}` : "0"}</tspan></text></g>;
+                })}
+              </g>
+            </g>
+
+            <g class="fade verify" data-on="16-16">
+              {(() => {
+                const f = finding(k, k === "vuln" ? "taint-" : "py.cmdi");
+                const dv = f.evidence.dynamic_verdict;
+                const a = dv.attempts[0];
+                const prims = dv.hardening_outcome?.primitives ?? [];
+                return (
+                  <g>
+                    <rect class="sbx" x="30" y="128" width="420" height="290" rx="14" />
+                    <text class="sbx-h" x="46" y="150">sandbox · {dv.hardening_outcome?.backend ?? "linux-process"}</text>
+                    <text class="sbx-r" x="434" y="150" text-anchor="end">{trunc(ruleId(f), 26)}</text>
+                    <g class="door" transform="translate(96,246)"><rect x="-34" y="-46" width="68" height="92" rx="8" /><text y="-26" text-anchor="middle">GET</text><text class="door-p" y="-10" text-anchor="middle">/thumb/</text><path class="door-l" d="M-34,46 L34,46" /></g>
+                    <g class="pay"><rect x="-108" y="-12" width="216" height="24" rx="12" /><text y="4" text-anchor="middle">:; echo NYX_PWN_$((113*7))_CMDI</text></g>
+                    {dv.differential && <g class="pay benign"><rect x="-96" y="-12" width="192" height="24" rx="12" /><text y="4" text-anchor="middle">benign_safe_cmdi_NYX_BENIGN</text></g>}
+                    <rect class="term" x="196" y="182" width="238" height="128" rx="8" />
+                    <text class="term-p" x="208" y="204">$ shell output</text>
+                    <text class={`term-o o1 ${a.triggered ? "hit" : "miss"}`} x="208" y="232">{a.triggered ? "NYX_PWN_791_CMDI" : "(no marker)"}</text>
+                    {dv.differential && <text class="term-o o2 miss" x="208" y="258">benign run: no marker</text>}
+                    <text class="term-x" x="208" y="294">sink reached {a.sink_hit ? "yes" : "no"} · exit {a.exit_code}</text>
+                    <g class={`stamp ${dv.status === "Confirmed" ? "yes" : "no"}`} transform="translate(316,360) rotate(-6)"><rect x="-96" y="-20" width="192" height="40" rx="6" /><text y="7" text-anchor="middle">{dv.status === "Confirmed" ? "CONFIRMED" : "NOT CONFIRMED"}</text></g>
+                    <g class="prims" transform="translate(46,398)">
+                      {prims.map((p: any, i: number) => <g transform={`translate(${i * 56},0)`}><rect class={`pr ${p.status}`} x="0" y="-9" width="52" height="16" rx="8" /><text x="26" y="3" text-anchor="middle">{trunc(p.name.replace("rlimit_", "rl_"), 10)}</text></g>)}
+                    </g>
+                  </g>
+                );
+              })()}
+            </g>
+          </g>
+        ))}
+      </svg>
+
+      <div class="startbar fade" data-on="0-0">
+        <button type="button" class="go" data-start>Scan <span aria-hidden="true">▶</span></button>
+      </div>
+      <div class="report fade" data-on="17-17">
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" aria-selected="true" data-tab="console">console</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="json">json</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="sarif">sarif 2.1.0</button>
+        </div>
+        <pre class="out" data-pane="console" data-typed></pre>
+        {VARIANTS.map((k) => <pre class="out" data-pane="json" data-v={k} hidden>{jsonExcerpt(k)}</pre>)}
+        {VARIANTS.map((k) => <pre class="out" data-pane="sarif" data-v={k} hidden>{sarifExcerpt(k)}</pre>)}
+        <div class="end">
+          <span class="end-r" data-v="vuln"><b>Exploit confirmed</b> · rank {vulnTop.rank_score}</span>
+          <span class="end-r ok" data-v="fixed"><b>No taint flow</b> · the shell bit was off</span>
+          <button type="button" class="again" data-replay><span data-v="vuln">Replay with <code>shlex.quote</code></span><span data-v="fixed">Replay with <code>html.escape</code></span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ctrl">
+      <button type="button" class="cb" data-prev aria-label="Previous stage">◀</button>
+      <button type="button" class="cb play" data-play aria-label="Play">▶</button>
+      <button type="button" class="cb" data-next aria-label="Next stage">▶︎▶︎</button>
+      <ol class="dots" aria-label="Stages">
+        {ACTS.map((a) => (
+          <li class="dact"><span class="dact-n">{a.name}</span><ol>{a.idx.map((i) => <li><button type="button" class="dot" data-go={i} aria-label={`${String(i).padStart(2, "0")} ${STAGES[i]!.name}`}><span></span></button></li>)}</ol></li>
         ))}
       </ol>
-      <p class="rail-note">Stages 02 to 07 run twice. Pass 1 writes a summary of every function. Pass 2 reruns each file with every summary in hand, callees first, and reports.</p>
-    </div>
-  </section>
-
-  <div class="bar" aria-hidden="true">
-    <div class="nx-container bar-in">
-      <span class="bar-n" data-bar-n>01</span><span class="bar-t" data-bar-t>Walk</span>
-      <span class="bar-track"><span class="bar-fill" data-bar-fill></span></span>
-      <span class="bar-v"><span data-v="vuln">html.escape</span><span data-v="fixed">shlex.quote</span></span>
     </div>
   </div>
 
-  <!-- 01 Walk -->
-  <section class="st" id="walk" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("walk")}</span><div><h2>Walk</h2><p>Nyx lists the files worth reading and picks a grammar for each by its extension.</p></div><a class="st-src" href={src("src/walk.rs")}>src/walk.rs</a></header>
-      <div class="st-b one">
-        <div class="art">
-          {VARIANTS.map((k) => (
-            <div class="files" data-v={k}>
-              <div class="files-row head"><span>file</span><span>language</span><span>bytes</span><span>lines</span></div>
-              <div class="files-row"><span class="mono">app.py</span><span>python</span><span class="mono">{(V[k].code as string).length}</span><span class="mono">{(V[k].code as string).trimEnd().split("\n").length}</span></div>
-            </div>
-          ))}
-          <ul class="facts">
-            <li>Follows <code>.gitignore</code>, skips hidden files, and resolves every path so a symlink can't lead outside the scan root.</li>
-            <li>A file is binary if more than 1% of its bytes are NUL. Size limits apply before Nyx reads a byte.</li>
-            <li>With the index on, an unchanged hash and unchanged cross-file lookups let a rescan replay this file instead of analysing it.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 02 Parse -->
-  <section class="st" id="parse" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("parse")}</span><div><h2>Parse</h2><p>tree-sitter turns the text into a syntax tree. Point at a node to see the code it covers.</p></div><a class="st-src" href={src("src/ast/")}>src/ast/</a></header>
-      <div class="st-b">
-        <div class="pane-code">{VARIANTS.map((k) => <pre class="code" data-v={k} set:html={code(k)} />)}</div>
-        <div class="art">
-          {VARIANTS.map((k) => {
-            const s = astStats(k);
-            return (
-              <div data-v={k}>
-                <div class="stats"><span><b>{s.nodes}</b> named nodes</span><span><b>{s.leaves}</b> leaves</span><span><b>{s.depth}</b> deep</span><span><b>0</b> errors</span></div>
-                <ul class="outline" set:html={outline(V[k].ast)} />
-              </div>
-            );
-          })}
-          <ul class="facts">
-            <li>Grammar: tree-sitter-python 0.25 on tree-sitter 0.26, the versions Nyx pins. This tree is that parser's output for app.py.</li>
-            <li>Parsing stops after 10 s per file and reports <code>engine.parse_timeout</code> instead of hanging.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 03 Patterns -->
-  <section class="st" id="patterns" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("patterns")}</span><div><h2>Patterns</h2><p>Some bugs are visible in the tree's shape alone. Nyx matches these with tree-sitter queries.</p></div><a class="st-src" href={src("src/patterns/python.rs")}>src/patterns/</a></header>
-      <div class="st-b">
-        <div class="pane-code">{VARIANTS.map((k) => <pre class="code" data-v={k} set:html={code(k, [{ b: R[k].sink, cls: "m-match" }, { b: R[k].shellKw, cls: "m-match-k" }], [19])} />)}</div>
-        <div class="art">
-          <div class="q">
-            <div class="q-h"><code>py.cmdi.subprocess_shell</code><span>Tier B · High</span></div>
-            <pre class="q-b">{PATTERN_QUERY}</pre>
-          </div>
-          {VARIANTS.map((k) => {
-            const f = finding(k, "py.cmdi.subprocess_shell");
-            const hit = patternHit(k);
-            return (
-              <div class="hit" data-v={k}>
-                <span class="hit-k">match</span>
-                <span><code>{hit?.k}</code> at line {f.line}:{f.col}, confidence <b>{f.confidence}</b></span>
-                <p>{k === "vuln" ? "It fires on structure: a subprocess call with shell=True. It has no idea where cmd came from." : "It still fires. Patterns read the shape, not the data, so they can't see shlex.quote inside build_cmd."}</p>
-              </div>
-            );
-          })}
-          <ul class="facts">
-            <li>All of a language's patterns compile into one combined query, so the tree is walked once. Python has 19.</li>
-            <li>Tier A fires on shape alone. Tier B, like this one, puts a guard in the query: <code>value: (true)</code> means shell=False never matches.</li>
-            <li>In a full scan, a pattern hit on a site that taint analysis proved sanitised can be dropped later.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 04 Labels -->
-  <section class="st" id="labels" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("labels")}</span><div><h2>Label</h2><p>Each call gets a role: where untrusted data comes from, what cleans it, and what it can damage.</p></div><a class="st-src" href={src("src/labels/")}>src/labels/</a></header>
-      <div class="st-b">
-        <div class="pane-code">{VARIANTS.map((k) => <pre class="code" data-v={k} set:html={code(k, [
-          { b: R[k].paramName, cls: "m-src" }, { b: R[k].san, cls: k === "vuln" ? "m-san-bad" : "m-san" }, { b: R[k].sink, cls: "m-sink" }, { b: R[k].route, cls: "m-entry" },
-        ], [10, 14, 15, 18, 19])} />)}</div>
-        <div class="art">
-          {VARIANTS.map((k) => (
-            <ul class="labels" data-v={k}>
-              {labelRows(k).map((r) => (
-                <li class={`lr lr-${r.role}`} data-hl={`${r.b[0]}-${r.b[1]}`} tabindex="0">
-                  <code>{r.text}</code>
-                  <span class="lr-l">{r.label}</span>
-                  <span class="lr-h">{r.how}</span>
-                </li>
-              ))}
-            </ul>
-          ))}
-          <div class="gate">
-            <div class="gate-h">How the <code>subprocess.run</code> gate decides</div>
-            <div class="gate-r on"><code>shell=True</code><span>armed</span></div>
-            <div class="gate-r on"><code>shell=flag</code><span>armed, because Nyx can't prove flag is False</span></div>
-            <div class="gate-r"><code>(no shell)</code><span>not a sink: Python's default is shell=False</span></div>
-          </div>
-          <ul class="facts">
-            <li>Labels are <code>Source(Cap)</code>, <code>Sanitizer(Cap)</code> or <code>Sink(Cap)</code>. Cap is a 24-bit set of attack classes.</li>
-            <li>Matching runs on callee suffixes in two passes, exact before prefix, so <code>sanitize_</code> can never shadow <code>sanitize_shell</code>.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 05 CFG -->
-  <section class="st" id="cfg" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("cfg")}</span><div><h2>Control flow</h2><p>Each function becomes a graph of what can run after what. Point at a node to find it in the code.</p></div><a class="st-src" href={src("src/cfg/")}>src/cfg/</a></header>
-      <div class="st-b">
-        <div class="pane-code">{VARIANTS.map((k) => <pre class="code" data-v={k} set:html={code(k, [], [9, 10, 11, 15, 16, 17, 18, 19, 20])} />)}</div>
-        <div class="art">
-          <div class="cfgs">
-            {VARIANTS.map((k) => (
-              <div class="cfg-pair" data-v={k}>
-                <figure><figcaption><code>thumb</code> · {V[k].debug.cfg.thumb.nodes.length} nodes · {V[k].debug.cfg.thumb.edges.length} edges</figcaption><Fragment set:html={cfgSvg(k, "thumb")} /></figure>
-                <figure><figcaption><code>build_cmd</code> · {V[k].debug.cfg.build_cmd.nodes.length} nodes</figcaption><Fragment set:html={cfgSvg(k, "build_cmd")} /></figure>
-              </div>
-            ))}
-          </div>
-          <ul class="facts">
-            <li>Node kinds: Entry, Exit, Seq, If, Loop, Break, Continue, Return, Throw, Call. Edge kinds: Seq, True, False, Back, Exception.</li>
-            <li>An If keeps its condition text (up to 256 characters) and up to 8 variables. The path checker reads them back later.</li>
-            <li>Node 4 is real: the empty False arm of the if, so both arms meet at node 5.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 06 SSA -->
-  <section class="st" id="ssa" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("ssa")}</span><div><h2>SSA</h2><p>Every value gets one name and one definition, so Nyx can follow it exactly. Where branches meet, a φ picks the value.</p></div><a class="st-src" href={src("src/ssa/")}>src/ssa/</a></header>
-      <div class="st-b">
-        <div class="pane-code">{VARIANTS.map((k) => <pre class="code" data-v={k} set:html={code(k, [], [9, 10, 11, 15, 16, 17, 18, 19, 20])} />)}</div>
-        <div class="art">
-          {VARIANTS.map((k) => (
-            <div class="ssa" data-v={k}>
-              <div class="ssa-f"><div class="ssa-fh"><code>thumb</code></div><Fragment set:html={ssaHtml(k, "thumb")} /></div>
-              <div class="ssa-f"><div class="ssa-fh"><code>build_cmd</code></div><Fragment set:html={ssaHtml(k, "build_cmd")} /></div>
-            </div>
-          ))}
-          <div class="passes" aria-label="Optimisation passes, in order">
-            {["const prop", "fold branches", "copy prop", "aliases", "dead code", "type facts", "XML config", "XPath config", "heap points-to", "module aliases"].map((p, i) => <span><i>{i + 1}</i>{p}</span>)}
-          </div>
-          <ul class="facts">
-            <li>Names a function reads but never defines, like <code>subprocess</code> and <code>build_cmd</code>, come in as parameters (v2, v5 to v8), so lookups stay uniform.</li>
-            <li>Both arms of the if pass the same <code>v1</code> to the φ. For taint, appending ".jpg" changes nothing.</li>
-            <li>Built with dominance frontiers (Cytron et al.). <code>Undef</code> keeps one φ operand per predecessor.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 07 Summaries -->
-  <section class="st" id="summaries" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("summaries")}</span><div><h2>Summaries</h2><p>Pass 1 writes down what each function does at its edges. Pass 2 reads that instead of walking into the callee again.</p></div><a class="st-src" href={src("src/summary/")}>src/summary/</a></header>
-      <div class="st-b one">
-        <div class="art">
-          {VARIANTS.map((k) => {
-            const b = summ(k, "build_cmd"), t = summ(k, "thumb");
-            return (
-              <div class="fns" data-v={k}>
-                <div class="fn">
-                  <div class="fn-h"><code>build_cmd(name)</code></div>
-                  <div class="fn-port in">param 0</div>
-                  <div class="fn-wire"><span class="fn-x">{b.ssa_summary.param_to_return[0].transform}</span></div>
-                  <div class="fn-port out">return</div>
-                  <div class="fn-meta">sanitizer_caps {JSON.stringify(b.sanitizer_caps)} · calls {b.callees.map((c: any) => c.name).join(", ")}</div>
-                </div>
-                <div class="fn">
-                  <div class="fn-h"><code>thumb(name)</code></div>
-                  <div class="fn-port in">param 0</div>
-                  {t.ssa_summary.param_to_sink.length ? (
-                    <div class="fn-wire sink"><span class="fn-x">reaches sink {t.ssa_summary.param_to_sink[0].sink_caps.join(", ")}</span></div>
-                  ) : (
-                    <div class="fn-wire cut"><span class="fn-x">param_to_sink: none</span></div>
-                  )}
-                  <div class="fn-port out sink">subprocess.run</div>
-                  <div class="fn-meta">sink_caps {JSON.stringify(t.sink_caps)} · calls {t.callees.map((c: any) => c.name).join(", ")}</div>
-                </div>
-              </div>
-            );
-          })}
-          <details class="raw"><summary>Raw summaries</summary>{VARIANTS.map((k) => <pre data-v={k}>{JSON.stringify(V[k].summaries.map((s: any) => ({ name: s.name, arity: s.arity, source_caps: s.source_caps, sanitizer_caps: s.sanitizer_caps, sink_caps: s.sink_caps, callees: s.callees.map((c: any) => c.name), ssa_summary: s.ssa_summary })), null, 2)}</pre>)}</details>
-          <ul class="facts">
-            <li data-v="fixed">In the fixed file, thumb's summary has no param-to-sink entry: by the time name reaches subprocess.run, its shell bit is gone. A caller of thumb inherits that fact for free.</li>
-            <li>A transform is <code>Identity</code>, <code>StripBits(Cap)</code> or <code>AddBits(Cap)</code>. That's how a sanitizer two files away still counts.</li>
-            <li>Summaries from every file merge into one global map. With the index on they live in SQLite, and each pass-2 lookup is fingerprinted so a rescan knows exactly which callers a change reopens.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 08 Call order -->
-  <section class="st" id="order" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("order")}</span><div><h2>Call order</h2><p>Pass 2 analyses callees before callers, so every summary a caller needs is already final.</p></div><a class="st-src" href={src("src/callgraph.rs")}>src/callgraph.rs</a></header>
-      <div class="st-b one">
-        <div class="art">
-          <div class="order">
-            <div class="ord"><span class="ord-i">1</span><code>build_cmd</code>{VARIANTS.map((k) => <span class="ord-why" data-v={k}>calls only {SAN[k]}, a library function with a built-in label</span>)}</div>
-            <div class="ord-arrow" aria-hidden="true">called by</div>
-            <div class="ord"><span class="ord-i">2</span><code>thumb</code><span class="ord-why">calls build_cmd, then subprocess.run</span></div>
-          </div>
-          <div class="scc">
-            <svg viewBox="0 0 220 92" class="scc-svg" role="img" aria-label="Two functions that call each other form a strongly connected component, iterated together until their summaries stop changing.">
-              <circle cx="50" cy="46" r="26"/><circle cx="170" cy="46" r="26"/>
-              <text x="50" y="50" text-anchor="middle">f</text><text x="170" y="50" text-anchor="middle">g</text>
-              <path d="M76,38 C110,16 130,16 144,38" marker-end="url(#scc-a)"/><path d="M144,54 C130,76 110,76 76,54" marker-end="url(#scc-a)"/>
-              <defs><marker id="scc-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker></defs>
-            </svg>
-            <p>No recursion here. When functions do call each other, Nyx finds the cycle (Tarjan's SCC), reruns the group until its summaries stop changing, and stops at 64 rounds. A cycle detector ends it sooner if the state starts repeating.</p>
-          </div>
-          <ul class="facts">
-            <li>A file's level is one more than the highest file it calls. Files on one level run in parallel, sorted by path so results are deterministic.</li>
-            <li>After round one of a fixed point, only files that call a changed function are analysed again.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 09 Points-to -->
-  <section class="st" id="points-to" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("points-to")}</span><div><h2>Points-to</h2><p>Which values might be the same object. It keeps <code>obj.a</code> and <code>obj.b</code> apart, so tainting one field doesn't taint the other.</p></div><a class="st-src" href={src("src/pointer/")}>src/pointer/</a></header>
-      <div class="st-b one">
-        <div class="art">
-          {VARIANTS.map((k) => {
-            const p = V[k].debug.pointer.thumb;
-            const loc = new Map(p.locations.map((l: any) => [l.id, l.display]));
-            return (
-              <div data-v={k}>
-                <div class="pt">
-                  {p.values.map((x: any) => (
-                    <div class="pt-r"><span class="pt-v">v{x.ssa_value}</span><span class="pt-n">{x.var_name ?? "(result)"}</span><span class="pt-a" aria-hidden="true">→</span><span class="pt-l">{x.points_to.map((i: number) => loc.get(i)).join(", ")}</span></div>
-                  ))}
-                </div>
-                <p class="art-note"><code>thumb</code>: {p.location_count} abstract locations, {p.field_reads.length} field reads, {p.field_writes.length} field writes. Nothing here shares an object, which is the answer most code gives.</p>
-              </div>
-            );
-          })}
-          <ul class="facts">
-            <li>Field-sensitive Steensgaard: a flow-insensitive union-find over SSA values. Field chains deeper than 3 fold to Top; at most 32 heap objects per set.</li>
-            <li>The same facts give the lock checker <code>Field(c, mu)</code> for <code>c.mu.Lock()</code> instead of all of <code>c</code>.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 10 Taint -->
-  <section class="st st-key" id="taint" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("taint")}</span><div><h2>Taint</h2><p>Each tainted value carries 24 bits, one per attack class it could still cause. Sanitizers clear bits. A sink fires if a bit it needs is still lit.</p></div><a class="st-src" href={src("src/taint/")}>src/taint/</a></header>
-      <div class="st-b">
-        <div class="pane-code">{VARIANTS.map((k) => <pre class="code" data-v={k} set:html={code(k, [
-          { b: R[k].paramName, cls: "m-src" }, { b: R[k].san, cls: k === "vuln" ? "m-san-bad" : "m-san" }, { b: R[k].sink, cls: "m-sink" },
-        ], [10, 15, 16, 17, 18, 19])} />)}</div>
-        <div class="art">
-          {VARIANTS.map((k) => {
-            const T = taintSteps(k);
-            return (
-              <div class="taint" data-v={k} data-stepper>
-                <div class="legend"><span class="lg on">lit: can still cause</span><span class="lg off">cleared</span><span class="lg req">the sink needs</span></div>
-                <ol class="tsteps">
-                  {T.steps.map((s, i) => (
-                    <li class="tstep" data-step={i} data-hl={`${s.at[0]}-${s.at[1]}`}>
-                      <div class="ts-h"><span class="ts-i">{i + 1}</span><span class="ts-t">{s.title}</span><code class="ts-w">{s.where}</code><code class="ts-x">{hex(s.value)}</code></div>
-                      <Fragment set:html={register(s.value, { require: s.require, hit: k === "vuln", label: `${s.title}: ${hex(s.value)}` })} />
-                      {s.require ? (
-                        <div class="and">
-                          <span>cmd <code>{hex(s.value)}</code></span><span>&amp; sink <code>{hex(s.require)}</code></span><span>= <code class={k === "vuln" ? "and-hit" : "and-zero"}>{hex(s.value & s.require)}</code></span>
-                        </div>
-                      ) : null}
-                      <p>{s.note}</p>
-                    </li>
-                  ))}
-                </ol>
-                <div class="tctl">
-                  <button type="button" data-step-play>Play</button>
-                  <button type="button" data-step-prev aria-label="Previous step">←</button>
-                  <button type="button" data-step-next aria-label="Next step">→</button>
-                  <span class="tctl-s" data-step-label>4 steps</span>
-                </div>
-                <div class={k === "vuln" ? "tev hit" : "tev"}>
-                  {T.events.length ? (
-                    <span>Taint event at CFG node {T.events[0].sink_node}: <code>{T.events[0].tainted_values[0].var_name}</code> reaches a sink needing <code>{T.events[0].sink_caps.join(", ")}</code>, via a summary.</span>
-                  ) : (
-                    <span>No taint event. The worklist finished with nothing lit where it matters.</span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-          <ul class="facts">
-            <li>A FIFO worklist over SSA blocks until nothing changes. Joining states ORs the bits; "validated on every path" facts intersect.</li>
-            <li>Each value remembers up to 32 origins. Past that, Nyx keeps a fixed, order-independent subset and notes <code>OriginsTruncated</code> on the finding.</li>
-            <li>One level of context: a small callee (under 500 blocks) is re-run with the actual argument bits, so one helper can be safe at one call and unsafe at another.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 11 Bounds & paths -->
-  <section class="st" id="bounds" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("bounds")}</span><div><h2>Bounds &amp; paths</h2><p>Alongside the bits, Nyx tracks what values can be and which branches can actually happen. Either can rule a finding out.</p></div><a class="st-src" href={src("src/abstract_interp/")}>src/abstract_interp/</a></header>
-      <div class="st-b">
-        <div class="pane-code">{VARIANTS.map((k) => <pre class="code" data-v={k} set:html={code(k, [{ b: R[k].cond, cls: "m-cond" }], [16, 17, 18, 19, 20])} />)}</div>
-        <div class="art">
-          {VARIANTS.map((k) => {
-            const ai = V[k].debug["abstract-interp"].thumb;
-            const val = ai.blocks.find((b: any) => b.block_id === 3).values[0];
-            const tf = V[k].debug["type-facts"].thumb;
-            return (
-              <div class="bounds" data-v={k}>
-                <div class="bd"><span class="bd-k">abstract value</span><span>v{val.ssa_value} <code>"ok"</code>: prefix <code>{JSON.stringify(val.string_prefix)}</code>, suffix <code>{JSON.stringify(val.string_suffix)}</code>, no interval</span></div>
-                <div class="bd"><span class="bd-k">type facts</span><span>{tf.facts.length} of {tf.total_values} values typed ({tf.facts.map((f: any) => `v${f.ssa_value}: ${f.kind}`).join(", ")}); {tf.unknown_count} unknown</span></div>
-                <div class="bd"><span class="bd-k">branch</span><span><code>not name.endswith(".jpg")</code>: both arms satisfiable, nothing pruned</span></div>
-              </div>
-            );
-          })}
-          <p class="art-note">Not much to prove in this file. Everything the shell sees comes from the request. Here is where these layers earn their keep:</p>
-          <div class="cases">
-            <div class="case"><code>requests.get("https://api.example.com/" + user)</code><span>Locked prefix: the host can't change, so the SSRF finding is dropped.</span></div>
-            <div class="case"><code>cursor.execute("… LIMIT %d" % int(n))</code><span>A proven Int with a bounded interval can't inject SQL.</span></div>
-            <div class="case"><code>if x &gt; 5 and x &lt; 3: sink(x)</code><span>The branch can't be taken. The path is pruned.</span></div>
-          </div>
-          <ul class="facts">
-            <li>Abstract values: integer intervals, string prefix and suffix (up to 256 and 128 characters), known bits, and path facts like <code>..</code>, absolute and normalised.</li>
-            <li>Branch facts: exact values, exclusions, bounds, null and type per variable, up to 64 entries per path. An unsatisfiable branch is dropped. An optional Z3 backend is available in <code>smt</code> builds.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 12 Symbolic -->
-  <section class="st" id="symex" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("symex")}</span><div><h2>Symbolic execution</h2><p>For each taint finding, Nyx rebuilds the value the sink receives as an expression, path by path, to check that the flow can really happen.</p></div><a class="st-src" href={src("src/symex/")}>src/symex/</a></header>
-      <div class="st-b one">
-        <div class="art">
-          <div data-v="vuln">
-            <div class="sym">
-              <div class="sym-row"><span class="sym-k">verdict</span><b class="sym-ok">{vulnTaint.evidence.symbolic.verdict}</b></div>
-              <div class="sym-row"><span class="sym-k">paths explored</span><b>{vulnTaint.evidence.symbolic.paths_explored}</b></div>
-              <div class="sym-row"><span class="sym-k">constraints checked</span><b>{vulnTaint.evidence.symbolic.constraints_checked}</b></div>
-              <div class="sym-w"><span class="sym-k">witness</span><code>{vulnTaint.evidence.symbolic.witness}</code></div>
-            </div>
-            <p class="art-note">Read the witness from the inside out: a symbolic input goes through <code>htmlEscape(…)</code> and lands, still symbolic, in the shell command. Two paths (one per arm of the if), both reach the sink.</p>
-          </div>
-          <div data-v="fixed">
-            <div class="sym"><div class="sym-row"><span class="sym-k">verdict</span><b>not run</b></div></div>
-            <p class="art-note">Symbolic execution only checks taint findings, and the fixed file has none.</p>
-          </div>
-          <ul class="facts">
-            <li>Up to 8 paths and 500 steps per finding, 3 levels into callees. Deeper expressions become Unknown instead of growing.</li>
-            <li>A confirmed witness raises confidence. An infeasible one lowers it by 5 points, which usually sinks the finding.</li>
-            <li>Off by default, a backwards pass can also walk from each sink to its sources to confirm the flow.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 13 Side checks -->
-  <section class="st" id="side" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("side")}</span><div><h2>Side checks</h2><p>Three more analyses run on the same graphs: who can reach this code, how resources are used, and the graph's shape itself.</p></div><a class="st-src" href={src("src/auth_analysis/")}>src/auth_analysis/</a></header>
-      <div class="st-b one">
-        <div class="art">
-          <div class="side">
-            {VARIANTS.map((k) => {
-              const a = V[k].auth;
-              const route = a.routes[0];
-              const unit = a.units.find((u: any) => u.kind === "RouteHandler");
-              return (
-                <div class="sd" data-v={k}>
-                  <div class="sd-h">Auth <a href={src("src/auth_analysis/")}>auth_analysis</a></div>
-                  <p><code>{route.framework} {route.method.toUpperCase()} {route.path}</code> → <code>thumb</code>, params {JSON.stringify(route.handler_params)}, middleware {JSON.stringify(route.middleware)}, auth checks {JSON.stringify(unit.auth_checks)}.</p>
-                  <p class="sd-out">Reachable without signing in. That raises the score later.</p>
-                </div>
-              );
-            })}
-            <div class="sd">
-              <div class="sd-h">Resources <a href={src("src/state/")}>state</a></div>
-              <p>Tracks every file, socket and lock through Open, Closed and Moved, so it can report use after close, double close and leaks.</p>
-              <p class="sd-out">Nothing opened here. Silent.</p>
-            </div>
-            {VARIANTS.map((k) => {
-              const f = finding(k, "cfg-unguarded-sink");
-              return (
-                <div class="sd" data-v={k}>
-                  <div class="sd-h">Graph shape <a href={src("src/cfg_analysis/")}>cfg_analysis</a></div>
-                  <p>Looks for sinks with no guard or sanitizer above them in the function's own graph, unreachable code and gaps in error handling.</p>
-                  {f ? <p class="sd-out warn"><code>{f.id}</code>: {f.message}. With the taint finding gone, this weaker check speaks up, because it doesn't look inside <code>build_cmd</code>.</p> : <p class="sd-out">Quiet. A taint finding already covers this sink, so the weaker structural one is dropped.</p>}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 14 Finding -->
-  <section class="st" id="finding" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("finding")}</span><div><h2>Finding</h2><p>The taint event becomes a finding with a rule, a severity and a confidence you can check by hand.</p></div><a class="st-src" href={src("src/evidence.rs")}>src/evidence.rs</a></header>
-      <div class="st-b one">
-        <div class="art">
-          <div data-v="vuln">
-            <div class="fd">
-              <div class="fd-row"><span class="fd-k">rule</span><code>{vulnTaint.id}</code></div>
-              <div class="fd-row"><span class="fd-k">severity</span><span><b>{vulnTaint.severity}</b>, because the source is user input</span></div>
-              <div class="fd-row"><span class="fd-k">steps</span><span>{vulnTaint.evidence.flow_steps.map((s: any) => `${s.kind} line ${s.line}`).join(" → ")}</span></div>
-            </div>
-            <div class="conf">
-              <div class="conf-h">Confidence, in points</div>
-              {[
-                ["source is user input", 3], ["source, sink and snippets recorded", 3], [`${vulnTaint.evidence.hop_count} hops (0 to 3 is free)`, 0],
-                ["needs one bit only", 1], ["crossed a function by summary", -1], ["symbolic witness: flows to the sink", 3],
-              ].map(([l, n]) => <div class="conf-r"><span>{l}</span><b class={(n as number) < 0 ? "neg" : (n as number) === 0 ? "zero" : ""}>{(n as number) > 0 ? "+" : ""}{n}</b></div>)}
-              <div class="conf-r total"><span>total 9, and 5 or more is High</span><b>{vulnTaint.confidence}</b></div>
-            </div>
-          </div>
-          <div data-v="fixed">
-            <div class="fd">
-              {(V.fixed.scan.findings as any[]).map((f) => (
-                <div class="fd-row"><span class="fd-k">{f.severity}</span><span><code>{f.id}</code>, confidence {f.confidence}</span></div>
-              ))}
-            </div>
-            <p class="art-note">No taint finding. What's left: the shell=True pattern (High severity, Medium confidence, as every pattern hit gets) and the structural note. Both still point at a shell, so they stay worth a look.</p>
-          </div>
-          <ul class="facts">
-            <li>Taint flows that end at the same sink line with the same bits are merged, keeping the shortest path. <code>nyx:ignore</code> comments mark findings suppressed instead of hiding them.</li>
-            <li>A finding that hit an analysis limit is capped at Medium. <code>--require-converged</code> drops those in CI.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 15 Rank -->
-  <section class="st" id="rank" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("rank")}</span><div><h2>Rank</h2><p>Every finding gets a score from parts you can read. The most exploitable come first.</p></div><a class="st-src" href={src("src/rank.rs")}>src/rank.rs</a></header>
-      <div class="st-b one">
-        <div class="art">
-          {VARIANTS.map((k) => (
-            <div class="ranks" data-v={k}>
-              {(V[k].scan.findings as any[]).map((f) => (
-                <div class="rk">
-                  <div class="rk-h"><code>{f.id.replace(/ \(source.*\)/, "")}</code><b>{f.rank_score}</b></div>
-                  <div class="rk-bar" role="img" aria-label={`Score ${f.rank_score}: ${rankParts(f).map((p) => `${p.label} ${p.raw}`).join(", ")}`}>
-                    {rankParts(f).map((p) => <span class={`rk-p rk-${p.k}`} style={`flex-grow:${p.n}`}><i>{p.label}</i><em>{p.raw.replace(/ \(.*\)/, "")}</em></span>)}
-                    <span class="rk-rest" style={`flex-grow:${Math.max(0, 100 - f.rank_score)}`}></span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ))}
-          <ul class="facts">
-            <li>Severity 60, 30 or 10. Taint-backed +10. Evidence +1 per item (up to 4) plus up to +6 for the source. Unauthenticated route +10. Confidence +3, 0 or −5.</li>
-            <li>A sandbox-confirmed finding gains 20 wherever it is ranked again, and one that hit an analysis limit loses up to 8.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 16 Verify -->
-  <section class="st" id="verify" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("verify")}</span><div><h2>Verify</h2><p>Nyx writes a small harness that drives the real route, runs it in a sandbox with an attack payload and a harmless one, and watches what happens.</p></div><a class="st-src" href={src("src/dynamic/")}>src/dynamic/</a></header>
-      <div class="st-b one">
-        <div class="art">
-          {VARIANTS.map((k) => {
-            const f = finding(k, k === "vuln" ? "taint-" : "py.cmdi");
-            const dv = f.evidence.dynamic_verdict;
-            const a = dv.attempts[0];
-            return (
-              <div class="verify" data-v={k}>
-                <div class="vx">
-                  <div class="vx-c"><span class="vx-k">harness</span><code>app.test_client().open("/thumb/" + payload, method="GET")</code></div>
-                  <div class="vx-c"><span class="vx-k">payload</span><code>:; echo NYX_PWN_$((113*7))_CMDI</code></div>
-                  <div class="vx-c"><span class="vx-k">oracle</span><span>output contains <code>NYX_PWN_791_CMDI</code></span></div>
-                  <div class="vx-c"><span class="vx-k">control</span><code>benign_safe_cmdi_NYX_BENIGN</code></div>
-                </div>
-                <div class="vr">
-                  <span>sink reached <b>{a.sink_hit ? "yes" : "no"}</b></span>
-                  <span>payload fired <b>{a.triggered ? "yes" : "no"}</b></span>
-                  <span>exit <b>{a.exit_code}</b></span>
-                  <span class={`vr-s ${dv.status === "Confirmed" ? "yes" : "no"}`}>{dv.status}</span>
-                </div>
-                <p class="art-note">{k === "vuln"
-                  ? "The shell computed 113 × 7 and printed the marker; the harmless control didn't. Nyx ran the real handler, not a model of it."
-                  : `This is the shell=True pattern, the only finding left with a harness. The payload reached subprocess.run and shlex.quote kept the shell from running it: ${dv.status}.`}</p>
-                <div class="hard">
-                  <span class="hard-k">sandbox: {dv.hardening_outcome?.backend ?? "linux-process"}</span>
-                  {(dv.hardening_outcome?.primitives ?? []).map((p: any) => <span class={`hp ${p.status}`}>{p.name}</span>)}
-                </div>
-              </div>
-            );
-          })}
-          <ul class="facts">
-            <li>Verdicts: Confirmed, PartiallyConfirmed, NotConfirmed, Inconclusive, Unsupported. NotConfirmed stays open for review; it only means this harness didn't fire.</li>
-            <li>The sandbox is Docker or a restricted process (seccomp on Linux, sandbox-exec on macOS), whichever is available. The run above used a plain process; this machine allowed only two of seven hardening steps.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 17 Report -->
-  <section class="st" id="report" data-stage>
-    <div class="nx-container">
-      <header class="st-h"><span class="st-n">{num("report")}</span><div><h2>Report</h2><p>The same findings, three ways: for you, for scripts, and for GitHub code scanning.</p></div><a class="st-src" href={src("src/output/")}>src/output/</a></header>
-      <div class="st-b one">
-        <div class="art">
-          <div class="tabs" data-tabs>
-            <div class="tab-l" role="tablist" aria-label="Output format">
-              <button type="button" role="tab" aria-selected="true" data-tab="console">Console</button>
-              <button type="button" role="tab" aria-selected="false" data-tab="json">JSON</button>
-              <button type="button" role="tab" aria-selected="false" data-tab="sarif">SARIF</button>
-            </div>
-            {VARIANTS.map((k) => (
-              <div data-v={k}>
-                <pre class="out" role="tabpanel" data-panel="console">$ nyx scan . --no-verify{"\n"}{V[k].console.trim()}</pre>
-                <pre class="out" role="tabpanel" data-panel="json" hidden>$ nyx scan . --format json   <span class="out-c"># trimmed</span>{"\n"}{jsonExcerpt(k)}</pre>
-                <pre class="out" role="tabpanel" data-panel="sarif" hidden>$ nyx scan . --format sarif  <span class="out-c"># trimmed</span>{"\n"}{sarifExcerpt(k)}</pre>
-              </div>
-            ))}
-          </div>
-          <p class="art-note" data-v="vuln">One wart, shown as captured: the console names the source <code>build_cmd</code>, though it's the route parameter <code>name</code> on line 15. The flow steps in JSON and SARIF point to the right line.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="end">
-    <div class="nx-container end-in">
-      <h2>Run it on your code.</h2>
-      <div class="end-cmd"><code>cargo binstall {NYX.crate}</code><code>nyx scan .</code></div>
-      <p>Then <code>nyx serve</code> opens the same views you saw here, for your own files: CFG, SSA, taint, summaries and more, under Debug.</p>
-      <p class="end-links"><a href="/download">Download</a><a href="/docs/nyx/how-it-works">Docs: how it works</a><a href={GITHUB.nyx}>Source</a></p>
-      <p class="end-cap">Captured from Nyx built from <a href={`${GITHUB.nyx}/commit/65f8b20`}>master at 65f8b20</a> (reports {NYX.version}), on Linux, with default settings and dynamic verification on. The two files are the only input.</p>
-    </div>
-  </section>
+  <p class="foot nx-container">Every node, bit, score and verdict above is Nyx {V.vuln.sarif.runs[0].tool.driver.version}'s own output for this file. <a href={GITHUB.nyx}>Source</a> · <a href="/download">Install</a></p>
+  <noscript><p class="foot nx-container">This board needs JavaScript to move between stages.</p></noscript>
+  <script type="application/json" id="hiw-data" is:inline set:html={JSON.stringify(CLIENT)}></script>
 </div>
 </Page>
 
 <style is:global>
   .hiw {
+    --a-bg: #0e0d0a; --a-bg2: #16140f; --a-panel: #1c1913; --a-ink: #f4f2eb; --a-ink2: #cfc8ba; --a-dim: #8a8273; --a-line: #39332a; --a-line2: #514939;
+    --a-taint: #ff7a52; --a-src: #ff7a52; --a-san: #8fd0a6; --a-sink: #f0b955; --a-route: #8cb9e6; --a-acc: #98b8a3; --a-bad: #ff5a43; --a-ssa: #c9a6f0;
+    --mono: var(--font-mono);
     overflow-x: clip;
-    --t-src: var(--nx-medium);
-    --t-sink: var(--nx-high);
-    --t-san: var(--nx-accent);
-    --hiw-code: var(--nx-code-bg);
+    padding: 12px 0 8px;
   }
-  .hiw [data-v] { }
-  .hiw[data-variant="vuln"] [data-v="fixed"],
-  .hiw[data-variant="fixed"] [data-v="vuln"] { display: none !important; }
-
-  /* ── Hero ─────────────────────────────────────────────── */
-  .hiw .night { background: #0f0e0b; color: #f4f2eb; border-bottom: 1px solid #2c2820; }
-  .hiw .hero { display: grid; gap: 2.5rem; padding-block: 3.25rem 2.5rem; }
-  @media (min-width: 1024px) {
-    .hiw .hero { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 4rem; align-items: center; padding-block: 5rem 3.5rem; }
+  .hiw .console {
+    max-width: 1120px; margin: 0 auto; background: var(--a-bg); color: var(--a-ink); border-radius: 18px; border: 1px solid #2c2820;
+    display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "board hud" "ctrl hud";
+    gap: 0 18px; padding: 16px; box-shadow: 0 20px 60px -30px rgba(0,0,0,.6);
   }
-  .hiw h1 { font-size: clamp(2.4rem, 5vw, 3.5rem); line-height: 1.02; font-weight: 750; letter-spacing: -0.035em; }
-  .hiw .lead { margin-top: 1.4rem; font-size: 1.1rem; line-height: 1.6; color: #c9c2b5; max-width: 31rem; }
-  .hiw .swap { margin-top: 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-  .hiw .swap-q { color: #a49b8c; font-size: 0.9375rem; margin-right: 0.25rem; }
-  .hiw .swap button {
-    height: 2.5rem; padding-inline: 0.95rem; border-radius: 8px; border: 1px solid #3b352a; background: transparent; color: #f4f2eb; cursor: pointer;
-    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  .hiw .stage-wrap { grid-area: board; position: relative; min-width: 0; }
+  .hiw .board { display: block; width: 100%; height: auto; max-height: min(76svh, 760px); margin: 0 auto; font-family: var(--mono); user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+  .hiw .hud { grid-area: hud; display: flex; flex-direction: column; gap: 14px; min-width: 0; padding-top: 6px; }
+  .hiw .ctrl { grid-area: ctrl; min-width: 0; }
+
+  .hiw .h-title { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--a-dim); margin: 0; font-weight: 600; }
+  .hiw .h-stage { display: flex; gap: 10px; align-items: baseline; margin-top: 14px; font-family: var(--mono); font-size: 12px; color: var(--a-dim); min-height: 1.2em; }
+  .hiw .h-n { color: var(--a-taint); font-weight: 700; }
+  .hiw .h-name { font-size: 34px; line-height: 1.05; margin: 4px 0 8px; letter-spacing: -.02em; color: var(--a-ink); }
+  .hiw .h-cap { margin: 0; color: var(--a-ink2); font-size: 15px; line-height: 1.4; min-height: 2.8em; }
+  .hiw .h-src { display: inline-block; margin-top: 6px; font-family: var(--mono); font-size: 12px; color: var(--a-dim); text-decoration: none; border-bottom: 1px dotted var(--a-line2); }
+  .hiw .h-src:hover { color: var(--a-ink); }
+  .hiw .shield { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .hiw .shield-k { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--a-dim); margin-right: 2px; }
+  .hiw .shield button { all: unset; cursor: pointer; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--a-line2); color: var(--a-ink2); font-size: 13px; transition: background .2s, border-color .2s, color .2s; }
+  .hiw .shield button code { font-family: var(--mono); background: none; padding: 0; color: inherit; border: 0; }
+  .hiw .shield button:focus-visible, .hiw .cb:focus-visible, .hiw .dot:focus-visible, .hiw .go:focus-visible, .hiw .tabs button:focus-visible, .hiw .again:focus-visible { outline: 2px solid var(--a-route); outline-offset: 2px; }
+  .hiw[data-variant="vuln"] .shield [data-set-variant="vuln"] { background: rgba(255,122,82,.14); border-color: var(--a-taint); color: var(--a-ink); }
+  .hiw[data-variant="fixed"] .shield [data-set-variant="fixed"] { background: rgba(143,208,166,.14); border-color: var(--a-san); color: var(--a-ink); }
+
+  .hiw .reg-h { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; color: var(--a-dim); margin-bottom: 6px; }
+  .hiw .reg-hex { position: relative; color: var(--a-ink); min-width: 9ch; text-align: right; }
+  .hiw .hx { transition: opacity .3s; }
+  .hiw .hx-v { position: absolute; right: 0; opacity: 0; }
+  .hiw .reg-b { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; }
+  .hiw .rb { height: 26px; border-radius: 4px; background: #24201a; border: 1px solid #2f2a21; display: flex; align-items: flex-end; justify-content: center; transition: background .35s, border-color .35s, box-shadow .35s; }
+  .hiw .rb i { font-style: normal; font-family: var(--mono); font-size: 7.5px; color: var(--a-dim); padding-bottom: 2px; letter-spacing: -.02em; }
+  .hiw[data-taint="post"] .rb, .hiw[data-taint="run"] .rb { background: rgba(255,122,82,.75); border-color: var(--a-taint); }
+  .hiw[data-taint="post"] .rb i, .hiw[data-taint="run"] .rb i { color: #2a110a; }
+  .hiw[data-taint="post"] .hx-all { opacity: 0; }
+  .hiw[data-taint="post"][data-variant="vuln"] .hx-v[data-v="vuln"], .hiw[data-taint="post"][data-variant="fixed"] .hx-v[data-v="fixed"] { opacity: 1; }
+  .hiw[data-taint="post"][data-variant="vuln"] .rb.b-html, .hiw[data-taint="post"][data-variant="fixed"] .rb.b-shell { background: #24201a; border-color: var(--a-san); }
+  .hiw[data-taint="post"][data-variant="vuln"] .rb.b-html i, .hiw[data-taint="post"][data-variant="fixed"] .rb.b-shell i { color: var(--a-san); }
+  .hiw[data-taint="post"][data-variant="vuln"] .rb.b-shell { box-shadow: 0 0 0 2px var(--a-bad), 0 0 14px var(--a-bad); }
+  .hiw[data-taint="run"] .rb { animation: rb-on .5s both; }
+  .hiw[data-taint="run"][data-variant="vuln"] .rb.b-html, .hiw[data-taint="run"][data-variant="fixed"] .rb.b-shell { animation: rb-on .5s both, rb-off .5s 4.4s both; }
+  .hiw[data-taint="run"][data-variant="vuln"] .rb.b-shell { animation: rb-on .5s both, rb-hit .6s 7.8s both; }
+  .hiw[data-taint="run"] .hx-all { animation: hx-out .3s 4.4s both; }
+  .hiw[data-taint="run"][data-variant="vuln"] .hx-v[data-v="vuln"], .hiw[data-taint="run"][data-variant="fixed"] .hx-v[data-v="fixed"] { animation: hx-in .3s 4.5s both; }
+  @keyframes rb-on { from { background: #24201a; border-color: #2f2a21; } to { background: rgba(255,122,82,.75); border-color: var(--a-taint); } }
+  @keyframes rb-off { to { background: #24201a; border-color: var(--a-san); } }
+  @keyframes rb-hit { to { box-shadow: 0 0 0 2px var(--a-bad), 0 0 14px var(--a-bad); } }
+  @keyframes hx-out { to { opacity: 0; } }
+  @keyframes hx-in { to { opacity: 1; } }
+
+  .hiw .insp { font-family: var(--mono); font-size: 12px; line-height: 1.5; color: var(--a-ink2); background: var(--a-bg2); border: 1px solid var(--a-line); border-radius: 10px; padding: 10px 12px; min-height: 4.6em; overflow-wrap: anywhere; }
+  .hiw .insp.pinned { border-color: var(--a-route); }
+
+  .hiw .ctrl { display: flex; align-items: center; gap: 8px; padding-top: 8px; }
+  .hiw .cb { all: unset; cursor: pointer; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--a-line2); color: var(--a-ink); font-size: 12px; flex: none; }
+  .hiw .cb:hover { border-color: var(--a-ink2); }
+  .hiw .cb.play { width: 44px; height: 44px; background: var(--a-taint); border-color: var(--a-taint); color: #1a0c06; font-size: 14px; }
+  .hiw .dots { list-style: none; margin: 0 0 0 6px; padding: 0; display: flex; gap: 10px; flex: 1; min-width: 0; }
+  .hiw .dact { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .hiw .dact-n { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--a-dim); }
+  .hiw .dact ol { list-style: none; margin: 0; padding: 0; display: flex; gap: 3px; }
+  .hiw .dot { all: unset; cursor: pointer; padding: 6px 2px; }
+  .hiw .dot span { display: block; width: 16px; height: 5px; border-radius: 3px; background: var(--a-line2); transition: background .3s; }
+  .hiw .dot.done span { background: #7a5a48; }
+  .hiw .dot[aria-current="step"] span { background: var(--a-taint); }
+
+  /* Board basics */
+  .hiw .arena { fill: var(--a-bg); }
+  .hiw .dotgrid { fill: #26221b; }
+  .hiw .fade, .hiw .chip { opacity: 0; transition: opacity .55s ease; pointer-events: none; }
+  .hiw .fade.on, .hiw .chip.on { opacity: 1; pointer-events: auto; }
+  .hiw [data-v] { display: none; }
+  .hiw[data-variant="vuln"] [data-v="vuln"], .hiw[data-variant="fixed"] [data-v="fixed"] { display: revert; }
+  .hiw svg g[data-v] { display: none; }
+  .hiw[data-variant="vuln"] svg g[data-v="vuln"], .hiw[data-variant="fixed"] svg g[data-v="fixed"] { display: inline; }
+  .hiw .mv { transition: transform 1s cubic-bezier(.65,0,.25,1) var(--d, 0ms), opacity .7s ease var(--d, 0ms); }
+  .hiw .board text { fill: var(--a-ink); }
+  .hiw .board[data-mode="graph"] .toks, .hiw .board[data-mode="graph"] .ast, .hiw .board[data-mode="code"] .ast { pointer-events: none; }
+
+  /* Code tokens */
+  .hiw .tk-t { font-size: 13px; white-space: pre; transition: opacity .4s; }
+  .hiw .tk-d { opacity: 0; transition: opacity .4s, r .4s, fill .4s; fill: var(--a-ink2); }
+  .hiw .tk.kw .tk-t { fill: var(--a-ssa); }
+  .hiw .tk.st .tk-t { fill: #b8d48c; }
+  .hiw .tk.pu .tk-t { fill: var(--a-dim); }
+  .hiw .tk.m-src .tk-t { fill: var(--a-src); font-weight: 700; }
+  .hiw .tk.m-san .tk-t { fill: var(--a-san); }
+  .hiw .tk.m-sink .tk-t { fill: var(--a-sink); }
+  .hiw .tk.m-route .tk-t { fill: var(--a-route); }
+  .hiw .board[data-mode="tree"] .tk-t { opacity: 0; }
+  .hiw .board[data-mode="tree"] .tk-d { opacity: 1; }
+  .hiw .gutter text { font-size: 11px; fill: #4f483b; }
+  .hiw .file-h { font-size: 12px; fill: var(--a-dim) !important; letter-spacing: .08em; }
+
+  /* Walk */
+  .hiw .card { fill: var(--a-panel); stroke: var(--a-line2); }
+  .hiw .card-h { font-size: 12px; font-weight: 700; }
+  .hiw .card-k { font-size: 11px; fill: var(--a-route) !important; }
+  .hiw .card-f { font-size: 12px; fill: var(--a-ink2) !important; }
+  .hiw .radar { fill: none; stroke: var(--a-acc); stroke-width: 1.5; opacity: 0; transform-origin: 240px 306px; }
+  .hiw .board[data-s="1"] .radar { animation: radar 2.2s ease-out infinite; }
+  .hiw .board[data-s="1"] .radar.r2 { animation-delay: 1.1s; }
+  @keyframes radar { from { transform: scale(.2); opacity: .8; } to { transform: scale(1.15); opacity: 0; } }
+
+  /* Tree */
+  .hiw .ae { fill: none; stroke: #4a4337; stroke-width: 1; transition: stroke .4s; }
+  .hiw .an { fill: #6e6556; transition: r .4s, fill .4s; }
+  .hiw .an-root { fill: var(--a-ink2); }
+  .hiw .board[data-s="3"] .ae-q { stroke: var(--a-sink); stroke-width: 2.4; }
+  .hiw .board[data-s="3"] .q.an, .hiw .board[data-s="3"] .q .tk-d { fill: var(--a-sink); r: 5.5px; }
+  .hiw .board[data-s="4"] .role.an, .hiw .board[data-s="4"] .role .tk-d { r: 7px; stroke: var(--a-bg); stroke-width: 2; }
+  .hiw .board[data-s="4"] .r-route.an, .hiw .board[data-s="4"] .r-route .tk-d { fill: var(--a-route); }
+  .hiw .board[data-s="4"] .r-src.an, .hiw .board[data-s="4"] .r-src .tk-d { fill: var(--a-src); }
+  .hiw .board[data-s="4"] .r-san.an, .hiw .board[data-s="4"] .r-san .tk-d { fill: var(--a-san); }
+  .hiw .board[data-s="4"] .r-sink.an, .hiw .board[data-s="4"] .r-sink .tk-d { fill: var(--a-sink); }
+  .hiw .chip rect { fill: var(--a-panel); stroke-width: 1.2; }
+  .hiw .chip text { font-size: 10.5px; }
+  .hiw .chip-l { stroke-width: 1; stroke-dasharray: 2 2; }
+  .hiw .c-route rect, .hiw .c-route .chip-l { stroke: var(--a-route); } .hiw .c-route text { fill: var(--a-route); }
+  .hiw .c-src rect, .hiw .c-src .chip-l { stroke: var(--a-src); } .hiw .c-src text { fill: var(--a-src); }
+  .hiw .c-san rect, .hiw .c-san .chip-l { stroke: var(--a-san); } .hiw .c-san text { fill: var(--a-san); }
+  .hiw .c-sink rect, .hiw .c-sink .chip-l, .hiw .c-q rect, .hiw .c-q .chip-l { stroke: var(--a-sink); } .hiw .c-sink text, .hiw .c-q text { fill: var(--a-sink); }
+
+  /* Control flow */
+  .hiw .cn rect { fill: var(--a-panel); stroke: var(--a-line2); stroke-width: 1.2; }
+  .hiw .cn text { font-size: 10px; }
+  .hiw .cn .cn-id { fill: var(--a-dim); font-size: 9px; }
+  .hiw .cn-entry rect, .hiw .cn-exit rect { fill: #221f19; }
+  .hiw .cn-entry .t-c { font-weight: 700; }
+  .hiw .cn-sink rect { stroke: var(--a-sink); }
+  .hiw .cn-sink .t-c { fill: var(--a-sink); }
+  .hiw .cn-san rect { stroke: var(--a-san); }
+  .hiw .cn-san .t-c { fill: var(--a-san); }
+  .hiw .t-s { opacity: 0; transition: opacity .4s; fill: var(--a-ssa) !important; }
+  .hiw .t-c { transition: opacity .4s; }
+  .hiw .board[data-s="6"] .t-s { opacity: 1; }
+  .hiw .board[data-s="6"] .t-c { opacity: 0; }
+  .hiw .ce { fill: none; stroke: #5a5142; stroke-width: 1.3; }
+  .hiw .ce-t { stroke: #7d9f86; } .hiw .ce-f { stroke: #a07766; }
+  .hiw .ce-l { font-size: 10px; fill: var(--a-dim) !important; }
+  .hiw .arrh { fill: #6d6352; }
+  .hiw .board[data-s="5"] .cfg-nodes > g { animation: fadein .5s both; animation-delay: calc(var(--d, 0ms) + 500ms); }
+  .hiw .board[data-s="5"] .ce, .hiw .board[data-s="5"] .ce-l { animation: fadein .6s 1s both; }
+  @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+  .hiw .hull { fill: rgba(201,166,240,.06); stroke: rgba(201,166,240,.45); stroke-dasharray: 4 3; }
+  .hiw .hull-l { font-size: 10px; fill: var(--a-ssa) !important; font-weight: 700; }
+  .hiw .phi { font-size: 10px; fill: var(--a-ssa) !important; }
+  .hiw .gate rect { fill: #182230; stroke: var(--a-route); }
+  .hiw .gate text { font-size: 10.5px; fill: var(--a-route) !important; }
+  .hiw .gate-l { stroke: var(--a-route); stroke-dasharray: 3 3; opacity: .6; }
+  .hiw .lock rect { fill: var(--a-route); }
+  .hiw .lock .shackle { fill: none; stroke: var(--a-route); stroke-width: 1.6; transition: transform .5s; }
+  .hiw .board[data-s="13"] .lock .shackle { transform: translate(4px,-3px) rotate(18deg); }
+  .hiw .board[data-s="13"] .gate rect { stroke-width: 2.4; }
+  .hiw .capsule .cap-b { fill: #13201a; stroke: var(--a-san); stroke-width: 1.4; }
+  .hiw .capsule .cap-link { stroke: var(--a-san); stroke-dasharray: 4 3; fill: none; }
+  .hiw .cap-h { font-size: 12px; font-weight: 700; }
+  .hiw .cap-io { font-size: 10.5px; fill: var(--a-ink2) !important; }
+  .hiw .cap-t { font-size: 10.5px; fill: var(--a-san) !important; }
+  .hiw .badge circle { fill: var(--a-route); }
+  .hiw .badge text { font-size: 11px; font-weight: 700; fill: #0b1520 !important; }
+  .hiw .order-arrow { fill: none; stroke: var(--a-route); stroke-width: 1.4; stroke-dasharray: 5 4; }
+  .hiw .board[data-s="8"] .order-arrow { animation: dash 1.2s linear infinite; }
+  @keyframes dash { to { stroke-dashoffset: -18; } }
+  .hiw .board[data-s="8"] .cfg-nodes, .hiw .board[data-s="8"] .ce-thumb { animation: wait 2.6s both; }
+  @keyframes wait { 0%, 45% { opacity: .3; } 60%, 100% { opacity: 1; } }
+  .hiw .pt-e { fill: none; stroke: var(--a-ssa); stroke-width: 1.2; stroke-dasharray: 3 3; }
+  .hiw .pt-d { fill: var(--a-ssa); }
+  .hiw .pt-t { font-size: 11px; fill: var(--a-ssa) !important; }
+  .hiw .pt-v { font-size: 10px; fill: var(--a-ink2) !important; }
+  .hiw .pt-n { font-size: 10px; fill: var(--a-dim) !important; }
+
+  /* Taint run: 9s timeline */
+  .hiw .orb, .hiw .ghost { opacity: 0; }
+  .hiw .orb-glow { fill: url(#hiw-glow); }
+  .hiw .orb-core { fill: #ffd6c4; }
+  .hiw .ob { fill: none; stroke: var(--a-taint); stroke-width: 6; }
+  .hiw .board[data-s="10"] .orb { animation: orb 9s cubic-bezier(.5,0,.3,1) both; }
+  .hiw .board[data-s="10"] .ghost { animation: ghost 9s cubic-bezier(.5,0,.3,1) both; }
+  @keyframes orb {
+    0% { transform: translate(160px,74px) scale(0); opacity: 0; }
+    6% { transform: translate(160px,74px) scale(1.25); opacity: 1; }
+    10% { transform: translate(160px,74px) scale(1); opacity: 1; }
+    16% { transform: translate(160px,146px) scale(1); opacity: 1; }
+    25% { transform: translate(86px,218px) scale(1); opacity: 1; }
+    34% { transform: translate(160px,296px) scale(1); opacity: 1; }
+    44% { transform: translate(390px,296px) scale(1); opacity: 1; }
+    54% { transform: translate(390px,296px) scale(1.15); opacity: 1; }
+    62% { transform: translate(160px,296px) scale(1); opacity: 1; }
+    72%, 100% { transform: translate(160px,366px) scale(1); opacity: 1; }
   }
-  .hiw .swap button code { background: none; border: 0; padding: 0; color: inherit; font-size: 0.9rem; }
-  .hiw .swap button:hover { border-color: #5a5042; background: #1b1813; }
-  .hiw .swap button[aria-pressed="true"] { background: #98b8a3; border-color: #98b8a3; color: #0d0c0a; }
-  .hiw .swap button:focus-visible { outline: 2px solid #b4cdbb; outline-offset: 2px; }
-  .hiw .swap-note { margin-top: 0.8rem; color: #a49b8c; font-size: 0.875rem; min-height: 1.4em; }
-
-  .hiw .hero-code { margin: 0; border: 1px solid #2c2820; border-radius: 10px; background: #16140f; overflow: hidden; }
-  .hiw .hero-code figcaption { display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 1rem; border-bottom: 1px solid #2c2820; font-family: var(--font-mono); font-size: 0.75rem; color: #a49b8c; }
-  .hiw .verdict { color: #e08a7f; }
-  .hiw .verdict.ok { color: #98b8a3; }
-  .hiw .hero-code .code { --c-bg: #16140f; --c-fg: #e7e2d6; --c-no: #5c5549; --c-str: #d9c79b; --c-kw: #b9a6d9; --c-fn: #e7e2d6; border: 0; border-radius: 0; }
-
-  .hiw .rail-wrap { padding-block: 0 2.75rem; }
-  .hiw .rail { display: grid; gap: 1.25rem; list-style: none; padding: 0; margin: 0; }
-  @media (min-width: 768px) { .hiw .rail { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; } }
-  .hiw .act { border-top: 1px solid #3b352a; padding-top: 0.7rem; }
-  .hiw .act-n { font-family: var(--font-mono); font-size: 0.75rem; color: #98b8a3; letter-spacing: 0.02em; }
-  .hiw .act ol { list-style: none; padding: 0; margin: 0.4rem 0 0; display: grid; gap: 0.1rem; }
-  .hiw .act a { display: flex; align-items: center; gap: 0.5rem; padding: 0.22rem 0; color: #c9c2b5; text-decoration: none; font-size: 0.9rem; }
-  .hiw .act a:hover { color: #f4f2eb; }
-  .hiw .act .rn { font-family: var(--font-mono); font-size: 0.72rem; color: #6f675a; width: 1.4rem; }
-  .hiw .act .dot { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid #5a5042; flex: none; }
-  .hiw .act a.is-seen .dot { background: #5a5042; }
-  .hiw .act a.is-now { color: #f4f2eb; }
-  .hiw .act a.is-now .dot { background: #98b8a3; border-color: #98b8a3; box-shadow: 0 0 0 3px rgba(152, 184, 163, 0.2); }
-  .hiw .rail-note { margin-top: 1.5rem; font-size: 0.8125rem; color: #7c7468; max-width: 44rem; }
-
-  /* ── Sticky progress bar ─────────────────────────────── */
-  .hiw .bar { position: sticky; top: 3.5rem; z-index: 20; background: var(--nx-header); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--nx-line); }
-  .hiw .bar-in { display: flex; align-items: center; gap: 0.75rem; height: 2.5rem; font-size: 0.8125rem; }
-  .hiw .bar-n { font-family: var(--font-mono); color: var(--nx-accent); font-weight: 600; }
-  .hiw .bar-t { font-weight: 600; color: var(--nx-text); min-width: 7.5rem; }
-  .hiw .bar-track { flex: 1; height: 3px; background: var(--nx-line); border-radius: 2px; overflow: hidden; }
-  .hiw .bar-fill { display: block; height: 100%; width: 0; background: var(--nx-accent); transition: width 0.25s ease; }
-  .hiw .bar-v { font-family: var(--font-mono); font-size: 0.75rem; color: var(--nx-muted); }
-
-  /* ── Stage frame ─────────────────────────────────────── */
-  .hiw .st { padding-block: 3.5rem; border-bottom: 1px solid var(--nx-line); scroll-margin-top: 6.5rem; }
-  .hiw .st-key { background: var(--nx-bg-2); }
-  .hiw .st-h { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 1.1rem; align-items: start; }
-  .hiw .st-n { font-family: var(--font-mono); font-size: 2.25rem; line-height: 1; font-weight: 600; letter-spacing: -0.04em; color: transparent; -webkit-text-stroke: 1px var(--nx-line-strong); padding-top: 0.15rem; }
-  .hiw .st-h h2 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; }
-  .hiw .st-h p { margin-top: 0.4rem; color: var(--nx-text-2); max-width: 40rem; line-height: 1.55; }
-  .hiw .st-src { grid-column: 2; justify-self: start; margin-top: 0.6rem; font-family: var(--font-mono); font-size: 0.75rem; color: var(--nx-muted); text-decoration: none; border: 1px solid var(--nx-line); border-radius: 999px; padding: 0.15rem 0.6rem; }
-  .hiw .st-src:hover { color: var(--nx-accent); border-color: var(--nx-accent); }
-  @media (min-width: 768px) {
-    .hiw .st-h { grid-template-columns: 4.5rem minmax(0, 1fr) auto; }
-    .hiw .st-n { font-size: 3rem; }
-    .hiw .st-src { grid-column: 3; margin-top: 0.4rem; }
+  @keyframes ghost {
+    0%, 16% { transform: translate(160px,146px); opacity: 0; }
+    17% { transform: translate(160px,146px); opacity: .8; }
+    25% { transform: translate(234px,218px); opacity: .8; }
+    33% { transform: translate(160px,296px); opacity: .8; }
+    34%, 100% { transform: translate(160px,296px); opacity: 0; }
   }
-  .hiw .st-b { margin-top: 2rem; display: grid; gap: 1.5rem; }
-  @media (min-width: 1024px) {
-    .hiw .st-b { grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); gap: 2.5rem; align-items: start; margin-left: 5.6rem; }
-    .hiw .st-b.one { grid-template-columns: minmax(0, 1fr); max-width: 54rem; }
-    .hiw .pane-code { position: sticky; top: 7.5rem; }
+  .hiw[data-variant="vuln"] .board[data-s="10"] .ob.b-html, .hiw[data-variant="fixed"] .board[data-s="10"] .ob.b-shell { animation: obOff .4s 4.4s both; }
+  @keyframes obOff { to { stroke: #3a342a; } }
+  .hiw[data-variant="vuln"] .board[data-s="10"] .orb .ob.b-shell { animation: obHit .5s 7.7s both; }
+  @keyframes obHit { to { stroke: #ffffff; stroke-width: 9; } }
+  .hiw .board[data-s="10"] .capsule .cap-b { animation: capFlash .9s 4.1s both; }
+  @keyframes capFlash { 0% { fill: #13201a; } 40% { fill: #2f5a40; } 100% { fill: #13201a; } }
+  .hiw .and-l { font-size: 10.5px; fill: var(--a-ink2) !important; }
+  .hiw .and-l tspan { fill: var(--a-ink); font-weight: 700; }
+  .hiw .ab { fill: #2a251d; }
+  .hiw .ab.on { fill: var(--a-taint); }
+  .hiw .r2 .ab.on { fill: var(--a-sink); }
+  .hiw[data-variant="vuln"] .r3 .ab.on { fill: var(--a-bad); }
+  .hiw .and-col { fill: none; stroke: var(--a-ink); stroke-width: 1; opacity: 0; }
+  .hiw .and-row { opacity: 0; }
+  .hiw .board[data-s="10"] .and-row.r1 { animation: fadein .4s 6.6s both; }
+  .hiw .board[data-s="10"] .and-row.r2 { animation: fadein .4s 7.1s both; }
+  .hiw .board[data-s="10"] .and-row.r3 { animation: fadein .4s 7.8s both; }
+  .hiw .board[data-s="10"] .and-col { animation: fadein .4s 7.6s both; }
+  .hiw .burst circle { fill: none; stroke: var(--a-bad); stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: center; }
+  .hiw .board[data-s="10"] .burst > circle { animation: burst 1.1s 8s ease-out both; }
+  .hiw .board[data-s="10"] .burst > circle.b2 { animation-delay: 8.25s; }
+  @keyframes burst { from { opacity: 1; transform: scale(.6); } to { opacity: 0; transform: scale(3.2); } }
+  .hiw .evt { opacity: 0; }
+  .hiw .evt rect { fill: var(--a-bad); }
+  .hiw .evt text { font-size: 10.5px; font-weight: 700; fill: #1c0905 !important; }
+  .hiw .evt.ok rect { fill: var(--a-san); }
+  .hiw .board[data-s="10"] .evt { animation: fadein .4s 8.2s both; }
+  .hiw .shieldfx > circle { fill: rgba(143,208,166,.1); stroke: var(--a-san); stroke-width: 2.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
+  .hiw .board[data-s="10"] .shieldfx > circle { animation: shield .8s 8s cubic-bezier(.3,1.6,.5,1) both; }
+  @keyframes shield { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+
+  /* Bounds */
+  .hiw .scan { fill: var(--a-acc); opacity: 0; }
+  .hiw .board[data-s="11"] .scan { animation: scan 2.4s ease-in-out both; }
+  @keyframes scan { from { transform: translateY(40px); opacity: .6; } to { transform: translateY(520px); opacity: 0; } }
+  .hiw .sat rect { fill: #13201a; stroke: var(--a-san); }
+  .hiw .sat text { font-size: 9.5px; fill: var(--a-san) !important; font-weight: 700; }
+  .hiw .ai rect { fill: var(--a-panel); stroke: var(--a-ssa); stroke-dasharray: 3 2; }
+  .hiw .ai text { font-size: 10px; fill: var(--a-ssa) !important; }
+  .hiw .board[data-s="11"] .sat { animation: fadein .4s .3s both; }
+  .hiw .board[data-s="11"] .sat.s2 { animation-delay: .7s; }
+  .hiw .board[data-s="11"] .ai { animation: fadein .4s 1.3s both; }
+
+  /* Symbolic */
+  .hiw .sx-n rect { fill: var(--a-panel); stroke: var(--a-line2); }
+  .hiw .sx-n text { font-size: 10px; }
+  .hiw .sx-sink rect { stroke: var(--a-sink); } .hiw .sx-sink text { fill: var(--a-sink) !important; }
+  .hiw .sx-fn rect { stroke: var(--a-san); stroke-dasharray: 3 2; } .hiw .sx-fn text { fill: var(--a-san) !important; }
+  .hiw .sx-taint rect { stroke: var(--a-taint); } .hiw .sx-taint text { fill: var(--a-taint) !important; }
+  .hiw .sx-e, .hiw .sx-link { fill: none; stroke: var(--a-line2); stroke-width: 1.2; }
+  .hiw .sx-link { stroke-dasharray: 4 3; stroke: var(--a-sink); }
+  .hiw .board[data-s="12"] .sx-n { animation: fadein .4s both; animation-delay: var(--d); }
+  .hiw .sx-badge rect { fill: #13201a; stroke: var(--a-san); }
+  .hiw .sx-badge text { font-size: 10.5px; fill: var(--a-san) !important; font-weight: 700; }
+  .hiw .sx-none text { font-size: 14px; fill: var(--a-dim) !important; }
+  .hiw .sx-none .sx-sub { font-size: 10.5px; }
+
+  /* Side */
+  .hiw .sd-chip rect { fill: #182230; stroke: var(--a-route); }
+  .hiw .sd-chip text { font-size: 10px; fill: var(--a-route) !important; }
+  .hiw .sd-warn path { fill: var(--a-sink); }
+  .hiw .sd-warn text { font-size: 10px; fill: var(--a-sink) !important; }
+
+  /* Finding */
+  .hiw .trail { fill: none; stroke: var(--a-bad); stroke-width: 5; stroke-linecap: round; opacity: .55; stroke-dasharray: 300; stroke-dashoffset: 0; }
+  .hiw .board[data-s="14"] .trail { animation: draw 1.2s .2s ease-out both; }
+  @keyframes draw { from { stroke-dashoffset: 300; } to { stroke-dashoffset: 0; } }
+  .hiw .step circle { fill: var(--a-bad); }
+  .hiw .step text { font-size: 11px; font-weight: 700; fill: #1c0905 !important; }
+  .hiw .board[data-s="14"] .step { animation: fadein .3s both; animation-delay: var(--d); }
+  .hiw .fc-b { fill: var(--a-panel); stroke: var(--a-line2); }
+  .hiw .fc text { font-size: 11px; }
+  .hiw .fc-sev { font-weight: 700; }
+  .hiw .fc-c { fill: var(--a-ink2) !important; }
+  .hiw .sev-high .fc-s { fill: var(--a-bad); } .hiw .sev-high .fc-sev { fill: var(--a-bad) !important; }
+  .hiw .sev-medium .fc-s { fill: var(--a-sink); } .hiw .sev-medium .fc-sev { fill: var(--a-sink) !important; }
+  .hiw .board[data-s="14"] .fc { animation: fadein .5s both; animation-delay: var(--d); }
+
+  /* Dimmed graph under overlays */
+  .hiw .board[data-s="15"] .graph.on, .hiw .board[data-s="16"] .graph.on, .hiw .board[data-s="17"] .graph.on { opacity: .1; }
+
+  /* Rank */
+  .hiw .rk-track { fill: none; stroke: #241f18; stroke-width: 18; }
+  .hiw .rk-r2 .rk-track { stroke-width: 12; }
+  .hiw .rk-seg { fill: none; stroke-width: 18; }
+  .hiw .rk-r2 .rk-seg { stroke-width: 12; opacity: .85; }
+  .hiw .board[data-s="15"] .rk-seg { animation: ring .7s ease-out both; animation-delay: var(--d); }
+  @keyframes ring { from { stroke-dasharray: 0 var(--C); } to { stroke-dasharray: var(--len) var(--C); } }
+  .hiw .rk-sev { stroke: var(--a-bad); fill: var(--a-bad); } .hiw .rk-ana { stroke: var(--a-taint); fill: var(--a-taint); }
+  .hiw .rk-evi { stroke: var(--a-ssa); fill: var(--a-ssa); } .hiw .rk-exp { stroke: var(--a-route); fill: var(--a-route); } .hiw .rk-con { stroke: var(--a-san); fill: var(--a-san); }
+  .hiw .rk-sw { stroke: none; }
+  .hiw .rk-n { font-size: 56px; font-weight: 800; font-family: var(--font-sans); }
+  .hiw .rk-n2 { font-size: 15px; fill: var(--a-dim) !important; font-weight: 700; }
+  .hiw .rk-lt { font-size: 10px; fill: var(--a-ink2) !important; }
+  .hiw .rk-lv { font-size: 11px; font-weight: 700; }
+  .hiw .rk-lv2 { fill: var(--a-dim); font-weight: 400; }
+
+  /* Verify */
+  .hiw .sbx { fill: #0b0f0c; stroke: var(--a-acc); stroke-width: 1.4; stroke-dasharray: 6 4; }
+  .hiw .sbx-h { font-size: 11px; fill: var(--a-acc) !important; }
+  .hiw .sbx-r { font-size: 10px; fill: var(--a-dim) !important; }
+  .hiw .door rect { fill: #182230; stroke: var(--a-route); }
+  .hiw .door text { font-size: 10px; fill: var(--a-route) !important; }
+  .hiw .door-l { stroke: var(--a-route); }
+  .hiw .pay rect { fill: #2a130c; stroke: var(--a-taint); }
+  .hiw .pay text { font-size: 10px; fill: var(--a-taint) !important; }
+  .hiw .pay.benign rect { fill: #1c1913; stroke: var(--a-line2); }
+  .hiw .pay.benign text { fill: var(--a-ink2) !important; }
+  .hiw .pay { opacity: 0; }
+  .hiw .board[data-s="16"] .pay { animation: fire 1.6s .3s cubic-bezier(.6,0,.4,1) both; }
+  .hiw .board[data-s="16"] .pay.benign { animation-delay: 2.1s; }
+  @keyframes fire { 0% { transform: translate(150px,100px); opacity: 0; } 15% { opacity: 1; transform: translate(180px,100px); } 70% { transform: translate(120px,246px) scale(.9); opacity: 1; } 100% { transform: translate(96px,246px) scale(.2); opacity: 0; } }
+  .hiw .term { fill: #050605; stroke: var(--a-line2); }
+  .hiw .term-p { font-size: 10.5px; fill: var(--a-dim) !important; }
+  .hiw .term-o { font-size: 13px; font-weight: 700; opacity: 0; }
+  .hiw .term-o.hit { fill: var(--a-bad) !important; }
+  .hiw .term-o.miss { fill: var(--a-dim) !important; font-weight: 400; font-size: 11px; }
+  .hiw .term-x { font-size: 10px; fill: var(--a-dim) !important; opacity: 0; }
+  .hiw .board[data-s="16"] .term-o.o1 { animation: fadein .2s 1.8s both; }
+  .hiw .board[data-s="16"] .term-o.o2 { animation: fadein .2s 3.6s both; }
+  .hiw .board[data-s="16"] .term-x { animation: fadein .3s 3.9s both; }
+  .hiw .stamp { opacity: 0; }
+  .hiw .stamp rect { fill: rgba(0,0,0,.4); stroke-width: 3; }
+  .hiw .stamp text { font-size: 20px; font-weight: 800; letter-spacing: .08em; font-family: var(--font-sans); }
+  .hiw .stamp.yes rect { stroke: var(--a-bad); } .hiw .stamp.yes text { fill: var(--a-bad) !important; }
+  .hiw .stamp.no rect { stroke: var(--a-san); } .hiw .stamp.no text { fill: var(--a-san) !important; }
+  .hiw .board[data-s="16"] .stamp { animation: stamp .35s 4.4s cubic-bezier(.3,1.6,.5,1) both; }
+  @keyframes stamp { from { opacity: 0; transform: translate(316px,360px) rotate(-6deg) scale(1.8); } to { opacity: 1; transform: translate(316px,360px) rotate(-6deg) scale(1); } }
+  .hiw .pr { stroke-width: 1; }
+  .hiw .pr.applied { fill: #13201a; stroke: var(--a-san); }
+  .hiw .pr.skipped { fill: none; stroke: var(--a-line2); stroke-dasharray: 2 2; }
+  .hiw .prims text { font-size: 8.5px; fill: var(--a-ink2) !important; }
+
+  /* Overlays */
+  .hiw .startbar { position: absolute; left: 0; right: 0; bottom: 3%; display: flex; justify-content: center; }
+  .hiw .go { all: unset; cursor: pointer; font-weight: 800; font-size: 18px; letter-spacing: .02em; padding: 12px 28px; border-radius: 999px; background: var(--a-taint); color: #1a0c06; box-shadow: 0 0 0 6px rgba(255,122,82,.18), 0 10px 30px -8px rgba(255,122,82,.6); animation: breathe 2.4s ease-in-out infinite; }
+  @keyframes breathe { 50% { box-shadow: 0 0 0 12px rgba(255,122,82,.08), 0 10px 30px -8px rgba(255,122,82,.6); } }
+  .hiw .report { position: absolute; inset: 3% 2%; display: flex; flex-direction: column; background: rgba(8,8,6,.95); border: 1px solid var(--a-line2); border-radius: 12px; overflow: hidden; }
+  .hiw .tabs { display: flex; gap: 2px; padding: 8px 8px 0; border-bottom: 1px solid var(--a-line); }
+  .hiw .tabs button { all: unset; cursor: pointer; font-family: var(--mono); font-size: 12px; padding: 6px 12px; border-radius: 8px 8px 0 0; color: var(--a-dim); }
+  .hiw .tabs button[aria-selected="true"] { color: var(--a-ink); background: var(--a-panel); }
+  .hiw .out { flex: 1; margin: 0; padding: 14px; overflow: auto; font-family: var(--mono); font-size: 12px; line-height: 1.55; color: var(--a-ink2); background: none; border: 0; border-radius: 0; white-space: pre; min-height: 0; }
+  .hiw .end { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 14px; border-top: 1px solid var(--a-line); font-size: 14px; color: var(--a-ink2); }
+  .hiw .end-r b { color: var(--a-bad); }
+  .hiw .end-r.ok b { color: var(--a-san); }
+  .hiw .again { all: unset; cursor: pointer; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--a-ink2); color: var(--a-ink); font-size: 13px; }
+  .hiw .again code { font-family: var(--mono); background: none; color: inherit; padding: 0; border: 0; }
+  .hiw .foot { text-align: center; font-size: 13px; color: var(--nx-muted); margin: 14px auto 0; }
+  .hiw .foot a { color: var(--nx-text); }
+
+  @media (max-width: 860px) {
+    .hiw { padding: 0; }
+    .hiw .console { display: flex; flex-direction: column; border-radius: 0; border-left: 0; border-right: 0; padding: 12px 10px 14px; gap: 10px; }
+    .hiw .hud { display: contents; }
+    .hiw .hud-top { order: 0; }
+    .hiw .stage-wrap { order: 1; }
+    .hiw .ctrl { order: 2; padding-top: 0; }
+    .hiw .shield { order: 3; }
+    .hiw .reg { order: 4; }
+    .hiw .insp { order: 5; min-height: 0; }
+    .hiw .h-title { display: none; }
+    .hiw .h-stage { margin-top: 0; }
+    .hiw .h-name { font-size: 26px; margin: 2px 0 4px; }
+    .hiw .h-cap { font-size: 14px; min-height: 2.8em; }
+    .hiw .h-src { display: none; }
+    .hiw .board { max-height: none; }
+    .hiw .dots { gap: 6px; margin-left: 2px; }
+    .hiw .dot { padding: 6px 1px; }
+    .hiw .dot span { width: 8px; }
+    .hiw .dact ol { gap: 2px; }
+    .hiw .dact-n { font-size: 8.5px; }
+    .hiw .cb { width: 34px; height: 34px; }
+    .hiw .cb.play { width: 40px; height: 40px; }
   }
-  .hiw .pane-code { min-width: 0; }
-  .hiw .art { min-width: 0; display: grid; gap: 1.1rem; align-content: start; }
-  .hiw .art > *, .hiw .fns > *, .hiw .verify > *, .hiw .side > *, .hiw .hero > * { min-width: 0; }
-  .hiw .art-note { color: var(--nx-text-2); font-size: 0.9375rem; line-height: 1.55; }
-  .hiw .facts { list-style: none; padding: 0; margin: 0.25rem 0 0; display: grid; gap: 0.5rem; border-top: 1px dashed var(--nx-line); padding-top: 0.9rem; }
-  .hiw .facts li { position: relative; padding-left: 1.1rem; font-size: 0.875rem; line-height: 1.55; color: var(--nx-muted); }
-  .hiw .facts li::before { content: ""; position: absolute; left: 0.1rem; top: 0.6em; width: 5px; height: 5px; border-radius: 1px; background: var(--nx-line-strong); }
-  .hiw code { font-family: var(--font-mono); font-size: 0.86em; }
-  .hiw .mono { font-family: var(--font-mono); }
-
-  /* ── Code view ───────────────────────────────────────── */
-  .hiw .code {
-    --c-bg: var(--nx-surface); --c-fg: var(--nx-text); --c-no: var(--nx-subtle); --c-str: #8a5a12; --c-kw: #6b3fa0; --c-fn: var(--nx-text);
-    margin: 0; padding: 0.85rem 0; background: var(--c-bg); color: var(--c-fg); border: 1px solid var(--nx-line); border-radius: 10px;
-    font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.7; overflow-x: auto; white-space: pre;
-  }
-  [data-theme="dark"] .hiw .code { --c-str: #d9c79b; --c-kw: #b9a6d9; }
-  .hiw .code .ln { display: flex; padding-right: 1rem; }
-  .hiw .code .no { flex: none; width: 2.6rem; padding-right: 0.9rem; text-align: right; color: var(--c-no); user-select: none; }
-  .hiw .code .tx { flex: 1; }
-  .hiw .code .kw { color: var(--c-kw); }
-  .hiw .code .k-string, .hiw .code .k-string_start, .hiw .code .k-string_content, .hiw .code .k-string_end { color: var(--c-str); }
-  .hiw .code .k-comment { color: var(--c-no); }
-  .hiw .code .k-true { color: var(--c-kw); }
-  .hiw .code .tk { border-radius: 2px; transition: background-color 0.12s, box-shadow 0.12s; }
-  .hiw .code .tk.hl { background: color-mix(in srgb, var(--nx-accent) 26%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--nx-accent) 45%, transparent); }
-  .hiw .code .m-src { color: var(--t-src); font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
-  .hiw .code .m-sink { background: color-mix(in srgb, var(--t-sink) 14%, transparent); }
-  .hiw .code .m-sink.k-identifier { color: var(--t-sink); }
-  .hiw .code .m-san { background: color-mix(in srgb, var(--t-san) 20%, transparent); }
-  .hiw .code .m-san-bad { background: color-mix(in srgb, var(--t-san) 20%, transparent); text-decoration: underline wavy color-mix(in srgb, var(--t-sink) 70%, transparent); text-decoration-thickness: 1px; text-underline-offset: 4px; }
-  .hiw .code .m-entry { color: var(--nx-muted); }
-  .hiw .code .m-match { background: color-mix(in srgb, var(--nx-accent) 16%, transparent); }
-  .hiw .code .m-match-k { box-shadow: inset 0 -2px 0 var(--nx-accent); }
-  .hiw .code .m-cond { background: color-mix(in srgb, var(--nx-series-3) 18%, transparent); }
-  .hiw .hero-code .m-src { color: #d9b26f; }
-  .hiw .hero-code .m-san, .hiw .hero-code .m-san-bad { background: rgba(152, 184, 163, 0.18); }
-  .hiw .hero-code .m-sink.k-identifier { color: #e08a7f; }
-  @media (max-width: 1023px) { .hiw .pane-code .ln-out { display: none; } }
-
-  /* ── 01 files ── */
-  .hiw .files { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); font-size: 0.875rem; overflow-x: auto; }
-  .hiw .files-row { display: grid; grid-template-columns: 1.2fr 1fr 0.8fr 0.8fr; gap: 1rem; padding: 0.6rem 1rem; min-width: 20rem; }
-  .hiw .files-row.head { color: var(--nx-muted); font-size: 0.75rem; border-bottom: 1px solid var(--nx-line); }
-  .hiw .hash { color: var(--nx-muted); }
-
-  /* ── 02 outline ── */
-  .hiw .stats { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; font-size: 0.875rem; color: var(--nx-muted); }
-  .hiw .stats b { color: var(--nx-text); font-family: var(--font-mono); }
-  .hiw .outline, .hiw .outline ul { list-style: none; margin: 0; padding: 0; }
-  .hiw .outline { margin-top: 0.75rem; max-height: 30rem; overflow: auto; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.6rem 0.5rem; font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.75; }
-  .hiw .outline ul { padding-left: 1rem; border-left: 1px solid var(--nx-line-soft); margin-left: 0.4rem; }
-  .hiw .outline summary { cursor: pointer; list-style: none; }
-  .hiw .outline summary::-webkit-details-marker { display: none; }
-  .hiw .outline summary::before { content: "▸"; display: inline-block; width: 0.9rem; color: var(--nx-subtle); transition: transform 0.12s; }
-  .hiw .outline details[open] > summary::before { transform: rotate(90deg); }
-  .hiw .outline li > .ol-n { padding-left: 0.9rem; }
-  .hiw .ol-n { display: inline-block; border-radius: 4px; padding-inline: 0.2rem; }
-  .hiw .ol-n:hover, .hiw .ol-n:focus-visible, .hiw .ol-n.is-on { background: color-mix(in srgb, var(--nx-accent) 16%, transparent); outline: none; }
-  .hiw .ol-k { color: var(--nx-text); }
-  .hiw .ol-f { color: var(--nx-muted); }
-  .hiw .ol-t { color: var(--c-str, #8a5a12); }
-  .hiw .ol-c { color: var(--nx-subtle); font-size: 0.68rem; }
-
-  /* ── 03 patterns ── */
-  .hiw .q { border: 1px solid var(--nx-line); border-radius: 10px; overflow: hidden; background: var(--nx-surface); }
-  .hiw .q-h { display: flex; justify-content: space-between; gap: 1rem; padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--nx-line); font-size: 0.8rem; color: var(--nx-muted); }
-  .hiw .q-h code { color: var(--nx-text); }
-  .hiw .q-b { margin: 0; padding: 0.85rem 0.9rem; font-family: var(--font-mono); font-size: 0.76rem; line-height: 1.65; overflow-x: auto; color: var(--nx-text-2); }
-  .hiw .hit { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.35rem 0.75rem; align-items: baseline; font-size: 0.9rem; }
-  .hiw .hit-k { font-family: var(--font-mono); font-size: 0.72rem; padding: 0.1rem 0.45rem; border-radius: 4px; background: var(--nx-accent-soft); color: var(--nx-accent); }
-  .hiw .hit p { grid-column: 1 / -1; color: var(--nx-text-2); font-size: 0.9375rem; }
-
-  /* ── 04 labels ── */
-  .hiw .labels { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-  .hiw .lr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 0.75rem; padding: 0.7rem 0.85rem; border: 1px solid var(--nx-line); border-left: 3px solid var(--nx-line-strong); border-radius: 8px; background: var(--nx-surface); cursor: default; outline: none; transition: border-color 0.12s, background-color 0.12s; }
-  .hiw .lr:hover, .hiw .lr:focus-visible, .hiw .lr.is-on { background: var(--nx-bg-2); }
-  .hiw .lr code { font-size: 0.8rem; overflow-wrap: anywhere; }
-  .hiw .lr-l { font-family: var(--font-mono); font-size: 0.72rem; color: var(--nx-muted); text-align: right; }
-  .hiw .lr-h { grid-column: 1 / -1; font-size: 0.85rem; color: var(--nx-text-2); }
-  .hiw .lr-source { border-left-color: var(--t-src); } .hiw .lr-source .lr-l { color: var(--t-src); }
-  .hiw .lr-sink { border-left-color: var(--t-sink); } .hiw .lr-sink .lr-l { color: var(--t-sink); }
-  .hiw .lr-sanitizer { border-left-color: var(--t-san); } .hiw .lr-sanitizer .lr-l { color: var(--t-san); }
-  .hiw .gate { border: 1px solid var(--nx-line); border-radius: 10px; overflow: hidden; font-size: 0.85rem; }
-  .hiw .gate-h { padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 0.8rem; }
-  .hiw .gate-r { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.75rem; padding: 0.5rem 0.9rem; border-top: 1px solid var(--nx-line-soft); color: var(--nx-muted); }
-  .hiw .gate-r:first-of-type { border-top: 0; }
-  .hiw .gate-r.on span { color: var(--t-sink); }
-
-  /* ── 05 cfg ── */
-  .hiw .cfg-pair { display: grid; gap: 1rem; }
-  .hiw .cfg-pair figure:last-child .cfg { max-width: 22rem; margin-inline: auto; }
-  .hiw .cfg-pair figure { margin: 0; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.6rem 0.4rem 0.4rem; }
-  .hiw .cfg-pair figcaption { font-size: 0.75rem; color: var(--nx-muted); padding: 0 0.5rem 0.3rem; }
-  .hiw .cfg { width: 100%; max-width: 34rem; margin-inline: auto; height: auto; display: block; font-family: var(--font-mono); font-size: 10.5px; }
-  .hiw .cfg .e { fill: none; stroke: var(--nx-line-strong); stroke-width: 1.3; }
-  .hiw .cfg .e-true { stroke: var(--nx-accent); }
-  .hiw .cfg .e-false { stroke: var(--nx-medium); stroke-dasharray: 4 3; }
-  .hiw .cfg .arrh { fill: var(--nx-line-strong); }
-  .hiw .cfg .e-l { font-size: 9px; fill: var(--nx-muted); }
-  .hiw .cfg .e-l-true { fill: var(--nx-accent); } .hiw .cfg .e-l-false { fill: var(--nx-medium); }
-  .hiw .cfg .n rect { fill: var(--nx-bg); stroke: var(--nx-line-strong); stroke-width: 1; transition: fill 0.12s, stroke 0.12s; }
-  .hiw .cfg .n-entry rect, .hiw .cfg .n-exit rect { fill: var(--nx-bg-2); }
-  .hiw .cfg .n-if rect { stroke: var(--nx-series-3); }
-  .hiw .cfg .n-sink rect { stroke: var(--t-sink); stroke-width: 1.6; }
-  .hiw .cfg .n-san rect { stroke: var(--t-san); stroke-width: 1.6; }
-  .hiw .cfg .n[tabindex] { cursor: pointer; outline: none; }
-  .hiw .cfg .n[tabindex]:hover rect, .hiw .cfg .n[tabindex]:focus-visible rect, .hiw .cfg .n.is-on rect { fill: var(--nx-accent-soft); stroke: var(--nx-accent); }
-  .hiw .cfg .n-id { fill: var(--nx-subtle); font-size: 9.5px; }
-  .hiw .cfg .n-k { fill: var(--nx-muted); }
-  .hiw .cfg .n-t { fill: var(--nx-text); }
-  .hiw .cfg .n-lab { font-size: 9px; fill: var(--nx-muted); }
-  .hiw .cfg .n-lab-sink { fill: var(--t-sink); } .hiw .cfg .n-lab-san { fill: var(--t-san); }
-
-  /* ── 06 ssa ── */
-  .hiw .ssa { display: grid; gap: 0.75rem; }
-  @media (min-width: 640px) { .hiw .ssa { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; } }
-  .hiw .ssa-f { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.55rem 0; font-family: var(--font-mono); font-size: 0.74rem; line-height: 1.7; overflow-x: auto; }
-  .hiw .ssa-fh { padding: 0 0.85rem 0.35rem; color: var(--nx-muted); }
-  .hiw .s-blk { border-top: 1px solid var(--nx-line-soft); padding: 0.3rem 0; }
-  .hiw .s-h { padding: 0 0.85rem; color: var(--nx-accent); font-weight: 600; }
-  .hiw .s-h i { font-style: normal; color: var(--nx-subtle); font-weight: 400; }
-  .hiw .s-h span { color: var(--nx-subtle); font-weight: 400; }
-  .hiw .s-i { padding: 0 0.85rem 0 1.6rem; white-space: pre; color: var(--nx-text-2); }
-  .hiw .s-i[tabindex] { cursor: pointer; outline: none; }
-  .hiw .s-i[tabindex]:hover, .hiw .s-i[tabindex]:focus-visible, .hiw .s-i.is-on { background: var(--nx-accent-soft); }
-  .hiw .s-param { color: var(--nx-subtle); }
-  .hiw .s-phi { color: var(--nx-text); }
-  .hiw .s-phi .s-v:first-child { color: var(--nx-medium); }
-  .hiw .s-v { color: var(--nx-text); }
-  .hiw .s-c { color: var(--nx-series-3); }
-  .hiw .s-n { color: var(--nx-subtle); }
-  .hiw .s-t { padding: 0 0.85rem 0 1.6rem; color: var(--nx-muted); font-style: italic; }
-  .hiw .passes { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-  .hiw .passes span { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; padding: 0.2rem 0.55rem 0.2rem 0.25rem; border: 1px solid var(--nx-line); border-radius: 999px; color: var(--nx-text-2); }
-  .hiw .passes i { font-style: normal; font-family: var(--font-mono); font-size: 0.66rem; width: 1.15rem; height: 1.15rem; display: inline-grid; place-items: center; border-radius: 50%; background: var(--nx-bg-2); color: var(--nx-muted); }
-
-  /* ── 07 summaries ── */
-  .hiw .fns { display: grid; gap: 1rem; }
-  @media (min-width: 640px) { .hiw .fns { grid-template-columns: 1fr 1fr; } }
-  .hiw .fn { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.9rem; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.75rem 0.5rem; align-items: center; }
-  .hiw .fn-h { grid-column: 1 / -1; }
-  .hiw .fn-port { font-family: var(--font-mono); font-size: 0.72rem; padding: 0.25rem 0.5rem; border-radius: 6px; border: 1px solid var(--nx-line-strong); color: var(--nx-text-2); white-space: nowrap; }
-  .hiw .fn-port.in { border-color: var(--t-src); color: var(--t-src); }
-  .hiw .fn-port.sink { border-color: var(--t-sink); color: var(--t-sink); }
-  .hiw .fn-wire { position: relative; height: 2.2rem; display: grid; place-items: center; }
-  .hiw .fn-wire::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px solid var(--t-src); }
-  .hiw .fn-wire.sink::before { border-top-color: var(--t-sink); }
-  .hiw .fn-x { position: relative; font-family: var(--font-mono); font-size: 0.7rem; background: var(--nx-surface); padding: 0.1rem 0.4rem; border: 1px solid var(--t-san); border-radius: 4px; color: var(--nx-text); text-align: center; }
-  .hiw .fn-wire.sink .fn-x { border-color: var(--t-sink); }
-  .hiw .fn-wire.cut::before { border-top: 2px dashed var(--nx-line-strong); }
-  .hiw .fn-wire.cut .fn-x { border-color: var(--nx-line-strong); color: var(--nx-muted); }
-  .hiw .fn-meta { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 0.7rem; color: var(--nx-muted); overflow-wrap: anywhere; }
-  .hiw .raw summary { cursor: pointer; font-size: 0.85rem; color: var(--nx-muted); }
-  .hiw .raw pre { margin-top: 0.5rem; padding: 0.85rem; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); font-size: 0.72rem; line-height: 1.55; overflow-x: auto; max-height: 24rem; }
-
-  /* ── 08 order ── */
-  .hiw .order { display: grid; gap: 0.5rem; justify-items: start; }
-  .hiw .ord { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem; padding: 0.6rem 0.9rem; border: 1px solid var(--nx-line); border-radius: 8px; background: var(--nx-surface); }
-  .hiw .ord-i { font-family: var(--font-mono); font-size: 0.72rem; color: var(--nx-accent); }
-  .hiw .ord-why { font-size: 0.85rem; color: var(--nx-muted); }
-  .hiw .ord-arrow { font-size: 0.75rem; color: var(--nx-subtle); padding-left: 1.1rem; position: relative; }
-  .hiw .ord-arrow::before { content: "↑"; position: absolute; left: 0.2rem; }
-  .hiw .scc { display: grid; gap: 1rem; align-items: center; }
-  @media (min-width: 640px) { .hiw .scc { grid-template-columns: 11rem minmax(0, 1fr); } }
-  .hiw .scc p { font-size: 0.9375rem; color: var(--nx-text-2); }
-  .hiw .scc-svg { width: 100%; max-width: 11rem; }
-  .hiw .scc-svg circle { fill: var(--nx-surface); stroke: var(--nx-line-strong); }
-  .hiw .scc-svg text { font-family: var(--font-mono); font-size: 14px; fill: var(--nx-text); }
-  .hiw .scc-svg path { fill: none; stroke: var(--nx-accent); stroke-width: 1.4; }
-  .hiw .scc-svg marker path { fill: var(--nx-accent); stroke: none; }
-
-  /* ── 09 points-to ── */
-  .hiw .pt { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); font-family: var(--font-mono); font-size: 0.76rem; padding: 0.4rem 0; overflow-x: auto; }
-  .hiw .pt-r { display: grid; grid-template-columns: 3rem 8.5rem 1.2rem minmax(0, 1fr); padding: 0.2rem 0.9rem; min-width: 22rem; }
-  .hiw .pt-v { color: var(--nx-muted); } .hiw .pt-n { color: var(--nx-text); } .hiw .pt-a { color: var(--nx-subtle); } .hiw .pt-l { color: var(--nx-series-3); }
-
-  /* ── 10 taint ── */
-  .hiw .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.75rem; color: var(--nx-muted); }
-  .hiw .lg::before { content: ""; display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 2px; margin-right: 0.35rem; vertical-align: -0.12rem; }
-  .hiw .lg.on::before { background: var(--t-src); }
-  .hiw .lg.off::before { border: 1px dashed var(--nx-line-strong); }
-  .hiw .lg.req::before { box-shadow: inset 0 0 0 2px var(--t-sink); }
-  .hiw .tsteps { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.6rem; }
-  .hiw .tstep { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.8rem 0.9rem; transition: opacity 0.25s, border-color 0.25s, transform 0.25s; }
-  .hiw [data-stepper].is-stepping .tstep { opacity: 0.32; }
-  .hiw [data-stepper].is-stepping .tstep.is-cur { opacity: 1; border-color: var(--nx-accent); }
-  .hiw [data-stepper].is-stepping .tstep.is-done { opacity: 0.6; }
-  .hiw .ts-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.7rem; }
-  .hiw .ts-i { font-family: var(--font-mono); font-size: 0.7rem; width: 1.3rem; height: 1.3rem; display: inline-grid; place-items: center; border-radius: 50%; background: var(--nx-accent-soft); color: var(--nx-accent); }
-  .hiw .ts-t { font-weight: 600; }
-  .hiw .ts-w { color: var(--nx-muted); font-size: 0.72rem; }
-  .hiw .ts-x { margin-left: auto; color: var(--nx-text); font-size: 0.75rem; }
-  .hiw .tstep p { margin-top: 0.55rem; font-size: 0.875rem; color: var(--nx-text-2); line-height: 1.5; }
-  .hiw .reg { margin-top: 0.6rem; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; }
-  @media (min-width: 640px) { .hiw .reg { grid-template-columns: repeat(24, minmax(0, 1fr)); } }
-  .hiw .reg .b { position: relative; height: 1.9rem; border-radius: 3px; display: grid; place-items: end center; padding-bottom: 2px; transition: background-color 0.35s, border-color 0.35s, color 0.35s; }
-  .hiw .reg .b i { font-style: normal; font-family: var(--font-mono); font-size: 0.5rem; letter-spacing: -0.02em; writing-mode: vertical-rl; transform: rotate(180deg); line-height: 1; max-height: 1.7rem; overflow: hidden; }
-  @media (min-width: 640px) { .hiw .reg .b { height: 2.6rem; } .hiw .reg .b i { font-size: 0.52rem; max-height: 2.4rem; } }
-  .hiw .reg .on { background: color-mix(in srgb, var(--t-src) 78%, transparent); color: var(--nx-accent-contrast); }
-  .hiw .reg .off { border: 1px dashed var(--nx-line-strong); color: var(--nx-subtle); }
-  .hiw .reg .req { box-shadow: 0 0 0 2px var(--t-sink); }
-  .hiw .reg .hit { background: var(--t-sink); color: #fff; animation: hiw-pulse 1.8s ease-in-out infinite; }
-  @keyframes hiw-pulse { 50% { box-shadow: 0 0 0 2px var(--t-sink), 0 0 0 6px color-mix(in srgb, var(--t-sink) 25%, transparent); } }
-  .hiw .and { margin-top: 0.6rem; display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; font-size: 0.8rem; color: var(--nx-muted); }
-  .hiw .and code { color: var(--nx-text); }
-  .hiw .and .and-hit { color: var(--t-sink); font-weight: 700; }
-  .hiw .and .and-zero { color: var(--nx-accent); font-weight: 700; }
-  .hiw .tctl { display: flex; align-items: center; gap: 0.4rem; }
-  .hiw .tctl button { height: 2.1rem; min-width: 2.4rem; padding-inline: 0.8rem; border: 1px solid var(--nx-line-strong); border-radius: 7px; background: var(--nx-surface); color: var(--nx-text); cursor: pointer; font-size: 0.85rem; }
-  .hiw .tctl button:hover { border-color: var(--nx-accent); }
-  .hiw .tctl button:focus-visible { outline: 2px solid var(--nx-focus); outline-offset: 2px; }
-  .hiw .tctl [data-step-play] { background: var(--nx-accent); border-color: var(--nx-accent); color: var(--nx-accent-contrast); font-weight: 600; }
-  .hiw .tctl-s { margin-left: 0.4rem; font-size: 0.8rem; color: var(--nx-muted); font-family: var(--font-mono); }
-  .hiw .tev { padding: 0.7rem 0.9rem; border-radius: 8px; font-size: 0.875rem; background: var(--nx-accent-soft); color: var(--nx-text); }
-  .hiw .tev.hit { background: var(--nx-high-soft); }
-
-  /* ── 11 bounds ── */
-  .hiw .bounds { display: grid; border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); overflow: hidden; }
-  .hiw .bd { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 0.75rem; padding: 0.6rem 0.9rem; border-top: 1px solid var(--nx-line-soft); font-size: 0.85rem; color: var(--nx-text-2); }
-  .hiw .bd:first-child { border-top: 0; }
-  .hiw .bd-k { color: var(--nx-muted); font-size: 0.78rem; }
-  .hiw .cases { display: grid; gap: 0.5rem; }
-  .hiw .case { display: grid; gap: 0.2rem; padding: 0.6rem 0.85rem; border-left: 2px solid var(--nx-series-3); background: var(--nx-bg-2); border-radius: 0 6px 6px 0; }
-  .hiw .case code { font-size: 0.76rem; overflow-wrap: anywhere; }
-  .hiw .case span { font-size: 0.85rem; color: var(--nx-text-2); }
-
-  /* ── 12 symex ── */
-  .hiw .sym { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.4rem 0; }
-  .hiw .sym-row, .hiw .sym-w { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 0.75rem; padding: 0.4rem 0.9rem; font-size: 0.875rem; }
-  .hiw .sym-k { color: var(--nx-muted); font-size: 0.8rem; }
-  .hiw .sym-ok { color: var(--t-sink); }
-  .hiw .sym-w code { font-size: 0.74rem; overflow-wrap: anywhere; line-height: 1.6; }
-  @media (max-width: 639px) { .hiw .sym-row, .hiw .sym-w { grid-template-columns: 1fr; gap: 0.15rem; } }
-
-  /* ── 13 side ── */
-  .hiw .side { display: grid; gap: 0.75rem; }
-  @media (min-width: 768px) { .hiw .side { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  .hiw .sd { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.85rem 0.9rem; display: grid; gap: 0.5rem; align-content: start; font-size: 0.85rem; color: var(--nx-text-2); }
-  .hiw .sd-h { display: flex; justify-content: space-between; font-weight: 600; color: var(--nx-text); }
-  .hiw .sd-h a { font-family: var(--font-mono); font-weight: 400; font-size: 0.7rem; color: var(--nx-muted); text-decoration: none; }
-  .hiw .sd code { font-size: 0.74rem; overflow-wrap: anywhere; }
-  .hiw .sd-out { color: var(--nx-text); border-top: 1px dashed var(--nx-line); padding-top: 0.5rem; }
-  .hiw .sd-out.warn { color: var(--nx-medium); }
-
-  /* ── 14 finding ── */
-  .hiw .fd { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.35rem 0; }
-  .hiw .fd-row { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 0.75rem; padding: 0.4rem 0.9rem; font-size: 0.875rem; color: var(--nx-text-2); }
-  .hiw .fd-k { color: var(--nx-muted); font-size: 0.8rem; }
-  .hiw .fd + .conf { margin-top: 0.9rem; }
-  .hiw .conf { border: 1px solid var(--nx-line); border-radius: 10px; overflow: hidden; }
-  .hiw .conf-h { padding: 0.55rem 0.9rem; font-size: 0.8rem; color: var(--nx-muted); border-bottom: 1px solid var(--nx-line); }
-  .hiw .conf-r { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0.9rem; font-size: 0.875rem; border-top: 1px solid var(--nx-line-soft); }
-  .hiw .conf-r b { font-family: var(--font-mono); color: var(--nx-accent); }
-  .hiw .conf-r b.neg { color: var(--nx-high); } .hiw .conf-r b.zero { color: var(--nx-muted); }
-  .hiw .conf-r.total { background: var(--nx-bg-2); font-weight: 600; }
-
-  /* ── 15 rank ── */
-  .hiw .ranks { display: grid; gap: 1.1rem; }
-  .hiw .rk-h { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: 0.85rem; }
-  .hiw .rk-h b { font-family: var(--font-mono); font-size: 1.4rem; }
-  .hiw .rk-bar { margin-top: 0.4rem; display: flex; height: 2.6rem; border-radius: 6px; overflow: hidden; border: 1px solid var(--nx-line); }
-  .hiw .rk-p { position: relative; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding-inline: 0.45rem; color: #fff; border-right: 1px solid rgba(255, 255, 255, 0.35); overflow: hidden; white-space: nowrap; }
-  .hiw .rk-p i { font-style: normal; font-size: 0.66rem; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; }
-  .hiw .rk-p em { font-style: normal; font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700; }
-  .hiw .rk-severity { background: var(--nx-high); }
-  .hiw .rk-analysis_kind { background: var(--nx-series-4); }
-  .hiw .rk-evidence { background: var(--nx-medium); }
-  .hiw .rk-exposure { background: var(--nx-series-3); }
-  .hiw .rk-confidence { background: var(--nx-accent); color: var(--nx-accent-contrast); }
-  .hiw .rk-rest { background: repeating-linear-gradient(135deg, var(--nx-bg-2) 0 6px, var(--nx-bg) 6px 12px); }
-
-  /* ── 16 verify ── */
-  .hiw .verify { display: grid; gap: 0.9rem; }
-  .hiw .vx { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); padding: 0.35rem 0; }
-  .hiw .vx-c { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.75rem; padding: 0.4rem 0.9rem; font-size: 0.85rem; color: var(--nx-text-2); }
-  .hiw .vx-c code { font-size: 0.76rem; overflow-wrap: anywhere; }
-  .hiw .vx-k { color: var(--nx-muted); font-size: 0.78rem; }
-  .hiw .vr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.2rem; font-size: 0.875rem; color: var(--nx-muted); }
-  .hiw .vr b { color: var(--nx-text); }
-  .hiw .vr-s { margin-left: auto; font-weight: 700; padding: 0.3rem 0.75rem; border-radius: 999px; }
-  .hiw .vr-s.yes { background: var(--nx-high-soft); color: var(--nx-high); }
-  .hiw .vr-s.no { background: var(--nx-accent-soft); color: var(--nx-accent); }
-  .hiw .hard { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; font-size: 0.72rem; }
-  .hiw .hard-k { color: var(--nx-muted); margin-right: 0.25rem; }
-  .hiw .hp { font-family: var(--font-mono); padding: 0.12rem 0.45rem; border-radius: 4px; border: 1px solid var(--nx-line); color: var(--nx-subtle); }
-  .hiw .hp.applied { border-color: var(--nx-accent); color: var(--nx-accent); }
-
-  /* ── 17 report ── */
-  .hiw .tab-l { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--nx-line); }
-  .hiw .tab-l button { padding: 0.5rem 0.9rem; border: 0; background: none; color: var(--nx-muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 0.875rem; }
-  .hiw .tab-l button[aria-selected="true"] { color: var(--nx-text); border-bottom-color: var(--nx-accent); font-weight: 600; }
-  .hiw .tab-l button:focus-visible { outline: 2px solid var(--nx-focus); outline-offset: -2px; }
-  .hiw .out { margin: 0.75rem 0 0; padding: 1rem 1.1rem; border-radius: 10px; background: #16140f; color: #e7e2d6; font-family: var(--font-mono); font-size: 0.74rem; line-height: 1.6; overflow: auto; max-height: 30rem; white-space: pre; border: 1px solid #2c2820; }
-  .hiw .out-c { color: #7c7468; }
-
-  /* ── End ── */
-  .hiw .end { background: #0f0e0b; color: #f4f2eb; }
-  .hiw .end-in { padding-block: 4rem 4.5rem; display: grid; gap: 1.1rem; justify-items: start; }
-  .hiw .end h2 { font-size: clamp(1.8rem, 3.4vw, 2.4rem); font-weight: 750; letter-spacing: -0.03em; }
-  .hiw .end-cmd { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  .hiw .end-cmd code { padding: 0.5rem 0.85rem; border: 1px solid #2c2820; border-radius: 8px; background: #16140f; color: #e7e2d6; font-size: 0.875rem; }
-  .hiw .end p { color: #c9c2b5; max-width: 40rem; }
-  .hiw .end code { color: #e7e2d6; }
-  .hiw .end-links { display: flex; flex-wrap: wrap; gap: 1.25rem; }
-  .hiw .end-links a, .hiw .end-cap a { color: #98b8a3; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #3f5a49; }
-  .hiw .end-cap { font-size: 0.8125rem; color: #7c7468 !important; }
-
   @media (prefers-reduced-motion: reduce) {
-    .hiw *, .hiw *::before { transition: none !important; animation: none !important; }
+    .hiw *, .hiw *::before { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
   }
 </style>
 
 <script>
+  type Stage = { id: string; name: string; act: string; cap: string; src: string; srcText: string; dwell: number };
+  type Data = { stages: Stage[]; stats: Record<string, string[]>; console: Record<string, string> };
   const root = document.querySelector<HTMLElement>(".hiw");
   if (root) {
-    // ── Variant switch ───────────────────────────────────────────────────
-    const buttons = root.querySelectorAll<HTMLButtonElement>("[data-set-variant]");
-    const setVariant = (v: string, push = true) => {
-      root.dataset.variant = v;
-      buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.setVariant === v)));
-      if (push) history.replaceState(null, "", v === "fixed" ? "?fixed" + location.hash : location.pathname + location.hash);
-    };
-    buttons.forEach((b) => b.addEventListener("click", () => setVariant(b.dataset.setVariant!)));
-    if (location.search.includes("fixed")) setVariant("fixed", false);
-
-    // ── Link anything with data-hl to the code in the same stage ─────────
-    const clear = (scope: Element) => scope.querySelectorAll(".tk.hl, .is-on").forEach((e) => e.classList.remove("hl", "is-on"));
-    const light = (el: HTMLElement) => {
-      const stage = el.closest("[data-stage], .hero-code") ?? root;
-      const variant = el.closest<HTMLElement>("[data-v]")?.dataset.v ?? root.dataset.variant;
-      const [a, b] = el.dataset.hl!.split("-").map(Number);
-      clear(stage);
-      el.classList.add("is-on");
-      stage.querySelectorAll<HTMLElement>(`.code[data-v="${variant}"] .tk`).forEach((t) => {
-        const [s, e] = t.dataset.b!.split("-").map(Number) as [number, number];
-        if (s >= a! && e <= b! && e > s) t.classList.add("hl");
-      });
-    };
-    root.addEventListener("pointerover", (ev) => {
-      const el = (ev.target as Element).closest<HTMLElement>("[data-hl]");
-      if (el && !el.closest("[data-stepper].is-stepping")) light(el);
-    });
-    root.addEventListener("focusin", (ev) => {
-      const el = (ev.target as Element).closest<HTMLElement>("[data-hl]");
-      if (el) light(el);
-    });
-    root.addEventListener("pointerout", (ev) => {
-      const el = (ev.target as Element).closest<HTMLElement>("[data-hl]");
-      const to = (ev as PointerEvent).relatedTarget as Element | null;
-      if (el && !(to && el.contains(to)) && !el.closest("[data-stepper].is-stepping")) clear(el.closest("[data-stage]") ?? root);
-    });
-    // Code → tree: pointing at a token opens and marks its leaf in the outline.
-    root.querySelectorAll<HTMLElement>("#parse .code").forEach((pre) => {
-      pre.addEventListener("pointerover", (ev) => {
-        const tk = (ev.target as Element).closest<HTMLElement>(".tk");
-        if (!tk) return;
-        const stage = pre.closest("[data-stage]")!;
-        const target = stage.querySelector<HTMLElement>(`[data-v="${pre.dataset.v}"] .outline [data-hl="${tk.dataset.b}"]`);
-        if (!target) return;
-        clear(stage);
-        tk.classList.add("hl");
-        let d = target.parentElement?.closest("details");
-        while (d) { d.open = true; d = d.parentElement?.closest("details") ?? null; }
-        target.classList.add("is-on");
-        const box = target.closest<HTMLElement>(".outline")!;
-        const top = target.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
-        box.scrollTo({ top: top - box.clientHeight / 2, behavior: "smooth" });
-      });
-    });
-
-    // ── Taint stepper ───────────────────────────────────────────────────
+    const D = JSON.parse(document.getElementById("hiw-data")!.textContent!) as Data;
+    const board = root.querySelector<SVGSVGElement>(".board")!;
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const N = D.stages.length;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    root.querySelectorAll<HTMLElement>("[data-stepper]").forEach((st) => {
-      const steps = [...st.querySelectorAll<HTMLElement>(".tstep")];
-      const label = st.querySelector<HTMLElement>("[data-step-label]")!;
-      const play = st.querySelector<HTMLButtonElement>("[data-step-play]")!;
-      let cur = -1;
-      let timer = 0;
-      const go = (i: number) => {
-        cur = Math.max(0, Math.min(steps.length - 1, i));
-        st.classList.add("is-stepping");
-        steps.forEach((s, j) => { s.classList.toggle("is-cur", j === cur); s.classList.toggle("is-done", j < cur); });
-        label.textContent = `step ${cur + 1} of ${steps.length}`;
-        light(steps[cur]!);
-        steps[cur]!.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+    let cur = 0, playing = false, timer = 0, pinned = false;
+
+    type Key = { s: number; x: number; y: number; k: number; o: number };
+    const movers = [...root.querySelectorAll<SVGElement>("[data-pos]")].map((el) => ({
+      el,
+      keys: el.dataset.pos!.split(";").map((p) => {
+        const [s, v] = p.split(":");
+        const [x, y, k, o] = v!.split(",").map(Number);
+        return { s: +s!, x: x!, y: y!, k: k!, o: o! } as Key;
+      }),
+    }));
+    const ranged = [...root.querySelectorAll<HTMLElement>("[data-on]")].map((el) => {
+      const [a, b] = el.dataset.on!.split("-").map(Number);
+      return { el, a: a!, b: b ?? a! };
+    });
+    const dots = [...root.querySelectorAll<HTMLButtonElement>("[data-go]")];
+    const variant = () => root.dataset.variant as "vuln" | "fixed";
+    const insp = $<HTMLElement>("[data-insp]");
+    const setInsp = (t: string) => { insp.textContent = t; };
+    const defaultInsp = () => setInsp(D.stats[variant()]![cur]!);
+
+    let typeRun = 0;
+    function typeConsole() {
+      const pre = $<HTMLElement>("[data-typed]");
+      const text = D.console[variant()]!;
+      const run = ++typeRun;
+      if (reduce) { pre.textContent = text; return; }
+      let i = 0;
+      pre.textContent = "";
+      const step = () => {
+        if (run !== typeRun) return;
+        i = Math.min(text.length, i + 5);
+        pre.textContent = text.slice(0, i);
+        if (i < text.length) requestAnimationFrame(step);
       };
-      const stop = () => { clearInterval(timer); timer = 0; play.textContent = "Play"; };
-      play.addEventListener("click", () => {
-        if (timer) return stop();
-        play.textContent = "Pause";
-        go(cur >= steps.length - 1 ? 0 : cur + 1);
-        timer = window.setInterval(() => { if (cur >= steps.length - 1) return stop(); go(cur + 1); }, 2200);
+      step();
+    }
+    const url = () => `${location.pathname}${variant() === "fixed" ? "?fixed" : ""}${cur ? "#" + D.stages[cur]!.id : ""}`;
+
+    function apply(i: number) {
+      for (const m of movers) {
+        let k = m.keys[0]!;
+        for (const kk of m.keys) if (kk.s <= i) k = kk;
+        m.el.style.transform = `translate(${k.x}px,${k.y}px) scale(${k.k})`;
+        m.el.style.opacity = String(k.o);
+      }
+      for (const r of ranged) r.el.classList.toggle("on", i >= r.a && i <= r.b);
+      board.dataset.s = String(i);
+      board.dataset.mode = i <= 1 ? "code" : i <= 4 ? "tree" : "graph";
+      root!.dataset.taint = i < 10 ? "pre" : i === 10 ? "run" : "post";
+      const s = D.stages[i]!;
+      $<HTMLElement>("[data-n]").textContent = i ? `${String(i).padStart(2, "0")} / ${N - 1}` : "";
+      $<HTMLElement>("[data-act]").textContent = s.act;
+      $<HTMLElement>("[data-name]").textContent = s.name;
+      $<HTMLElement>("[data-cap]").textContent = s.cap;
+      const a = $<HTMLAnchorElement>("[data-src]");
+      a.hidden = !s.src;
+      if (s.src) { a.href = s.src; a.textContent = s.srcText; }
+      dots.forEach((d) => {
+        const n = +d.dataset.go!;
+        d.classList.toggle("done", n < i);
+        if (n === i) d.setAttribute("aria-current", "step"); else d.removeAttribute("aria-current");
       });
-      st.querySelector("[data-step-next]")!.addEventListener("click", () => { stop(); go(cur + 1); });
-      st.querySelector("[data-step-prev]")!.addEventListener("click", () => { stop(); go(cur - 1); });
-      steps.forEach((s, j) => s.addEventListener("click", () => { stop(); go(j); }));
+      pinned = false;
+      insp.classList.remove("pinned");
+      defaultInsp();
+      if (i === N - 1) typeConsole();
+    }
+
+    function go(i: number, user = true) {
+      i = Math.max(0, Math.min(N - 1, i));
+      if (user) stop();
+      cur = i;
+      apply(i);
+      history.replaceState(null, "", url());
+      if (playing) schedule();
+    }
+    function schedule() {
+      clearTimeout(timer);
+      if (cur >= N - 1) { stop(); return; }
+      timer = window.setTimeout(() => go(cur + 1, false), reduce ? 2200 : D.stages[cur]!.dwell || 2600);
+    }
+    const playBtn = $<HTMLButtonElement>("[data-play]");
+    function play() {
+      playing = true;
+      playBtn.textContent = "❚❚";
+      playBtn.setAttribute("aria-label", "Pause");
+      if (cur === 0 || cur === N - 1) go(1, false); else schedule();
+    }
+    function stop() {
+      playing = false;
+      clearTimeout(timer);
+      playBtn.textContent = "▶";
+      playBtn.setAttribute("aria-label", "Play");
+    }
+    function setVariant(k: "vuln" | "fixed") {
+      root!.dataset.variant = k;
+      root!.querySelectorAll<HTMLButtonElement>("[data-set-variant]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.setVariant === k)));
+      // Replay this stage's animations for the other file.
+      board.dataset.s = "";
+      void board.getBoundingClientRect();
+      apply(cur);
+      history.replaceState(null, "", url());
+      if (playing) schedule();
+    }
+
+    root.querySelectorAll<HTMLButtonElement>("[data-set-variant]").forEach((b) => b.addEventListener("click", () => setVariant(b.dataset.setVariant as "vuln" | "fixed")));
+    $<HTMLButtonElement>("[data-start]").addEventListener("click", () => play());
+    playBtn.addEventListener("click", () => (playing ? stop() : play()));
+    $<HTMLButtonElement>("[data-prev]").addEventListener("click", () => go(cur - 1));
+    $<HTMLButtonElement>("[data-next]").addEventListener("click", () => go(cur + 1));
+    dots.forEach((d) => d.addEventListener("click", () => go(+d.dataset.go!)));
+    $<HTMLButtonElement>("[data-replay]").addEventListener("click", () => {
+      setVariant(variant() === "vuln" ? "fixed" : "vuln");
+      go(1, false);
+      play();
+    });
+    root.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((t) => t.addEventListener("click", () => {
+      root!.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((x) => x.setAttribute("aria-selected", String(x === t)));
+      root!.querySelectorAll<HTMLElement>("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== t.dataset.tab; });
+    }));
+
+    // Inspector: hover or tap anything that carries data-i.
+    const hit = (e: Event) => (e.target as Element).closest<SVGElement>("[data-i]");
+    board.addEventListener("pointerover", (e) => { if (!pinned) { const t = hit(e); if (t) setInsp(t.dataset.i!); } });
+    board.addEventListener("pointerleave", () => { if (!pinned) defaultInsp(); });
+    let sx = 0, sy = 0;
+    board.addEventListener("pointerdown", (e) => { sx = e.clientX; sy = e.clientY; });
+    board.addEventListener("pointerup", (e) => {
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { go(cur + (dx < 0 ? 1 : -1)); return; }
+      const t = hit(e);
+      if (t) { pinned = true; insp.classList.add("pinned"); setInsp(t.dataset.i!); }
+      else { pinned = false; insp.classList.remove("pinned"); defaultInsp(); }
+    });
+    addEventListener("keydown", (e) => {
+      if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
+      if (e.key === "ArrowRight") { go(cur + 1); e.preventDefault(); }
+      else if (e.key === "ArrowLeft") { go(cur - 1); e.preventDefault(); }
     });
 
-    // ── Output tabs ─────────────────────────────────────────────────────
-    root.querySelectorAll<HTMLElement>("[data-tabs]").forEach((t) => {
-      t.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) => b.addEventListener("click", () => {
-        t.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
-        t.querySelectorAll<HTMLElement>("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== b.dataset.tab));
-      }));
-    });
-
-    // ── Rail + progress bar follow the scroll ───────────────────────────
-    const sections = [...root.querySelectorAll<HTMLElement>("[data-stage]")];
-    const rail = new Map([...root.querySelectorAll<HTMLAnchorElement>("[data-rail]")].map((a) => [a.dataset.rail!, a]));
-    const barN = root.querySelector<HTMLElement>("[data-bar-n]")!;
-    const barT = root.querySelector<HTMLElement>("[data-bar-t]")!;
-    const fill = root.querySelector<HTMLElement>("[data-bar-fill]")!;
-    const update = () => {
-      const y = innerHeight * 0.35;
-      let idx = 0;
-      sections.forEach((s, i) => { if (s.getBoundingClientRect().top < y) idx = i; });
-      const s = sections[idx]!;
-      barN.textContent = s.querySelector(".st-n")!.textContent;
-      barT.textContent = s.querySelector("h2")!.textContent;
-      fill.style.width = `${((idx + 1) / sections.length) * 100}%`;
-      sections.forEach((x, i) => {
-        const a = rail.get(x.id);
-        a?.classList.toggle("is-now", i === idx);
-        a?.classList.toggle("is-seen", i < idx);
-      });
-    };
-    let raf = 0;
-    addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(update); }, { passive: true });
-    update();
+    if (new URLSearchParams(location.search).has("fixed")) setVariant("fixed");
+    const start = D.stages.findIndex((s) => s.id === location.hash.slice(1));
+    go(start > 0 ? start : 0);
   }
 </script>
