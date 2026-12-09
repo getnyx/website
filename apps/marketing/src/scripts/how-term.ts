@@ -213,7 +213,8 @@ export function mount(root: HTMLElement) {
       const d = c.d !== undefined ? (reduce ? 0 : c.d) : stag * (c.r / gh) + stag * 0.25 * hash(c.k);
       let gl = glyphs.get(c.k);
       const col = RGB[c.role];
-      if (gl && !gl.dying) {
+      if (gl) {
+        gl.dying = false;
         const cur = state(gl, t);
         const moved = Math.abs(cur.x - x) + Math.abs(cur.y - y) + Math.abs(cur.s - cam.fs) > 0.5;
         Object.assign(gl, { fx: cur.x, fy: cur.y, fs: cur.s, fa: cur.a, fc: cur.c, tx: x, ty: y, ts: cam.fs, ta: 1, tc: col, t0: t + (moved ? d : 0), dur: moved ? dur : 0.25, arc: moved ? (hash(c.k) - 0.5) * 0.5 : 0, role: c.role });
@@ -426,7 +427,7 @@ export function mount(root: HTMLElement) {
       cols = [keep];
     } else {
       const rest = rows.slice(thumbAt);
-      const cut = rest.findIndex((x, j) => j > 8 && x.n.k === "expression_statement" && x.pre.length === 9);
+      const cut = rest.findIndex((x, j) => j > 8 && x.n.k === "expression_statement" && x.pre.length === 12);
       cols = W > 1100 && cut > 0 ? [rows.slice(0, thumbAt), rest.slice(0, cut), rest.slice(cut)] : [rows.slice(0, thumbAt), rest];
     }
     let c0 = 0;
@@ -648,11 +649,11 @@ export function mount(root: HTMLElement) {
     if (step >= 3) {
       const shown = step >= 4 ? after : rows[1]!.bits;
       bitsRow(3, shown, "b13", "b0", 0, "bad");
-      note(3, "via build_cmd summary", "dim", "n13");
+      if (step < 4) note(3, "via build_cmd summary", "dim", "n13");
     }
     if (step >= 4) {
       g.box("strip", bitCol(sanBit), 3, bitCol(sanBit) + 1, 4, "ok", 0.3);
-      note(3, `${v.sum.transform}`, "ok", "n13", 0.1);
+      note(3, `${v.sum.transform}`, "ok", "n13s", 0.1);
     }
     if (step >= 5) {
       g.t(0, 4, "─".repeat(B + 29), "box", { k: "tline", dd: 0.004 });
@@ -671,8 +672,7 @@ export function mount(root: HTMLElement) {
       // Arrows to the two bits that decide everything.
       const c1 = bitCol(1), c2 = bitCol(2);
       g.t(c2, 7, "│", "box", { k: "ta1" });
-      g.t(c1, 7, "│", "box", { k: "ta2" });
-      g.t(c2, 8, "└─ SHELL_ESCAPE", "san", { k: "ta3", dd: 0.01 });
+      g.t(c2, 8, "└── SHELL_ESCAPE", "san", { k: "ta3", dd: 0.01 });
       g.t(c1, 7, "└─ HTML_ESCAPE", variant === "vuln" ? "ok" : "dim", { k: "ta4", dd: 0.01 });
     }
     g.minH = nar ? 12 : 10;
@@ -904,7 +904,9 @@ export function mount(root: HTMLElement) {
     const tk = ++token;
     const st = STAGES[cur]!;
     if (st.id === "rank") syncRankSteps();
+    if (st.id === "fix" && !request(input.value, "vuln").pwned) input.value = "x; id #";
     hud();
+    if (st.id === "play" || st.id === "fix") updateTrace();
     history.replaceState(null, "", "#" + st.id);
     running = true;
     const n = Math.max(1, st.steps.length);
@@ -964,11 +966,15 @@ export function mount(root: HTMLElement) {
   const input = $<HTMLInputElement>("[data-in]")!;
   const goal = $<HTMLElement>("[data-goal]")!;
   function retrace(quick = true) {
+    updateTrace();
+    const st = STAGES[cur]!.id;
+    if (st === "play" || st === "fix") show(codeView(st, true), { dur: quick ? 0.28 : 0.9, stagger: quick ? 0 : 0.3 });
+  }
+  function updateTrace() {
     payload = input.value;
     trace = request(payload, variant);
     $("[data-url]")!.textContent = trace.url.replace(/^\/thumb\//, "");
     const st = STAGES[cur]!.id;
-    if (st === "play" || st === "fix") show(codeView(st, true), { dur: quick ? 0.28 : 0.9, stagger: quick ? 0 : 0.3 });
     const injected = trace.injected.length > 0;
     root.dataset.pwned = String(trace.pwned);
     if (st === "play") {
@@ -1000,6 +1006,7 @@ export function mount(root: HTMLElement) {
 
   // ── Controls ───────────────────────────────────────────────────────────────
   $("[data-next]")!.addEventListener("click", next);
+  $("[data-next-hint]")!.addEventListener("click", next);
   $("[data-prev]")!.addEventListener("click", prev);
   $("[data-play]")!.addEventListener("click", () => setAuto(!auto));
   root.querySelectorAll<HTMLButtonElement>("[data-stop]").forEach((b) => b.addEventListener("click", () => go(Number(b.dataset.stop))));
