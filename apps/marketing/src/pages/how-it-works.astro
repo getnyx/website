@@ -40,7 +40,6 @@ const R = { vuln: ranges("vuln"), fixed: ranges("fixed") };
 const code = (k: VariantKey, marks: Mark[] = [], focus?: number[]) => renderCode(V[k].code, V[k].ast as AstNode, marks, focus);
 
 // ── 01 Walk ────────────────────────────────────────────────────────────────
-const fileHash = (k: VariantKey) => Object.values(V[k].scan.findings[0].evidence.trace_file_hashes ?? {})[0] as string | undefined;
 
 // ── 02 Parse: the tree as an outline ───────────────────────────────────────
 function outline(n: AstNode, depth = 0, path = "0"): string {
@@ -112,7 +111,7 @@ function cfgSvg(k: VariantKey, fn: "thumb" | "build_cmd"): string {
   const c = W / 2;
   const pos: Record<number, [number, number]> =
     fn === "thumb"
-      ? { 0: [c, 26], 2: [c, 92], 3: [c - 12 - wid(3) / 2 + 0, 164], 4: [c + 12 + wid(4) / 2, 164], 5: [c, 236], 6: [c, 308], 7: [c, 380], 1: [c, 446] }
+      ? { 0: [c, 26], 2: [c, 92], 3: [8 + wid(3) / 2, 164], 4: [W - 8 - wid(4) / 2, 164], 5: [c, 236], 6: [c, 308], 7: [c, 380], 1: [c, 446] }
       : { 0: [c, 26], 2: [c, 92], 3: [c, 164], 1: [c, 230] };
   const H = fn === "thumb" ? 472 : 256;
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
@@ -331,8 +330,8 @@ const jsonLd = {
         <div class="art">
           {VARIANTS.map((k) => (
             <div class="files" data-v={k}>
-              <div class="files-row head"><span>file</span><span>language</span><span>bytes</span><span>content hash</span></div>
-              <div class="files-row"><span class="mono">app.py</span><span>python</span><span class="mono">{(V[k].code as string).length}</span><span class="mono hash">{fileHash(k)?.slice(0, 16)}…</span></div>
+              <div class="files-row head"><span>file</span><span>language</span><span>bytes</span><span>lines</span></div>
+              <div class="files-row"><span class="mono">app.py</span><span>python</span><span class="mono">{(V[k].code as string).length}</span><span class="mono">{(V[k].code as string).trimEnd().split("\n").length}</span></div>
             </div>
           ))}
           <ul class="facts">
@@ -537,7 +536,7 @@ const jsonLd = {
       <div class="st-b one">
         <div class="art">
           <div class="order">
-            <div class="ord"><span class="ord-i">1</span><code>build_cmd</code><span class="ord-why">calls only {SAN.vuln.split(".")[0]}/{SAN.fixed.split(".")[0]} library code</span></div>
+            <div class="ord"><span class="ord-i">1</span><code>build_cmd</code>{VARIANTS.map((k) => <span class="ord-why" data-v={k}>calls only {SAN[k]}, a library function with a built-in label</span>)}</div>
             <div class="ord-arrow" aria-hidden="true">called by</div>
             <div class="ord"><span class="ord-i">2</span><code>thumb</code><span class="ord-why">calls build_cmd, then subprocess.run</span></div>
           </div>
@@ -973,6 +972,7 @@ const jsonLd = {
     .hiw .st-b.one { grid-template-columns: minmax(0, 1fr); max-width: 54rem; }
     .hiw .pane-code { position: sticky; top: 7.5rem; }
   }
+  .hiw .pane-code { min-width: 0; }
   .hiw .art { min-width: 0; display: grid; gap: 1.1rem; align-content: start; }
   .hiw .art-note { color: var(--nx-text-2); font-size: 0.9375rem; line-height: 1.55; }
   .hiw .facts { list-style: none; padding: 0; margin: 0.25rem 0 0; display: grid; gap: 0.5rem; border-top: 1px dashed var(--nx-line); padding-top: 0.9rem; }
@@ -1013,7 +1013,7 @@ const jsonLd = {
 
   /* ── 01 files ── */
   .hiw .files { border: 1px solid var(--nx-line); border-radius: 10px; background: var(--nx-surface); font-size: 0.875rem; overflow-x: auto; }
-  .hiw .files-row { display: grid; grid-template-columns: 1fr 1fr 0.6fr 2fr; gap: 1rem; padding: 0.6rem 1rem; min-width: 30rem; }
+  .hiw .files-row { display: grid; grid-template-columns: 1.2fr 1fr 0.8fr 0.8fr; gap: 1rem; padding: 0.6rem 1rem; min-width: 20rem; }
   .hiw .files-row.head { color: var(--nx-muted); font-size: 0.75rem; border-bottom: 1px solid var(--nx-line); }
   .hiw .hash { color: var(--nx-muted); }
 
