@@ -18,14 +18,13 @@ const rows = datasets.map((d) => {
   const r = loadRun(d.runs[0]!.run_id);
   return { ...d, ds: r.dataset };
 });
-const marketing = siteUrl("marketing", import.meta.env);
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "DataCatalog",
   name: "Nyx benchmark results",
   description: "Benchmark runs comparing Nyx with open-source SAST scanners on public and first-party datasets.",
   url: siteUrl("benchmark", import.meta.env) + "/",
-  creator: { "@type": "Organization", name: "Nyx project", url: marketing },
+  creator: { "@type": "Organization", "@id": "https://getnyx.io/#org", name: "GetNyx", url: "https://getnyx.io/" },
   dataset: datasets.map((d) => ({ "@type": "Dataset", name: d.title, url: `${siteUrl("benchmark", import.meta.env)}/datasets/${d.id}` })),
 };
 ---
