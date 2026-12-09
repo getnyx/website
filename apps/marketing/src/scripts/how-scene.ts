@@ -461,7 +461,7 @@ export function mount(root: HTMLElement) {
     comet.a.t = 1; comet.halo.t = 1; comet.rot.t = 0; comet.rot.snap();
     F("lock").t = 0; F("verdict").t = 0; F("verdict").snap();
     F("tainted").t = 0;
-    camBox = () => [L.TX - L.ARM - 110, L.GY - 190, L.LX + 90, 290];
+    camBox = () => [L.TX - L.ARM - 110, L.GY - (portrait ? 300 : 190), L.LX + 90, 290];
     // aim: wait for the player
     root.dataset.phase = "aim";
     setHint(matchMedia("(pointer: coarse)").matches ? "pull the comet back, let go" : "drag the comet back and let go");
@@ -1164,7 +1164,7 @@ export function mount(root: HTMLElement) {
         ctx.beginPath(); ctx.moveTo(gx - 40 * z, gy); ctx.lineTo(x, y); ctx.lineTo(gx + 40 * z, gy); ctx.stroke();
       }
       ui.hint.style.left = `${x}px`;
-      ui.hint.style.top = portrait ? `${y + 56 * z + 18}px` : `${y - 56 * z - 34}px`;
+      ui.hint.style.top = `${y - 56 * z - 34}px`;
     }
   }
 
