@@ -212,7 +212,7 @@ const panels = cases.flatMap((c) => [
                 <div class:list={["row", { on: r.on, sink: r.sink, ok: r.ok }]} style={r.on ? `--i:${order++}` : undefined}>
                   <span class="rail">{r.step && <span class="step">{r.step}</span>}</span>
                   <span class="ln">{r.ln}</span>
-                  <code class="code" set:html={paint(r.code)} />
+                  <code class="code" tabindex="-1" set:html={paint(r.code)} />
                   {r.note && <span class="note">{r.note}</span>}
                 </div>
               ))}
@@ -290,7 +290,7 @@ const panels = cases.flatMap((c) => [
   .trace-lang {
     margin-left: 0.4rem;
     font-size: 0.6875rem;
-    color: var(--ink-3);
+    color: var(--ink-2);
   }
   .trace-tab[aria-pressed="true"] .trace-lang {
     color: var(--taint);
@@ -499,7 +499,7 @@ const panels = cases.flatMap((c) => [
   .trace-cap {
     margin-top: 0.6rem;
     font-size: 0.75rem;
-    color: var(--ink-3);
+    color: var(--ink-2);
   }
 
   @media (min-width: 640px) {
