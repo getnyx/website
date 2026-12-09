@@ -20,7 +20,12 @@ const jsonLd = {
   description: metaDescription,
   datePublished: iso,
   url: `${base}/blog/${post.id}`,
-  author: { "@type": "Organization", "@id": "https://getnyx.io/#org", name: "GetNyx", url: "https://getnyx.io/" },
+  author: {
+    "@type": "Person",
+    "@id": "https://getnyx.io/#founder",
+    name: "Eli Peter",
+    sameAs: ["https://www.linkedin.com/in/elipeter", "https://github.com/elicpeter"],
+  },
   publisher: { "@type": "Organization", "@id": "https://getnyx.io/#org", name: "GetNyx", url: "https://getnyx.io/" },
   ...(post.data.image ? { image: `${base}${post.data.image}` } : {}),
 };
