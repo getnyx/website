@@ -71,7 +71,11 @@ const jsonLd = {
     <section class="mt-10" aria-labelledby="results">
       <h2 id="results" class="nx-h2">Results</h2>
       <div class="mt-4"><ScannerTable run={run} /></div>
-
+      {run.excluded_scanners && run.excluded_scanners.length > 0 && (
+        <ul class="nx-hint mt-3">
+          {run.excluded_scanners.map((e) => <li>Not run: {e.name}. {e.reason}</li>)}
+        </ul>
+      )}
     </section>
 
     <section class="mt-10" aria-labelledby="breakdowns">

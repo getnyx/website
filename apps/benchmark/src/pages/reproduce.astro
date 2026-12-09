@@ -8,8 +8,10 @@ python3 -m nyxbench datasets
 scripts/fetch-dataset.sh dataset owasp-java .work/dataset
 scripts/fetch-dataset.sh ruleset semgrep .work/rules/semgrep
 scripts/fetch-dataset.sh ruleset opengrep .work/rules/opengrep
+scripts/build-java-bytecode.sh .work/dataset .work/bytecode
 python3 -m nyxbench run --dataset owasp-java --dataset-root .work/dataset \\
-  --ruleset semgrep=.work/rules/semgrep --ruleset opengrep=.work/rules/opengrep
+  --ruleset semgrep=.work/rules/semgrep --ruleset opengrep=.work/rules/opengrep \\
+  --bytecode .work/bytecode
 python3 -m nyxbench validate results/runs/<run id>`;
 const own = `python3 -m nyxbench run --dataset owasp-java --dataset-root .work/dataset \\
   --scanners nyx --scanner-path nyx=/path/to/your/nyx`;
@@ -19,7 +21,7 @@ const own = `python3 -m nyxbench run --dataset owasp-java --dataset-root .work/d
     <nav aria-label="Breadcrumb" class="text-muted text-sm"><a class="nx-link" href="/">Benchmarks</a></nav>
     <h1 class="nx-h1 mt-3">Reproduce the results</h1>
     <p class="text-fg-2 mt-4 max-w-3xl">
-      From <a class="nx-link" href={GITHUB.benchmarks}>getnyx/benchmarks</a>. Linux x86_64, Python 3.11+, git.
+      From <a class="nx-link" href={GITHUB.benchmarks}>getnyx/benchmarks</a>. Linux x86_64, Python 3.11+, git. Java datasets also need a JDK and Maven (for SpotBugs, CodeQL and Joern), and the Go dataset needs Go (for gosec and CodeQL).
     </p>
 
     <h2 class="nx-h2 mt-10">On your machine</h2>
