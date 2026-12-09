@@ -48,7 +48,7 @@ const jsonLd = {
   dateCreated: run.created_at,
   isBasedOn: ds.upstream,
   license: ds.license,
-  creator: { "@type": "Organization", name: "Nyx project" },
+  creator: { "@type": "Organization", "@id": "https://getnyx.io/#org", name: "GetNyx", url: "https://getnyx.io/" },
   distribution: [
     { "@type": "DataDownload", encodingFormat: "application/json", contentUrl: `${base}${fileHref(run.run_id, "run.json")}` },
     { "@type": "DataDownload", encodingFormat: cases.endsWith(".gz") ? "application/gzip" : "application/json", contentUrl: `${base}${fileHref(run.run_id, cases)}` },
