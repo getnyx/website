@@ -353,7 +353,8 @@ const panels = cases.flatMap((c) => [
     grid-column: 3;
     font-size: 0.75rem;
     color: var(--taint);
-    padding-bottom: 0.3rem;
+    margin-top: -0.2rem;
+    padding-bottom: 0.35rem;
   }
   .row.sink .note {
     color: var(--sink);
@@ -502,14 +503,6 @@ const panels = cases.flatMap((c) => [
   }
 
   @media (min-width: 640px) {
-    .row {
-      grid-template-columns: 2rem 2rem minmax(0, 1fr) auto;
-    }
-    .row .note {
-      grid-column: 4;
-      padding: 0;
-      white-space: nowrap;
-    }
     .trace {
       font-size: 0.875rem;
     }
