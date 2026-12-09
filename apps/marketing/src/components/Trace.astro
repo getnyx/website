@@ -142,9 +142,6 @@ const paint = (s: string) =>
       );
     })}
   </div>
-  <div class="trace-dots" aria-hidden="true">
-    {cases.map((c, i) => <span class:list={["dot", i === 0 && "is-active"]} data-case={c.id} />)}
-  </div>
 </figure>
 <script is:inline>
   // Start on a random example, before first paint.
@@ -152,11 +149,9 @@ const paint = (s: string) =>
     var fig = document.currentScript && document.currentScript.previousElementSibling;
     if (!fig) return;
     var bodies = fig.querySelectorAll(".trace-body");
-    var dots = fig.querySelectorAll(".dot");
     var n = Math.floor(Math.random() * bodies.length);
     for (var i = 0; i < bodies.length; i++) {
       bodies[i].classList.toggle("is-active", i === n);
-      if (dots[i]) dots[i].classList.toggle("is-active", i === n);
     }
   })();
 </script>
@@ -199,30 +194,6 @@ const paint = (s: string) =>
   .trace-body:not(.is-active) {
     visibility: hidden;
     opacity: 0;
-  }
-  .trace-dots {
-    display: flex;
-    gap: 0.375rem;
-    margin-top: 0.75rem;
-  }
-  .dot {
-    position: relative;
-    overflow: hidden;
-    width: 1.5rem;
-    height: 3px;
-    border-radius: 2px;
-    background: var(--night-line);
-  }
-  .dot::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: var(--ink-2);
-    transform: scaleX(0);
-    transform-origin: left;
-  }
-  .dot.is-active::after {
-    transform: scaleX(1);
   }
   .file {
     border: 1px solid var(--night-line);
@@ -407,19 +378,6 @@ const paint = (s: string) =>
       animation-delay: calc(0.3s + var(--i, 0) * 0.16s);
     }
   }
-  @media (prefers-reduced-motion: no-preference) {
-    .trace.rotating .dot.is-active::after {
-      animation: nx-fill var(--dwell, 8s) linear both;
-    }
-    .trace.rotating.paused .dot.is-active::after {
-      animation-play-state: paused;
-    }
-  }
-  @keyframes nx-fill {
-    from {
-      transform: scaleX(0);
-    }
-  }
   @keyframes nx-draw {
     from {
       transform: scaleY(0);
@@ -433,9 +391,7 @@ const paint = (s: string) =>
 </style>
 
 <script>
-  // Show one example at a time and move to the next every few seconds.
-  // Rotation pauses while the pointer or focus is on it, while it is off
-  // screen or the tab is hidden, and is off for reduced motion.
+  // Show one example at a time and move to the next every 8 seconds.
   const DWELL = 8000;
 
   function place(body: HTMLElement) {
@@ -449,88 +405,22 @@ const paint = (s: string) =>
     body.style.setProperty("--rail-h", `${b.top - a.top}px`);
   }
 
-  function restart(el: Element, cls: string) {
-    el.classList.remove(cls);
-    void (el as HTMLElement).offsetWidth;
-    el.classList.add(cls);
-  }
-
   for (const fig of document.querySelectorAll<HTMLElement>("[data-trace]")) {
     const bodies = [...fig.querySelectorAll<HTMLElement>(".trace-body")];
-    const dots = [...fig.querySelectorAll<HTMLElement>(".dot")];
     let index = Math.max(0, bodies.findIndex((b) => b.classList.contains("is-active")));
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let visible = false;
-    let hovered = false;
-    let left = DWELL;
-    let started = 0;
-    let timer = 0;
-
-    fig.style.setProperty("--dwell", `${DWELL}ms`);
-    bodies.forEach(place);
 
     function show(i: number) {
       index = (i + bodies.length) % bodies.length;
       bodies.forEach((b, j) => b.classList.toggle("is-active", j === index));
-      dots.forEach((d, j) => d.classList.toggle("is-active", j === index));
-      restart(bodies[index]!, "play");
-      const dot = dots[index];
-      if (dot) restart(dot, "is-active");
-      left = DWELL;
+      const body = bodies[index]!;
+      body.classList.remove("play");
+      void body.offsetWidth;
+      body.classList.add("play");
     }
 
-    function running() {
-      return !still && visible && !hovered && !document.hidden;
-    }
-
-    function tick() {
-      clearTimeout(timer);
-      fig.classList.toggle("paused", !running());
-      if (!running()) return;
-      started = performance.now();
-      timer = window.setTimeout(() => {
-        show(index + 1);
-        tick();
-      }, left);
-    }
-
-    function pause() {
-      if (timer && running()) left = Math.max(0, left - (performance.now() - started));
-      clearTimeout(timer);
-      timer = 0;
-    }
-
-    function update() {
-      pause();
-      tick();
-    }
-
-    if (!still) fig.classList.add("rotating");
-
-    fig.addEventListener("pointerenter", () => {
-      pause();
-      hovered = true;
-      tick();
-    });
-    fig.addEventListener("pointerleave", () => {
-      hovered = false;
-      update();
-    });
-    document.addEventListener("visibilitychange", update);
-
-    let first = true;
-    new IntersectionObserver((entries) => {
-      const was = visible;
-      pause();
-      visible = entries.some((e) => e.isIntersecting);
-      if (visible && first) {
-        first = false;
-        show(index);
-      } else if (visible && !was) {
-        left = Math.max(left, 1500);
-      }
-      tick();
-    }).observe(fig);
+    bodies.forEach(place);
+    show(index);
+    window.setInterval(() => show(index + 1), DWELL);
 
     const ro = new ResizeObserver(() => bodies.forEach(place));
     bodies.forEach((b) => ro.observe(b));
