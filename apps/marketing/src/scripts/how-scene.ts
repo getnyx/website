@@ -724,8 +724,11 @@ export function mount(root: HTMLElement) {
   });
   ui.restart.addEventListener("click", () => { if (vk !== "vuln") { vk = "vuln"; build(); relayout(); root.dataset.variant = "vuln"; } setPlaying(false); void go(0); });
   ui.ticks.forEach((t) => t.addEventListener("click", () => { setPlaying(false); void go(Number(t.dataset.tick)); }));
-  root.addEventListener("keydown", (e) => {
-    if ((e.target as HTMLElement).closest("input,textarea")) return;
+  document.addEventListener("keydown", (e) => {
+    const tg = e.target as HTMLElement;
+    if (!visible || e.metaKey || e.ctrlKey || e.altKey || tg.closest("input,textarea,select,[contenteditable]")) return;
+    if (!root.contains(tg) && tg !== document.body) return;
+    if (beat === 0 && (e.key === "ArrowRight" || e.key === " ")) { e.preventDefault(); setPlaying(true); void go(1); return; }
     if (e.key === "ArrowRight" || (e.key === " " && (e.target as HTMLElement).tagName !== "BUTTON")) {
       e.preventDefault();
       if (root.dataset.phase === "aim") launchResolve?.();
@@ -894,7 +897,7 @@ export function mount(root: HTMLElement) {
         const bd = F("bounds").v;
         if (bd > 0.01) {
           ctx.strokeStyle = rgba(C.san, bd); ctx.lineWidth = 1.5;
-          const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2 + 2, r = px(9, 7);
+          const cx = lerp(x0, x1, 0.86), cy = lerp(y0, y1, 0.62), r = px(9, 7);
           ctx.fillStyle = rgba("#0d1612", bd); ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill(); ctx.stroke();
           ctx.beginPath(); ctx.moveTo(cx - r * 0.45, cy); ctx.lineTo(cx - r * 0.1, cy + r * 0.38); ctx.lineTo(cx + r * 0.5, cy - r * 0.35); ctx.stroke();
         }
