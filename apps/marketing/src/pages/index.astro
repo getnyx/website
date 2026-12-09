@@ -30,6 +30,9 @@ const jsonLd = [
     operatingSystem: "Linux, macOS, Windows",
     softwareVersion: NYX.version,
     license: "https://spdx.org/licenses/GPL-3.0-or-later.html",
+    creator: { "@type": "Person", "@id": "https://getnyx.io/#founder", name: "Eli Peter" },
+    author: { "@type": "Person", "@id": "https://getnyx.io/#founder", name: "Eli Peter" },
+    maintainer: { "@type": "Person", "@id": "https://getnyx.io/#founder", name: "Eli Peter" },
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     url: "https://getnyx.io/",
     downloadUrl: NYX.releases,
@@ -46,6 +49,12 @@ const jsonLd = [
     logo: { "@type": "ImageObject", url: "https://getnyx.io/favicon-512.png", width: 512, height: 512 },
     image: "https://getnyx.io/og/default.png",
     sameAs: ["https://github.com/getnyx"],
+    founder: {
+      "@type": "Person",
+      "@id": "https://getnyx.io/#founder",
+      name: "Eli Peter",
+      sameAs: ["https://www.linkedin.com/in/elipeter", "https://github.com/elicpeter"],
+    },
   },
   { "@context": "https://schema.org", "@type": "WebSite", name: "GetNyx", url: "https://getnyx.io/" },
 ];---
