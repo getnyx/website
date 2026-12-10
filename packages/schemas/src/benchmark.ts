@@ -130,6 +130,9 @@ export const environment = z
   })
   .passthrough();
 
+/** A scanner left out of a run on purpose, with the reason (for example a licence that forbids it). */
+export const excludedScanner = z.object({ id: z.string(), name: z.string(), reason: z.string() });
+
 export const benchmarkRun = z
   .object({
     schema_version: z.literal("1"),
@@ -152,6 +155,7 @@ export const benchmarkRun = z
     }),
     scanners: z.array(scannerResult).min(1),
     files: z.object({ cases: z.string(), findings: z.record(z.string(), z.string()) }),
+    excluded_scanners: z.array(excludedScanner).optional(),
   })
   .superRefine((run, ctx) => {
     if (run.dataset.vulnerable + run.dataset.safe !== run.dataset.case_count)
@@ -219,6 +223,7 @@ export const indexRun = z.object({
     scoring_mode: z.enum(["class", "file"]),
   }),
   scanners: z.array(indexScanner),
+  excluded_scanners: z.array(excludedScanner).optional(),
 });
 export const benchmarkIndex = z.object({ schema_version: z.literal("1"), runs: z.array(indexRun) });
 export type BenchmarkIndex = z.infer<typeof benchmarkIndex>;

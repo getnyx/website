@@ -191,6 +191,19 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
   const cell = (row: Row, b: Board, split: boolean) => {
     const sp = split ? " nx-matrix-split" : "";
     const r = b.rows.find((x) => rowKey(x) === row.key);
+    const excluded = !r
+      ? (b.stable ?? b.nightly)?.excluded_scanners?.find((e) => e.id === row.id)
+      : undefined;
+    if (excluded)
+      return (
+        <td
+          key={b.dataset.id}
+          className={`num text-muted${sp}`}
+          title={`Not run: ${excluded.reason}`}
+        >
+          n/a
+        </td>
+      );
     if (!r)
       return (
         <td
@@ -251,7 +264,7 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
 
       <div className="nx-table-wrap">
         <table className="nx-table nx-matrix">
-          <caption aria-live="polite">{meta.better === "lower" ? "Lower is better. " : ""}Bold: best. –: not run. *: only the languages it reads.</caption>
+          <caption aria-live="polite">{meta.better === "lower" ? "Lower is better. " : ""}Bold: best. –: not run. n/a: left out on purpose (hover for why). *: only the languages it reads.</caption>
           <thead>
             <tr className="nx-matrix-group">
               <td />

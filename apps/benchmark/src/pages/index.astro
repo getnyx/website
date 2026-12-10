@@ -75,7 +75,7 @@ const jsonLd = {
       <summary>Disclaimers</summary>
       <ul class="mt-3 grid list-disc gap-1.5 pl-5 text-sm text-fg-2">
         <li>First-party datasets were built alongside Nyx. They catch regressions; they are not a fair comparison.</li>
-        <li>OpenGrep and Semgrep CE scores depend on their pinned rule packs. Semgrep CE follows taint within one function only.</li>
+        <li>Every tool runs in its strongest free configuration (the methodology lists each one). OpenGrep and Semgrep CE scores depend on their pinned rule packs; OpenGrep follows taint across functions and files, Semgrep CE within one function only.</li>
         <li>We ran every tool ourselves. Their makers have not reviewed these results. Spot an error? <a class="nx-link" href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a></li>
       </ul>
     </details>
