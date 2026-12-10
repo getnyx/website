@@ -198,7 +198,7 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
       return (
         <td
           key={b.dataset.id}
-          className={`num text-subtle${sp}`}
+          className={`num text-muted${sp}`}
           title={`Not run: ${excluded.reason}`}
         >
           n/a
