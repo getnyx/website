@@ -37,7 +37,10 @@ describe("benchmark client", () => {
   it("builds history series", () => {
     const run = index.runs[0]!;
     const h = history(index, run.dataset.id, run.channel, "f1");
-    expect([...h.keys()].length).toBe(run.scanners.length);
+    const scannerNames = new Set(index.runs
+      .filter((r) => r.dataset.id === run.dataset.id && r.channel === run.channel)
+      .flatMap((r) => r.scanners.map((s) => s.name)));
+    expect(new Set(h.keys())).toEqual(scannerNames);
   });
   it("summarises where Nyx stands", () => {
     const s = standing(index);
