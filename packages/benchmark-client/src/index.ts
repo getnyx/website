@@ -92,6 +92,20 @@ export function rank<T extends { metrics: Metrics }>(rows: T[], key: MetricKey):
   });
 }
 
+export function scoresAllCases(status: string, metrics: Metrics, total: number): boolean {
+  return status === "ok" && metrics.cases === total && metrics.errors === 0 && (metrics.skipped ?? 0) === 0;
+}
+
+export function sameDataset(a: IndexRun["dataset"], b: IndexRun["dataset"]): boolean {
+  return a.id === b.id && a.commit === b.commit && a.scoring_mode === b.scoring_mode &&
+    a.case_count === b.case_count && a.vulnerable === b.vulnerable && a.safe === b.safe;
+}
+
+export function comparableRow(row: BoardRow, board: Board): boolean {
+  const run = row.nightly ? board.nightly : board.stable;
+  return !!run && sameDataset(run.dataset, board.dataset) && scoresAllCases(row.status, row.metrics, run.dataset.case_count);
+}
+
 export type HistoryPoint = { run_id: string; created_at: string; version: string; value: number | null; status: string };
 
 /** Per-scanner history of one metric on one dataset and channel, oldest first. */
@@ -169,13 +183,19 @@ export function coverageNote(c: { languages: string[] | null; cases: number; of:
   return `${langs.map(languageName).join(" and ")} only, ${n}`;
 }
 
+export function scoredNote(metrics: Metrics, total: number, coverage?: Parameters<typeof coverageNote>[0], languages?: string[]): string | null {
+  if (metrics.cases === total) return null;
+  return coverage?.cases === metrics.cases && coverage.of === total ? coverageNote(coverage, languages) :
+    `${metrics.cases.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} cases`;
+}
+
 export function githubRunUrl(run: BenchmarkRun): string | null {
   const u = run.environment.github_run_url;
   return typeof u === "string" && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+/.test(u) ? u : null;
 }
 
 /** One scanner's place on one dataset, for the overview charts. */
-export type StandingEntry = { id: string; name: string; nyx: "stable" | "nightly" | null; value: number | null; seconds: number | null; full: boolean };
+export type StandingEntry = { id: string; name: string; nyx: "stable" | "nightly" | null; value: number | null; seconds: number | null; full: boolean; cases: number; total: number };
 export type DatasetStanding = {
   dataset: IndexRun["dataset"];
   /** F1, or recall on a dataset with no safe cases. */
@@ -217,31 +237,38 @@ export function standing(index: BenchmarkIndex, opts: { firstParty?: boolean } =
   let anyNightly = false;
   for (const b of boards(index)) {
     if (b.dataset.first_party && !opts.firstParty) continue;
-    const nyx = b.rows.find((r) => r.id === "nyx" && r.nightly) ?? b.rows.find((r) => r.id === "nyx" && !r.nightly);
-    if (!nyx || nyx.status === "failed") continue;
-    anyNightly ||= nyx.nightly;
     const metric: "f1" | "recall" = b.dataset.safe === 0 ? "recall" : "f1";
+    const builds = b.rows.filter((r) => r.id === "nyx" && comparableRow(r, b) && r.metrics[metric] !== null);
+    const nyx = builds.find((r) => r.nightly) ?? builds[0];
+    if (!nyx) continue;
     const others = b.rows.filter((r) => r.id !== "nyx");
+    const rankedOthers = others.filter((r) => comparableRow(r, b) && r.metrics[metric] !== null);
+    if (!rankedOthers.length) continue;
+    anyNightly ||= nyx.nightly;
     const entry = (r: BoardRow): StandingEntry => ({
       id: r.id,
       name: r.name,
       nyx: r.id === "nyx" ? (r.nightly ? "nightly" : "stable") : null,
       value: r.status === "failed" ? null : r.metrics[metric],
       seconds: r.scan_seconds_median,
-      full: !r.coverage || r.coverage.cases >= r.coverage.of,
+      full: comparableRow(r, b),
+      cases: r.metrics.cases,
+      total: (r.nightly ? b.nightly : b.stable)!.dataset.case_count,
     });
     const nyxEntry = entry(nyx);
     const otherEntries = others.map(entry);
-    const field = [nyxEntry, ...otherEntries.filter((e) => e.full && e.value !== null)];
-    const v = nyxEntry.value ?? -1;
-    const rankOf = 1 + field.filter((e) => e !== nyxEntry && (e.value ?? -1) > v + 1e-9).length;
-    const best = otherEntries.filter((e) => e.full && e.value !== null).sort((a, b) => (b.value ?? 0) - (a.value ?? 0))[0] ?? null;
-    const otherTimes = otherEntries.filter((e) => e.full && e.seconds).map((e) => e.seconds!);
+    const v = nyx.metrics[metric]!;
+    const rankOf = 1 + rankedOthers.filter((r) => r.metrics[metric]! > v + 1e-9).length;
+    const best = entry(rank(rankedOthers, metric)[0]!);
+    const timedRun = nyx.nightly ? b.nightly! : b.stable!;
+    const otherTimes = timedRun.scanners
+      .filter((r) => r.id !== "nyx" && scoresAllCases(r.status, r.metrics, timedRun.dataset.case_count))
+      .map((r) => r.scan_seconds_median).filter((t): t is number => t !== null && t > 0);
     const mt = median(otherTimes);
     const speedup = mt !== null && nyxEntry.seconds ? mt / nyxEntry.seconds : null;
     const stableNyx = b.rows.find((r) => r.id === "nyx" && !r.nightly);
     const entries = [nyxEntry, ...(nyx.nightly && stableNyx ? [entry(stableNyx)] : []), ...otherEntries];
-    out.push({ dataset: b.dataset, metric, nyx: nyxEntry, rank: rankOf, field: field.length, best, speedup, entries });
+    out.push({ dataset: b.dataset, metric, nyx: nyxEntry, rank: rankOf, field: rankedOthers.length + 1, best, speedup, entries });
   }
   const ranked = out.filter((d) => d.nyx.value !== null);
   const speeds = out.map((d) => d.speedup).filter((s): s is number => s !== null && s > 0);

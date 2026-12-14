@@ -1,21 +1,24 @@
 ---
 /** One row per category, language or suite; each scanner gets recall, FP rate and F1 on that slice. */
-import type { BenchmarkRun } from "@getnyx/benchmark-client";
+import { scoresAllCases, scoredNote, type BenchmarkRun } from "@getnyx/benchmark-client";
 import { fmtRate, fmtInt } from "@getnyx/ui/react";
 interface Props { run: BenchmarkRun; by: "by_category" | "by_language" | "by_suite"; caption: string; labels?: Record<string, string> }
 const { run, by, caption, labels = {} } = Astro.props;
 const keys = [...new Set(run.scanners.flatMap((s) => Object.keys(s.metrics[by])))].sort((a, b) => (labels[a] ?? a).localeCompare(labels[b] ?? b));
-// Case counts come from the scanner that scored the most of the slice: a
-// scanner that skipped some of it (unsupported language) would undercount.
+const totals = new Map(keys.map((k) => [k, Math.max(0, ...run.scanners.map(({ metrics }) => {
+  const m = metrics[by][k];
+  return m ? m.cases + m.errors + (m.skipped ?? 0) : 0;
+}))]));
+const total = (k: string) => totals.get(k)!;
 const fullest = (k: string) =>
-  run.scanners.map((s) => s.metrics[by][k]).filter((m) => m).sort((a, b) => b!.cases - a!.cases)[0];
-const vulnerable = (k: string) => {
-  const m = fullest(k);
-  return m ? m.tp + m.fn : null;
-};
+  run.scanners.map((s) => s.metrics[by][k]).find((m) => m?.cases === total(k));
 const safe = (k: string) => {
   const m = fullest(k);
-  return m ? m.fp + m.tn : null;
+  return m ? m.fp + m.tn : run.dataset.safe === 0 ? 0 : null;
+};
+const counts = (k: string) => {
+  const negatives = safe(k);
+  return negatives !== null ? `${fmtInt(total(k) - negatives)} / ${fmtInt(negatives)}` : fmtInt(total(k));
 };
 const label = (k: string) => labels[k] ?? k.replace(/_/g, " ");
 // One cell per slice and scanner. Slices with no safe cases are scored on
@@ -27,7 +30,14 @@ const value = (s: BenchmarkRun["scanners"][number], k: string) => {
   // F1 and recall are 0, not undefined, when a scanner found none of the slice's vulnerable cases.
   return m[scoreOf(k)] ?? (m.tp + m.fn > 0 ? 0 : null);
 };
-const best = (k: string) => Math.max(-1, ...run.scanners.map((s) => value(s, k) ?? -1));
+const comparable = (s: BenchmarkRun["scanners"][number], k: string) => {
+  const m = s.metrics[by][k];
+  return !!m && scoresAllCases(s.status, m, total(k));
+};
+const best = (k: string) => {
+  const values = run.scanners.filter((s) => comparable(s, k)).map((s) => value(s, k)).filter((v): v is number => v != null);
+  return values.length > 1 ? Math.max(...values) : null;
+};
 ---
 {keys.length > 0 && (
   <div>
@@ -38,7 +48,7 @@ const best = (k: string) => Math.max(-1, ...run.scanners.map((s) => value(s, k) 
       <thead>
         <tr>
           <th scope="col">Slice</th>
-          <th scope="col" class="num">Vulnerable / safe</th>
+          <th scope="col" class="num">Cases</th>
           {run.scanners.map((s) => <th scope="col" class="num">{s.name}</th>)}
         </tr>
       </thead>
@@ -49,12 +59,17 @@ const best = (k: string) => Math.max(-1, ...run.scanners.map((s) => value(s, k) 
               {label(k)}
               {scoreOf(k) === "recall" && <span class="nx-matrix-tag">recall</span>}
             </th>
-            <td class="num text-muted">{fmtInt(vulnerable(k))} / {fmtInt(safe(k))}</td>
+            <td class="num text-muted" title={safe(k) === null ? "Total" : "Vulnerable / safe"}>{counts(k)}</td>
             {run.scanners.map((s) => {
               const v = value(s, k);
               if (v === undefined) return <td class="num text-subtle" title={`${s.name} does not read this slice`}>–</td>;
-              const top = v != null && v === best(k) && v > 0;
-              return <td class={`num${top ? " nx-best" : ""}`}>{v == null ? "n/a" : v.toFixed(2)}</td>;
+              const m = s.metrics[by][k]!;
+              const note = scoredNote(m, total(k));
+              const top = v != null && comparable(s, k) && v === best(k) && v > 0;
+              return <td class={`num${top ? " nx-best" : ""}`}>
+                {v == null ? "n/a" : v.toFixed(2)}
+                {note && <span class="block text-xs text-muted">{note}</span>}
+              </td>;
             })}
           </tr>
         ))}
@@ -69,7 +84,7 @@ const best = (k: string) => Math.max(-1, ...run.scanners.map((s) => value(s, k) 
       <thead>
         <tr>
           <th scope="col" rowspan="2">Slice</th>
-          <th scope="col" rowspan="2" class="num">Cases (vuln / safe)</th>
+          <th scope="col" rowspan="2" class="num">Cases</th>
           {run.scanners.map((s) => <th scope="colgroup" colspan="3" class="text-center">{s.name}</th>)}
         </tr>
         <tr>
@@ -86,7 +101,7 @@ const best = (k: string) => Math.max(-1, ...run.scanners.map((s) => value(s, k) 
         {keys.map((k) => (
           <tr>
             <th scope="row">{label(k)}</th>
-            <td class="num">{fmtInt(vulnerable(k))} / {fmtInt(safe(k))}</td>
+            <td class="num" title={safe(k) === null ? "Total" : "Vulnerable / safe"}>{counts(k)}</td>
             {run.scanners.map((s) => {
               const m = s.metrics[by][k];
               return (

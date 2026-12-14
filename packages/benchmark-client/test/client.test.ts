@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boards, filterCases, fmtFactor, history, latestPerDataset, rank, standing, type BenchmarkIndex } from "../src";
+import { boards, comparableRow, filterCases, fmtFactor, history, latestPerDataset, rank, standing, type BenchmarkIndex } from "../src";
 import { loadCases, loadIndex, loadRun } from "../src/node";
 
 const index = loadIndex();
@@ -51,6 +51,28 @@ describe("benchmark client", () => {
     expect(standing(index, { firstParty: true }).datasets.length).toBeGreaterThanOrEqual(s.datasets.length);
     expect(fmtFactor(4.12)).toBe("4.1×");
     expect(fmtFactor(0.5)).toBe("2.0×");
+  });
+  it("ranks completed full inputs and compares scan times within Nyx's run", () => {
+    const base = index.runs.find((r) => r.channel === "stable" && !r.dataset.first_party && r.scanners.some((s) => s.id === "nyx"))!;
+    const source = base.scanners.find((s) => s.id === "nyx")!;
+    const nyx = {
+      ...source, status: "ok" as const, scan_seconds_median: 2,
+      metrics: { ...source.metrics, cases: base.dataset.case_count, errors: 0, skipped: 0, f1: 0.8, recall: 0.8 },
+    };
+    const other = { ...nyx, id: "other", name: "Other", scan_seconds_median: 6, metrics: { ...nyx.metrics, f1: 0.7, recall: 0.7 } };
+    const narrow = { ...other, id: "narrow", coverage: undefined, metrics: { ...other.metrics, f1: 1, recall: 1, cases: nyx.metrics.cases - 1, skipped: 1 } };
+    const failed = { ...other, id: "partial", status: "partial" as const, metrics: { ...other.metrics, f1: 1, recall: 1 } };
+    const stable = { ...base, scanners: [nyx, narrow, failed, other] };
+    const nightly = { ...base, run_id: base.run_id.replace("stable", "nightly"), channel: "nightly" as const,
+      scanners: [{ ...nyx, scan_seconds_median: 1 }, { ...other, scan_seconds_median: 4 }] };
+    const build = (n = nightly) => ({ ...index, runs: [n, stable] });
+    const d = standing(build()).datasets[0]!;
+    expect([d.rank, d.field, d.best?.id, d.speedup]).toEqual([1, 2, "other", 4]);
+    expect(standing(build({ ...nightly, scanners: [nightly.scanners[0]!] })).speedup).toBeNull();
+    const differentCases = build({ ...nightly, dataset: { ...nightly.dataset, commit: "a".repeat(40) } });
+    const board = boards(differentCases)[0]!;
+    expect(comparableRow(board.rows.find((row) => row.nightly)!, board)).toBe(false);
+    expect(standing(differentCases).datasets[0]!.nyx.nyx).toBe("stable");
   });
   it("refuses run ids that could escape the data directory", () => {
     expect(() => loadRun("../../etc")).toThrow();

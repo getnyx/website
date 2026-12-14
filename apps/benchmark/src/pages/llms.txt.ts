@@ -29,13 +29,13 @@ export function GET() {
     "",
     `## Results by dataset (latest run of each)`,
     "",
-    `Counting its best build per dataset, Nyx ranks first on ${indep.filter((d) => d.rank === 1).length} of ${indep.length} independent datasets.`,
+    `Nyx ranks first on ${indep.filter((d) => d.rank === 1).length} of ${indep.length} independent datasets with comparable results.`,
     "",
     ...st.datasets.flatMap((d) => {
       const rows = d.entries
         .filter((e) => e.value !== null)
-        .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
-        .map((e) => `  - ${e.name}${e.nyx ? ` (${e.nyx})` : ""}: ${f(e.value)}${e.full ? "" : " (partial coverage)"}`);
+        .sort((a, b) => Number(b.full) - Number(a.full) || (b.value ?? 0) - (a.value ?? 0))
+        .map((e) => `  - ${e.name}${e.nyx ? ` (${e.nyx})` : ""}: ${f(e.value)}${e.full ? "" : ` (${e.cases} of ${e.total} cases)`}`);
       return [
         `### ${d.dataset.title}${d.dataset.first_party ? " (written by the Nyx authors)" : ""}`,
         `${d.dataset.case_count} cases, ${d.metric === "f1" ? "F1" : "recall"}. ${base}/datasets/${d.dataset.id}`,

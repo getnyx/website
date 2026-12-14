@@ -2,7 +2,7 @@
 import Page from "../../layouts/Page.astro";
 import { allRuns } from "../../lib/data";
 import { fmtDate, fmtRate, fmtInt } from "@getnyx/ui/react";
-import { shortTitle } from "@getnyx/benchmark-client";
+import { scoresAllCases, scoredNote, shortTitle, type Metrics } from "@getnyx/benchmark-client";
 const runs = allRuns();
 ---
 <Page title="All Nyx benchmark runs" description="Every published benchmark run, newest first, with the F1 score of each scanner and links to full results and raw data." path="/runs">
@@ -12,31 +12,37 @@ const runs = allRuns();
     <p class="text-muted mt-2 text-sm">Newest first · <a class="nx-link" href="/data/index.json">JSON</a></p>
     <div class="nx-table-wrap mt-6">
       <table class="nx-table nx-table-stack runs">
-        <caption class="sr-only">Nyx F1 and the best other scanner's F1 per run.</caption>
+        <caption class="sr-only">Nyx and the highest comparable score from another scanner per run.</caption>
         <thead>
           <tr>
             <th scope="col">Run</th>
             <th scope="col">Date</th>
             <th scope="col">Channel</th>
             <th scope="col" class="num">Cases</th>
-            <th scope="col" class="num">Nyx F1</th>
-            <th scope="col">Best other F1</th>
+            <th scope="col" class="num">Nyx score</th>
+            <th scope="col">Best other score</th>
           </tr>
         </thead>
         <tbody>
           {runs.map((r) => {
             const nyx = r.scanners.find((x) => x.id === "nyx");
-            const score = (m: { f1: number | null; recall: number | null }) => m.f1 ?? m.recall;
-            const best = r.scanners.filter((x) => x.id !== "nyx" && x.status !== "failed").sort((a, b) => (score(b.metrics) ?? -1) - (score(a.metrics) ?? -1))[0];
-            const tag = (m: { f1: number | null }) => (m.f1 === null ? <span class="text-muted"> recall</span> : null);
+            const recallOnly = r.dataset.safe === 0;
+            const score = (m: Metrics) => recallOnly ? m.recall : m.f1;
+            const best = r.scanners.filter((x) => x.id !== "nyx" && score(x.metrics) !== null && scoresAllCases(x.status, x.metrics, r.dataset.case_count))
+              .sort((a, b) => score(b.metrics)! - score(a.metrics)!)[0];
+            const tag = recallOnly ? <span class="text-muted"> recall</span> : null;
+            const note = nyx ? scoredNote(nyx.metrics, r.dataset.case_count, nyx.coverage) : null;
             return (
               <tr>
                 <th scope="row"><a class="nx-link" href={`/runs/${r.run_id}`}>{shortTitle(r.dataset)}</a></th>
                 <td data-label="Date">{fmtDate(r.created_at)}</td>
                 <td data-label="Channel">{r.channel}</td>
                 <td data-label="Cases" class="num">{fmtInt(r.dataset.case_count)}</td>
-                <td data-label="Nyx F1" class="num">{nyx ? (nyx.status === "failed" ? "failed" : <span>{fmtRate(score(nyx.metrics))}{tag(nyx.metrics)}</span>) : "–"}</td>
-                <td data-label="Best other F1">{best ? <span><span class="tabular-nums">{fmtRate(score(best.metrics))}</span>{tag(best.metrics)} <span class="text-muted">{best.name}</span></span> : "–"}</td>
+                <td data-label="Nyx score" class="num">
+                  {nyx ? (nyx.status === "failed" ? "failed" : <span>{fmtRate(score(nyx.metrics))}{tag}</span>) : "–"}
+                  {note && <span class="block text-xs text-muted">{note}</span>}
+                </td>
+                <td data-label="Best other score">{best ? <span><span class="tabular-nums">{fmtRate(score(best.metrics))}</span>{tag} <span class="text-muted">{best.name}</span></span> : "–"}</td>
               </tr>
             );
           })}

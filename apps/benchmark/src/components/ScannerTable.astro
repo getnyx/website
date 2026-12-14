@@ -2,7 +2,7 @@
 /** Every scanner in one run, as a real table: the canonical, crawlable view of a result. */
 import type { BenchmarkRun } from "@getnyx/benchmark-client";
 import { RankedBars, fmtRate, fmtSeconds, fmtBytes, fmtInt } from "@getnyx/ui/react";
-import { coverageNote } from "@getnyx/benchmark-client";
+import { scoresAllCases, scoredNote } from "@getnyx/benchmark-client";
 interface Props { run: BenchmarkRun; caption?: string }
 const { run, caption } = Astro.props;
 // A nightly Nyx build is named by its commit on the main branch, not a release.
@@ -10,26 +10,23 @@ const version = (s: BenchmarkRun["scanners"][number]) =>
   run.channel === "nightly" && s.id === "nyx" ? `master ${s.commit ? s.commit.slice(0, 7) : ""}`.trim() : s.version;
 // With no safe cases there are no false positives to count, so recall is the score.
 const metric = run.dataset.safe === 0 ? "recall" : "f1";
-const rows = [...run.scanners].sort((a, b) => (b.metrics.overall[metric] ?? -1) - (a.metrics.overall[metric] ?? -1));
-const bars = rows.map((s) => {
-  const m = s.metrics.overall;
-  const note = coverageNote(s.coverage, run.dataset.languages);
-  return {
-    key: s.id,
-    label: s.status === "ok" ? s.name : `${s.name} (${s.status})`,
-    text: s.name,
-    sub: note ?? undefined,
-    value: s.status === "failed" ? null : m[metric],
-    kind: s.id === "nyx" ? ("focus" as const) : ("other" as const),
-  };
-});
+const eligible = (s: BenchmarkRun["scanners"][number]) => scoresAllCases(s.status, s.metrics.overall, run.dataset.case_count);
+const ranked = run.scanners.filter(eligible).sort((a, b) => (b.metrics.overall[metric] ?? -1) - (a.metrics.overall[metric] ?? -1));
+const rows = [...ranked, ...run.scanners.filter((s) => !eligible(s))];
+const bars = ranked.map((s) => ({
+  key: s.id,
+  label: s.name,
+  text: s.name,
+  value: s.metrics.overall[metric],
+  kind: s.id === "nyx" ? ("focus" as const) : ("other" as const),
+}));
 ---
-<RankedBars rows={bars} title={`${metric === "f1" ? "F1" : "Recall"} per scanner on ${run.dataset.title}`} />
+{bars.length > 0 && <RankedBars rows={bars} title={`${metric === "f1" ? "F1" : "Recall"} per scanner on ${run.dataset.title}`} />}
 <details class="nx-more mt-6" open data-collapse-mobile>
 <summary>All numbers</summary>
 <div class="nx-table-wrap">
   <table class="nx-table nx-table-stack">
-    <caption>{caption ?? `${run.dataset.title}: ${fmtInt(run.dataset.case_count)} cases (${fmtInt(run.dataset.vulnerable)} vulnerable, ${fmtInt(run.dataset.safe)} safe), sorted by F1.`}</caption>
+    <caption>{caption ?? `${run.dataset.title} · ${fmtInt(run.dataset.case_count)} cases (${fmtInt(run.dataset.vulnerable)} vulnerable, ${fmtInt(run.dataset.safe)} safe)`}</caption>
     <thead>
       <tr>
         <th scope="col">Scanner</th>
@@ -49,12 +46,13 @@ const bars = rows.map((s) => {
     <tbody>
       {rows.map((s) => {
         const m = s.metrics.overall;
+        const coverage = scoredNote(m, run.dataset.case_count, s.coverage, run.dataset.languages);
         return (
           <tr>
             <th scope="row">
               <a class="nx-link" href={`#scanner-${s.id}`}>{s.name}</a> <span class="text-muted font-normal">{version(s)}</span>
               {s.status !== "ok" && <span class="nx-badge ml-2">{s.status}</span>}
-              {coverageNote(s.coverage, run.dataset.languages) && <span class="block text-xs font-normal text-muted">{coverageNote(s.coverage, run.dataset.languages)}</span>}
+              {coverage && <span class="block text-xs font-normal text-muted">{coverage}</span>}
             </th>
             <td data-label="Precision" class="num">{fmtRate(m.precision)}</td>
             <td data-label="Recall" class="num">{fmtRate(m.recall)}</td>

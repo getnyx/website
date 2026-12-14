@@ -10,12 +10,14 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   boards,
+  comparableRow,
+  scoredNote,
   shortTitle,
   type BenchmarkIndex,
   type Board,
   type BoardRow,
 } from "@getnyx/benchmark-client";
-import { fmtBytes, fmtInt, fmtSeconds } from "@getnyx/ui/react";
+import { fmtBytes, fmtSeconds } from "@getnyx/ui/react";
 
 type ViewKey = "f1" | "precision" | "recall" | "fpr" | "time" | "memory";
 type View = {
@@ -54,7 +56,7 @@ const VIEWS: View[] = [
     key: "time",
     label: "Scan time",
     better: "lower",
-    note: "Median time to scan the whole dataset. Lower is better.",
+    note: "Median scan time.",
   },
   {
     key: "memory",
@@ -68,7 +70,9 @@ type Row = { key: string; id: string; name: string; sub: string; nyx: boolean };
 
 const rowKey = (r: BoardRow) =>
   r.id === "nyx" ? (r.nightly ? "nyx:nightly" : "nyx:stable") : r.id;
-const full = (r: BoardRow) => !r.coverage || r.coverage.cases >= r.coverage.of;
+const canHighlight = (r: BoardRow, b: Board, view: ViewKey) => comparableRow(r, b) && (
+  (view !== "time" && view !== "memory") || r.run_id === (b.stable ?? b.nightly)?.run_id
+);
 
 function valueOf(r: BoardRow, b: Board, view: ViewKey): number | null {
   if (r.status === "failed") return null;
@@ -132,7 +136,7 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
     const m = new Map<string, Row & { n: number; rankSum: number }>();
     for (const b of all) {
       const ranked = b.rows
-        .filter((r) => full(r) && valueOf(r, b, "f1") !== null)
+        .filter((r) => comparableRow(r, b) && valueOf(r, b, "f1") !== null)
         .sort((x, y) => valueOf(y, b, "f1")! - valueOf(x, b, "f1")!);
       for (const r of b.rows) {
         const k = rowKey(r);
@@ -155,7 +159,7 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
           n: 0,
           rankSum: 0,
         };
-        if (!b.dataset.first_party && full(r)) {
+        if (!b.dataset.first_party) {
           const i = ranked.indexOf(r);
           if (i >= 0) {
             row.n += 1;
@@ -178,7 +182,7 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
   const best = new Map<string, number>();
   for (const b of columns) {
     const vs = b.rows
-      .filter(full)
+      .filter((r) => canHighlight(r, b, view))
       .map((r) => valueOf(r, b, view))
       .filter((v): v is number => v !== null);
     if (vs.length > 1)
@@ -221,25 +225,22 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
         </td>
       );
     const v = valueOf(r, b, view);
-    const partial = !full(r);
+    const partial = !comparableRow(r, b);
     const top =
-      !partial &&
+      canHighlight(r, b, view) &&
       v !== null &&
       best.get(b.dataset.id) !== undefined &&
       Math.abs(v - best.get(b.dataset.id)!) <
         (view === "time" || view === "memory" ? 1e-9 : 0.005);
-    const title =
-      partial && r.coverage
-        ? `Scored on ${fmtInt(r.coverage.cases)} of ${fmtInt(r.coverage.of)} cases, the ones in languages it reads`
-        : undefined;
+    const total = (r.nightly ? b.nightly : b.stable)?.dataset.case_count ?? b.dataset.case_count;
+    const note = scoredNote(r.metrics, total) ?? (partial ? (r.status === "ok" ? "Different case set" : r.status) : null);
     return (
       <td
         key={b.dataset.id}
         className={`num${top ? " nx-best" : ""}${partial ? " text-muted" : ""}${v === null ? " text-subtle" : ""}${sp}`}
-        title={title}
       >
         {show(v, view)}
-        {partial && v !== null && <sup aria-label="partial coverage">*</sup>}
+        {note && <span className="block text-xs text-muted">{note}</span>}
       </td>
     );
   };
@@ -264,7 +265,7 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
 
       <div className="nx-table-wrap">
         <table className="nx-table nx-matrix">
-          <caption aria-live="polite">{meta.better === "lower" ? "Lower is better. " : ""}Bold: best. –: not run. n/a: left out on purpose (hover for why). *: only the languages it reads.</caption>
+          <caption aria-live="polite" className="sr-only">{meta.label} by scanner and dataset</caption>
           <thead>
             <tr className="nx-matrix-group">
               <td />

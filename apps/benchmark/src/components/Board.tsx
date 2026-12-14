@@ -3,8 +3,9 @@
  * plus Nyx's newest nightly build, as ranked bars over the full table.
  */
 import {
-  coverageNote,
+  comparableRow,
   rank,
+  scoredNote,
   METRICS,
   type Board as BoardData,
   type BoardRow,
@@ -51,9 +52,18 @@ export default function Board({
   // A dataset with no safe cases has no precision, F1 or FPR to rank by.
   const recallOnly = b.dataset.safe === 0;
   const key: MetricKey = recallOnly ? "recall" : metric;
-  const rows = rank(b.rows, key);
+  const ranked = rank(b.rows.filter((row) => comparableRow(row, b)), key);
+  const unranked = b.rows.filter((row) => !comparableRow(row, b));
+  const rows = [...ranked, ...unranked];
+  const note = (row: BoardRow) => {
+    const total = (row.nightly ? b.nightly : b.stable)!.dataset.case_count;
+    return scoredNote(row.metrics, total, row.coverage) ??
+      (row.status === "ok" && !comparableRow(row, b) ? `${fmtInt(total)} cases · different case set` : null);
+  };
   const stableNyx = b.rows.find((r) => r.id === "nyx" && !r.nightly);
-  const nightlyNyx = b.rows.find((r) => r.id === "nyx" && r.nightly);
+  const nightlyNyx = ranked.find((r) => r.id === "nyx" && r.nightly);
+  const getDelta = (row: BoardRow) => row === nightlyNyx && stableNyx && comparableRow(stableNyx, b)
+    ? delta(row, stableNyx, key) : null;
   return (
     <div>
       <p className="text-sm text-muted">
@@ -76,34 +86,25 @@ export default function Board({
         )}
       </p>
       <div className="nx-card mt-3">
-        <RankedBars
+        {ranked.length > 0 && <RankedBars
           title={`${b.dataset.title}, ranked by ${recallOnly ? "Recall" : meta.label}`}
           max={1}
-          rows={rows.map((s) => {
-            const d =
-              s.nightly && s.id === "nyx" && b.stable
-                ? delta(s, stableNyx, key)
-                : null;
+          rows={ranked.map((s) => {
+            const d = getDelta(s);
             const isNyx = s.id === "nyx";
             const focus = isNyx && (s.nightly || !nightlyNyx);
-            const note = coverageNote(s.coverage);
             return {
               key: s.key,
-              text: `${s.name}${s.nightly ? " nightly" : ""} ${versionLabel(s)}${note ? `, ${note}` : ""}`,
+              text: `${s.name}${s.nightly ? " nightly" : ""} ${versionLabel(s)}`,
               label: (
                 <span className={isNyx ? "font-semibold" : undefined}>
                   {s.name}
                   {s.nightly && (
                     <span className="nx-badge ml-1.5">nightly</span>
                   )}
-                  {s.status !== "ok" && (
-                    <span className="nx-badge nx-sev-high ml-1.5">
-                      {s.status}
-                    </span>
-                  )}
                 </span>
               ),
-              sub: note ?? <span className="font-mono">{versionLabel(s)}</span>,
+              sub: <span className="font-mono">{versionLabel(s)}</span>,
               value: s.metrics[key],
               display: fmtRate(s.metrics[key]),
               kind: focus ? "focus" : isNyx ? "ring" : "other",
@@ -114,15 +115,14 @@ export default function Board({
               ),
             };
           })}
-        />
-        <details className="nx-more mt-4 border-t border-line pt-3">
+        />}
+        <details className="nx-more mt-4 border-t border-line pt-3" open={unranked.length > 0}>
           <summary>All numbers</summary>
           <div>
             <div className="nx-table-wrap">
               <table className="nx-table nx-table-stack">
                 <caption className="sr-only">
-                  {b.dataset.title}, ranked by{" "}
-                  {recallOnly ? "Recall" : meta.label}
+                  {b.dataset.title} scanner results
                 </caption>
                 <thead>
                   <tr>
@@ -133,13 +133,6 @@ export default function Board({
                         key={m.key}
                         scope="col"
                         className="num"
-                        aria-sort={
-                          m.key === key
-                            ? m.better === "higher"
-                              ? "descending"
-                              : "ascending"
-                            : undefined
-                        }
                       >
                         {m.label}
                       </th>
@@ -157,10 +150,8 @@ export default function Board({
                 </thead>
                 <tbody>
                   {rows.map((s) => {
-                    const d =
-                      s.nightly && s.id === "nyx" && b.stable
-                        ? delta(s, stableNyx, key)
-                        : null;
+                    const d = getDelta(s);
+                    const coverage = note(s);
                     return (
                       <tr
                         key={s.key}
@@ -181,9 +172,9 @@ export default function Board({
                               {s.status}
                             </span>
                           )}
-                          {coverageNote(s.coverage) && (
+                          {coverage && (
                             <span className="block text-xs font-normal text-muted">
-                              {coverageNote(s.coverage)}
+                              {coverage}
                             </span>
                           )}
                         </th>
