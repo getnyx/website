@@ -15,7 +15,7 @@ const productLabel = (post: (typeof posts)[number]) => {
   return version ? `Nyx ${version.replaceAll("-", ".")}` : "Nyx";
 };
 ---
-<Page title="Blog: Nyx releases and engineering notes | GetNyx" description="Release notes and engineering write-ups from the Nyx project: what changed in each version and why." path="/blog" current="Blog">
+<Page title="Releases and engineering notes | Nyx" description="Release notes and engineering write-ups from the Nyx project: what changed in each version and why." path="/blog" current="Blog">
   <div class="nx-container py-10 md:py-16">
     <header class="flex items-baseline justify-between gap-4 border-b border-line pb-6">
       <h1 class="nx-h1">Releases &amp; engineering notes</h1>
@@ -38,7 +38,15 @@ const productLabel = (post: (typeof posts)[number]) => {
           {featured.id === "nyx-0-9-0" ? (
             <p class="mt-4 max-w-lg text-fg-2">Nyx now analyzes independent files in parallel. After an edit, it reuses results for files whose inputs stayed the same.</p>
           ) : featured.data.description !== featured.data.title && <p class="mt-4 text-fg-2">{featured.data.description}</p>}
-          <a class="nx-link mt-5 inline-block font-medium" href={`/blog/${featured.id}`}>Read the release notes <span aria-hidden="true">→</span></a>
+          <div class="mt-4 flex flex-wrap items-center gap-x-6">
+            <a class="nx-link inline-flex min-h-11 items-center font-medium" href={`/blog/${featured.id}`}>Read the release notes</a>
+            {featured.id === "nyx-0-9-0" && (
+              <a class="nx-link inline-flex min-h-11 items-center gap-2" href="/blog/nyx-0-9-0#walkthrough">
+                <svg width="13" height="14" viewBox="0 0 13 14" fill="none" aria-hidden="true"><path d="M1.5 1.2 11.6 7 1.5 12.8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+                Watch the walkthrough <span class="text-muted text-sm">0:51</span>
+              </a>
+            )}
+          </div>
         </div>
         {featured.id === "nyx-0-9-0" && (
           <figure class="comparison">

@@ -1,0 +1,221 @@
+---
+import "../styles/product.css";
+
+const views = [
+  {
+    label: "Overview",
+    image: "overview",
+    alt: "Nyx overview for ledger-service. The project score is 68 out of 100, with seven findings across three languages.",
+    icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  },
+  {
+    label: "Findings",
+    image: "findings-list",
+    alt: "Seven findings in ledger-service, listed with severity, confidence and review status.",
+    icon: "M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1",
+  },
+  {
+    label: "Finding detail",
+    image: "finding-detail",
+    alt: "An open finding in storage.ts with a two-step recorded flow, a suggested fix and its history over three scans.",
+    icon: "M10 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12ZM14.5 14.5 21 21M7.8 10h4.4M10 7.8v4.4",
+  },
+  {
+    label: "Triage",
+    image: "triage",
+    alt: "The Nyx review queue showing two findings under investigation and five still open.",
+    icon: "M20 11v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9M8 11l4 4L22 4",
+  },
+];
+const start = views.findIndex(v => v.image === "finding-detail");
+---
+<section id="report" class="product" aria-labelledby="ui-heading">
+  <svg class="filaments" viewBox="0 0 1520 720" preserveAspectRatio="none" aria-hidden="true">
+    {Array.from({length: 30}, (_,i) =>
+      <path d={"M-12 "+(105+i*10)+" C182 "+(240-i*9)+" 179 "+(468+i*7)+" 379 "+(526+i*4)+" S766 "+(424+i*4)+" 967 "+(504+i*6)+" S1400 615 1555 "+(530+i*6)} />
+    )}
+    <path d="M-23 463C304 728 956 114 1228 -18" stroke-dasharray="2 6" />
+    <path d="M537 -12C438 105 787 236 1022 84S1350 -34 1538 19" />
+    <path d="M89 42l2.8 16L107 61l-15.2 2.4L89 79l-2.7-15.6L71 61l15.3-3Z" fill="currentColor" />
+    <circle cx="1022" cy="84" r="4" fill="currentColor"/>
+  </svg>
+  <div class="wrap exhibit">
+    <h2 id="ui-heading">Inside a <span>Nyx report</span></h2>
+    <div class="views" role="group" aria-label="Nyx screens">
+      {views.map((view, i) => (
+        <button type="button" aria-pressed={start===i} aria-controls="product-image">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d={view.icon}/></svg>
+          <span>{view.label}</span>
+        </button>
+      ))}
+    </div>
+    <figure>
+      <div class="product-scroll">
+        <div class="product-frame" aria-live="polite" id="product-image">
+          {views.map((view,i) => (
+            <img src={"/docs/nyx/assets/screenshots/docs/serve-"+view.image+".png"}
+              width="1800" height="1113" alt={view.alt} loading="lazy" decoding="async" draggable="false"
+              hidden={i!==start} />
+          ))}
+          <div class="glass" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="pan" aria-hidden="true"><span></span></div>
+      <figcaption>
+        <span>nyx serve <span aria-hidden="true">/</span> ledger-service</span>
+        <button type="button" class="zoom" aria-haspopup="dialog" aria-label="Enlarge Nyx screenshot">
+          Enlarge
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-7 7M4 14v6h6m-6 0 7-7"/></svg>
+        </button>
+      </figcaption>
+    </figure>
+    <a class="guide" href="/docs/nyx/serve">Browser UI guide
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>
+    </a>
+  </div>
+  <dialog aria-labelledby="product-title">
+    <div class="window-bar">
+      <h3 id="product-title" aria-live="polite"></h3>
+      <button type="button" class="earlier" aria-label="Previous screen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+      </button>
+      <button type="button" class="later" aria-label="Next screen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      </button>
+      <button type="button" class="fit" aria-label="Fit screenshot to window" aria-pressed="false" title="Fit screenshot to window">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m0 8v5h5m8 0h5v-5m0-8V3h-5M7 8h10v8H7Z"/></svg>
+      </button>
+      <button type="button" class="close" aria-label="Close screenshot" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+    </div>
+    <div class="expand" tabindex="0" role="region" aria-label="Full Nyx screenshot">
+      <div class="product-frame"></div>
+    </div>
+  </dialog>
+</section>
+
+<script is:inline>
+(() => {
+  const root = document.querySelector(".nyx-home .product");
+  const find = s => root.querySelector(s);
+  const buttons = [...root.querySelectorAll(".views button")];
+  const frame = find("#product-image");
+  const images = [...frame.querySelectorAll("img")];
+  const glass = find(".glass");
+  const scroll = find(".product-scroll");
+  const pan = find(".pan span");
+  const fit = find(".fit");
+  const zoom = find(".zoom");
+  const dialog = find("dialog");
+  const expand = find(".expand");
+  let current = buttons.findIndex(b => b.getAttribute("aria-pressed") === "true");
+
+  // All four captures use the same canvas. Start just past the sidebar on phones.
+  function position(viewport) {
+    const width = viewport.firstElementChild.offsetWidth;
+    viewport.scrollLeft = Math.min(width * .177, width - viewport.clientWidth);
+    viewport.scrollTop = 0;
+  }
+  function copy() {
+    const image = images[current].cloneNode();
+    image.loading = "eager";
+    return image;
+  }
+  function displayLarge() {
+    find("#product-title").textContent = buttons[current].textContent.trim();
+    expand.firstElementChild.replaceChildren(copy());
+    position(expand);
+  }
+  function select(index) {
+    current = (index + buttons.length) % buttons.length;
+    images.forEach((img,i) => {
+      img.hidden = i !== current;
+      buttons[i].setAttribute("aria-pressed", String(i === current));
+    });
+    glass.classList.remove("active");
+    glass.replaceChildren();
+    position(scroll);
+    if (dialog.open) displayLarge();
+  }
+  buttons.forEach((button,i) => {
+    button.onclick = () => select(i);
+    button.onkeydown = event => {
+      const next = { ArrowUp:i-1, ArrowLeft:i-1, ArrowDown:i+1, ArrowRight:i+1, Home:0, End:buttons.length-1 }[event.key];
+      if (next == null) return;
+      event.preventDefault();
+      select(next);
+      buttons[current].focus({ preventScroll:true });
+    };
+  });
+
+  function marker() {
+    pan.style.transform = "translateX(" + 100 * scroll.scrollLeft / scroll.clientWidth + "%)";
+  }
+  scroll.onscroll = marker;
+  const resize = new ResizeObserver(() => {
+    const cropped = scroll.scrollWidth > scroll.clientWidth + 1;
+    pan.parentElement.hidden = !cropped;
+    glass.classList.remove("active");
+    if (cropped) {
+      pan.style.width = 100 * scroll.clientWidth / scroll.scrollWidth + "%";
+      scroll.tabIndex = 0;
+      scroll.setAttribute("role", "region");
+      scroll.setAttribute("aria-label", "Scrollable Nyx screenshot");
+    } else {
+      for (const key of ["tabindex","role","aria-label"]) scroll.removeAttribute(key);
+    }
+    position(scroll);
+    marker();
+  });
+  resize.observe(scroll);
+
+  // Align a magnified second copy with the same point on the original.
+  frame.onpointermove = (e) => {
+    if (e.pointerType !== "mouse" || scroll.scrollWidth > scroll.clientWidth + 1 || dialog.open) return;
+    const rect = frame.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const radius = glass.offsetWidth / 2;
+    if (!glass.firstChild) glass.append(copy());
+    const left = Math.max(4, Math.min(rect.width - radius*2 - 4, x - radius));
+    const top = Math.max(4, Math.min(rect.height - radius*2 - 4, y - radius));
+    glass.style.transform = "translate(" + left + "px," + top + "px)";
+    const scale = Math.max(1.7, 1480 / rect.width);
+    const image = images[current];
+    glass.firstChild.style.width = (image.offsetWidth * scale) + "px";
+    glass.firstChild.style.transform = "translate(" +
+      ((x-left) - (x - image.offsetLeft) * scale) + "px," +
+      ((y-top) - (y - image.offsetTop) * scale) + "px)";
+    glass.classList.add("active");
+  };
+  frame.onpointerleave = () => glass.classList.remove("active");
+  frame.onclick = () => {
+    zoom.focus({ preventScroll:true });
+    zoom.click();
+  };
+  zoom.onclick = () => {
+    glass.classList.remove("active");
+    dialog.classList.remove("fitted");
+    fit.setAttribute("aria-pressed", "false");
+    dialog.showModal();
+    displayLarge();
+  };
+  find(".earlier").onclick = () => select(current-1);
+  find(".later").onclick = () => select(current+1);
+  fit.onclick = () => {
+    const fitted = dialog.classList.toggle("fitted");
+    fit.setAttribute("aria-pressed", String(fitted));
+    position(expand);
+  };
+  dialog.onkeydown = e => {
+    if (e.target === expand) return; // Arrow keys pan the full-size image.
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      select(current + (e.key === "ArrowRight" ? 1 : -1));
+    }
+  };
+  find(".close").onclick = () => dialog.close();
+  dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
+})();
+</script>

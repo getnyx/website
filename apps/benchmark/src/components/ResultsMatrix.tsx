@@ -16,7 +16,7 @@ import {
   type Board,
   type BoardRow,
 } from "@getnyx/benchmark-client";
-import { fmtBytes, fmtInt, fmtSeconds } from "@getnyx/ui/react";
+import { fmtBytes, fmtDate, fmtInt, fmtSeconds } from "@getnyx/ui/react";
 
 type ViewKey = "f1" | "precision" | "recall" | "fpr" | "time" | "memory";
 type View = {
@@ -65,10 +65,12 @@ const VIEWS: View[] = [
   },
 ];
 
-type Row = { key: string; id: string; name: string; sub: string; nyx: boolean };
+type Row = { key: string; id: string; name: string; versions: Set<string>; nyx: boolean };
 
 const rowKey = (r: BoardRow) =>
   r.id === "nyx" ? (r.nightly ? "nyx:nightly" : "nyx:stable") : r.id;
+const versionLabel = (r: BoardRow) =>
+  r.id === "nyx" && r.nightly ? (r.commit ? `master ${r.commit.slice(0, 7)}` : "master") : r.version;
 const canHighlight = (r: BoardRow, b: Board, view: ViewKey) => comparableRow(r, b) && (
   (view !== "time" && view !== "memory") || r.run_id === (b.stable ?? b.nightly)?.run_id
 );
@@ -171,16 +173,12 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
                 ? "Nyx nightly"
                 : "Nyx release"
               : r.name,
-          sub:
-            r.id === "nyx" && r.nightly
-              ? r.commit
-                ? `master ${r.commit.slice(0, 7)}`
-                : "master"
-              : r.version,
+          versions: new Set<string>(),
           nyx: r.id === "nyx",
           n: 0,
           rankSum: 0,
         };
+        row.versions.add(versionLabel(r));
         if (!b.dataset.first_party) {
           const i = ranked.indexOf(r);
           if (i >= 0) {
@@ -412,17 +410,24 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
             )}
           </thead>
           <tbody>
-            {selectedRows.map((row) => (
-              <tr key={row.key} data-nyx={row.nyx ? "" : undefined}>
-                <th scope="row">
-                  <span className="block font-semibold">{row.name}</span>
-                  <span className="block font-mono text-xs font-normal text-muted">
-                    {row.sub}
-                  </span>
-                </th>
-                {groups.flatMap((group) => group.columns.map(({ board }, i) => cell(row, board, !selected && i === 0)))}
-              </tr>
-            ))}
+            {selectedRows.map((row) => {
+              const run = selected?.rows.find((r) => rowKey(r) === row.key);
+              const version = run ? versionLabel(run) : selected ? null : [...row.versions].join(", ");
+              return (
+                <tr key={row.key} data-nyx={row.nyx ? "" : undefined}>
+                  <th scope="row">
+                    <span className="block font-semibold">{row.name}</span>
+                    {version && <span className="block font-mono text-xs font-normal text-muted">{version}</span>}
+                    {row.nyx && run && (
+                      <a className="nx-link mt-1 block text-xs font-normal" href={`/runs/${run.run_id}`}>
+                        <time dateTime={run.created_at}>{fmtDate(run.created_at)}</time>
+                      </a>
+                    )}
+                  </th>
+                  {groups.flatMap((group) => group.columns.map(({ board }, i) => cell(row, board, !selected && i === 0)))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

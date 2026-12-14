@@ -21,11 +21,18 @@ const bars = ranked.map((s) => ({
   kind: s.id === "nyx" ? ("focus" as const) : ("other" as const),
 }));
 ---
-{bars.length > 0 && <RankedBars rows={bars} title={`${metric === "f1" ? "F1" : "Recall"} per scanner on ${run.dataset.title}`} />}
-<details class="nx-more mt-6" open data-collapse-mobile>
+{bars.length > 0 && (
+  <>
+    <div class="nx-chart-heading" aria-hidden="true">
+      <span>Scanner</span><span>{metric === "f1" ? "F1" : "Recall"}</span>
+    </div>
+    <RankedBars rows={bars} title={`${metric === "f1" ? "F1" : "Recall"} per scanner on ${run.dataset.title}`} />
+  </>
+)}
+<details class="nx-more mt-5 border-t border-line" open data-collapse-mobile>
 <summary>All numbers</summary>
 <div class="nx-table-wrap">
-  <table class="nx-table nx-table-stack">
+  <table class="nx-table nx-table-stack nx-detail-scores">
     <caption>{caption ?? `${run.dataset.title} · ${fmtInt(run.dataset.case_count)} cases (${fmtInt(run.dataset.vulnerable)} vulnerable, ${fmtInt(run.dataset.safe)} safe)`}</caption>
     <thead>
       <tr>
@@ -50,13 +57,13 @@ const bars = ranked.map((s) => ({
         return (
           <tr>
             <th scope="row">
-              <a class="nx-link" href={`#scanner-${s.id}`}>{s.name}</a> <span class="text-muted font-normal">{version(s)}</span>
+              <a class="nx-link" href={`#scanner-${s.id}`}>{s.name}</a> <span class="text-muted font-mono text-xs font-normal sm:block">{version(s)}</span>
               {s.status !== "ok" && <span class="nx-badge ml-2">{s.status}</span>}
               {coverage && <span class="block text-xs font-normal text-muted">{coverage}</span>}
             </th>
             <td data-label="Precision" class="num">{fmtRate(m.precision)}</td>
-            <td data-label="Recall" class="num">{fmtRate(m.recall)}</td>
-            <td data-label="F1" class="num font-semibold">{fmtRate(m.f1)}</td>
+            <td data-label="Recall" class:list={["num", metric === "recall" && "font-semibold"]}>{fmtRate(m.recall)}</td>
+            <td data-label="F1" class:list={["num", metric === "f1" && "font-semibold"]}>{fmtRate(m.f1)}</td>
             <td data-label="FP rate" class="num">{fmtRate(m.fpr)}</td>
             <td data-label="TP" class="num">{fmtInt(m.tp)}</td>
             <td data-label="FP" class="num">{fmtInt(m.fp)}</td>

@@ -41,7 +41,7 @@ const best = (k: string) => {
 ---
 {keys.length > 0 && (
   <div>
-  <h3 class="font-semibold">{caption}</h3>
+  <h3 class="text-lg font-semibold">{caption}</h3>
   <div class="nx-table-wrap mt-3">
     <table class="nx-table nx-matrix">
       <caption class="sr-only">{caption} F1 per scanner, or recall where a slice has no safe cases.</caption>
@@ -66,7 +66,7 @@ const best = (k: string) => {
               const m = s.metrics[by][k]!;
               const note = scoredNote(m, total(k));
               const top = v != null && comparable(s, k) && v === best(k) && v > 0;
-              return <td class={`num${top ? " nx-best" : ""}`}>
+              return <td class={`num${top ? " nx-best text-low font-bold" : ""}`}>
                 {v == null ? "n/a" : v.toFixed(2)}
                 {note && <span class="block text-xs text-muted">{note}</span>}
               </td>;
@@ -76,8 +76,8 @@ const best = (k: string) => {
       </tbody>
     </table>
   </div>
-  <details class="nx-more mt-4">
-  <summary>All numbers as a table</summary>
+  <details class="nx-more mt-1">
+  <summary>Recall, false-positive rate and F1</summary>
   <div class="nx-table-wrap">
     <table class="nx-table">
       <caption>{caption}</caption>

@@ -1,0 +1,21 @@
+---
+// This illustration is part of the synced article. Replace only that image,
+// keeping the original available and the guide intact if the source changes.
+const article = await Astro.slots.render("default");
+const screenshot = /<p\b[^>]*>\s*<img\b[^>]*\bsrc="(\/docs\/nyx\/assets\/screenshots\/cli-scan\.png)"[^>]*>\s*<\/p>/.exec(article);
+---
+<Fragment set:html={screenshot ? article.slice(0, screenshot.index) : article} />
+{screenshot && (
+  <>
+    <figure>
+      <pre class="px-3 text-sm sm:px-5 sm:text-[0.9375rem]"><samp><strong>file_events.go</strong>
+<span class="font-semibold text-medium">⚠ [MEDIUM]</span> <span class="inline-block">Variable `f` closed twice</span>
+8:2  state-double-close
+Score 45  ·  Confidence High</samp></pre>
+      <figcaption class="mt-2 text-sm">
+        <a class="inline-flex min-h-11 items-center sm:min-h-8" href={screenshot[1]}>Full terminal output (PNG)</a>
+      </figcaption>
+    </figure>
+    <Fragment set:html={article.slice(screenshot.index + screenshot[0].length)} />
+  </>
+)}

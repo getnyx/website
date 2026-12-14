@@ -1,6 +1,7 @@
 ---
 import Page from "./Page.astro";
 import Search from "../pages/docs/_Search.astro";
+import Products from "../pages/docs/_Products.astro";
 import type { Doc, Product } from "../lib/docs";
 import { groups, hrefOf, PRODUCT_TITLE } from "../lib/docs";
 import { NYCTOS } from "@getnyx/config";
@@ -28,32 +29,32 @@ const summaryOf = (page: Doc) => page.data.description.match(/^.+?[.!?](?=\s|$)/
 <Page title={title} description={description} path={path} current="Docs" product="Docs" jsonLd={jsonLd}>
   <div class="nx-container grid grid-cols-1 items-start gap-x-10 pt-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:pt-10">
     <aside class="min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:px-1">
-      <nav aria-label="Documentation by product" class="mb-4 flex gap-6 border-b border-line text-sm">
-        {(["nyx", "nyctos"] as const).map((p) => (
-          <a href={`/docs/${p}`} aria-current={p === product ? "true" : undefined}
-            class:list={["nx-top-link pb-2", p === product && "is-current font-semibold"]}>
-            {PRODUCT_TITLE[p]}
-          </a>
-        ))}
-      </nav>
+      <div class="mb-4"><Products product={product} /></div>
       <Search />
-      <nav aria-label={`${productName} documentation`} class="mt-2 border-b border-line lg:mt-6 lg:border-0">
+      <nav aria-label={`${productName} documentation`} class:list={["mt-2 border-b border-line lg:mt-6 lg:border-0", !current && "hidden lg:block"]}>
         <details class="nx-more" open data-docs-menu="64rem">
           <summary class="py-3 lg:hidden">Browse pages</summary>
-          {nav.map((group, index) => (
+          {nav.map(({ section, overview, pages }, index) => (
             <div class="mb-6 text-sm">
-              <p id={`group-${index}`} class="mb-1.5 font-semibold">{group.section}</p>
-              <ul aria-labelledby={`group-${index}`} class="border-l border-line">
-                {group.pages.map((page) => (
-                  <li>
-                    <a href={hrefOf(page)} aria-current={current?.id === page.id ? "page" : undefined}
-                      class:list={[
-                        "block -ml-px border-l-2 py-2 pl-3 hover:text-accent hover:underline underline-offset-4 lg:py-1",
-                        current?.id === page.id ? "border-accent font-semibold text-accent" : "border-transparent text-fg-2",
-                      ]}>{page.data.title}</a>
-                  </li>
-                ))}
-              </ul>
+              <p id={`group-${index}`} class="mb-1.5 font-semibold">
+                {overview ? (
+                  <a href={hrefOf(overview)} aria-current={current?.id === overview.id ? "page" : undefined}
+                    class="nx-link block py-3 aria-[current=page]:decoration-2 lg:py-1">{section}</a>
+                ) : section}
+              </p>
+              {pages.length > 0 && (
+                <ul aria-labelledby={`group-${index}`} class="border-l border-line">
+                  {pages.map((page) => (
+                    <li>
+                      <a href={hrefOf(page)} aria-current={current?.id === page.id ? "page" : undefined}
+                        class:list={[
+                          "block -ml-px border-l-2 py-3 pl-3 hover:text-accent hover:underline underline-offset-4 lg:py-1",
+                          current?.id === page.id ? "border-accent font-semibold text-accent" : "border-transparent text-fg-2",
+                        ]}>{page.data.title}</a>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           ))}
         </details>
@@ -72,7 +73,7 @@ const summaryOf = (page: Doc) => page.data.description.match(/^.+?[.!?](?=\s|$)/
               <ul class="pb-4 [overflow-wrap:anywhere]">
                 {toc.map((heading) => (
                   <li class:list={[heading.depth === 3 && "pl-3"]}>
-                    <a class="block py-2 text-fg-2 hover:text-accent hover:underline underline-offset-4 xl:py-1"
+                    <a class="block py-3 text-fg-2 hover:text-accent hover:underline underline-offset-4 xl:py-1"
                       href={`#${heading.slug}`}>{heading.text}</a>
                   </li>
                 ))}
@@ -91,22 +92,27 @@ const summaryOf = (page: Doc) => page.data.description.match(/^.+?[.!?](?=\s|$)/
             <p class="mt-3 text-sm text-muted">Nyctos was formerly {NYCTOS.formerName}. The binary is still <code>{NYCTOS.binary}</code>.</p>
           )}
           {current ? (
-            <div class="nx-prose mt-6"><slot /></div>
+            <div class="nx-prose mt-6" data-article={current.id}><slot /></div>
           ) : (
-            nav.map((group) => (
+            nav.map(({ section, overview, pages }) => (
               <section class="mt-10">
-                <h2 class="nx-h2 border-b border-line pb-3">{group.section}</h2>
-                <ul class="divide-y divide-line-soft">
-                  {group.pages.map((page) => {
-                    const summary = summaryOf(page);
-                    return (
-                      <li class="py-4">
-                        <a class="nx-link font-medium" href={hrefOf(page)}>{page.data.title}</a>
-                        {summary && <p class="mt-1 text-[0.9375rem] text-fg-2">{summary}</p>}
-                      </li>
-                    );
-                  })}
-                </ul>
+                <h2 class="nx-h2 border-b border-line pb-3">
+                  {overview ? <a class="nx-link" href={hrefOf(overview)}>{section}</a> : section}
+                </h2>
+                {overview && summaryOf(overview) && <p class="pt-4 text-[0.9375rem] text-fg-2">{summaryOf(overview)}</p>}
+                {pages.length > 0 && (
+                  <ul class="divide-y divide-line-soft">
+                    {pages.map((page) => {
+                      const summary = summaryOf(page);
+                      return (
+                        <li class="py-4">
+                          <a class="nx-link font-medium" href={hrefOf(page)}>{page.data.title}</a>
+                          {summary && <p class="mt-1 text-[0.9375rem] text-fg-2">{summary}</p>}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </section>
             ))
           )}
@@ -175,3 +181,10 @@ const summaryOf = (page: Doc) => page.data.description.match(/^.+?[.!?](?=\s|$)/
     }
   </script>
 </Page>
+
+<style>
+  [data-article="nyx/quickstart"] :global(pre) {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+</style>

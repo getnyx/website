@@ -1,0 +1,240 @@
+/* A full-size product plate, with the original light UI in both site themes. */
+.nyx-home .product {
+  --paper: #f7f7ee;
+  --silver: #c4d9cc;
+  --key: #a0f4cf;
+  --hair: #abc9b44a;
+  background: #092b22;
+  position: relative;
+  overflow: clip;
+  isolation: isolate;
+  color: var(--paper);
+  padding: clamp(64px,6.4vw,106px) 0 clamp(36px,4.1vw,72px);
+  scroll-margin-block-start: -7px;
+}
+[data-theme="dark"] .nyx-home .product {
+  background: #0a211a;
+  border-block: 1px solid var(--line);
+}
+.nyx-home .product :focus-visible { outline-color: var(--key); }
+.nyx-home .filaments {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: #7bcaa6;
+  opacity: .46;
+  stroke-width: .8;
+  mask-image: linear-gradient(90deg, #000, #000 55%, #0009 68%, transparent 73%);
+}
+.nyx-home .exhibit {
+  display: grid;
+  grid-template-columns: minmax(0,2.7fr) minmax(0,1fr);
+  grid-template-rows: auto auto auto;
+  align-items: center;
+  column-gap: clamp(48px,6.1vw,96px);
+  row-gap: clamp(18px,2.5vw,44px);
+}
+.nyx-home .exhibit h2 {
+  align-self: end;
+  color: var(--paper);
+  font-size: clamp(42px,4.2vw,66px);
+  line-height: 1.04;
+  margin: 0 0 0 -.04em;
+}
+.nyx-home .exhibit h2 span { white-space: nowrap; }
+.nyx-home .product figure {
+  grid-area: 1 / 1 / 4 / 2;
+  min-width: 0;
+  position: relative;
+  margin-bottom: -18px;
+}
+.nyx-home .product-scroll {
+  border-radius: 7px;
+  overflow: auto;
+  background-color: #faf9f5;
+  box-shadow: 0 24px 50px -30px #011810b3;
+}
+.nyx-home .product-frame {
+  position: relative;
+  aspect-ratio: 1596 / 989;
+  background: #faf9f5;
+  overflow: hidden;
+  isolation: isolate;
+}
+.nyx-home #product-image { cursor: zoom-in; }
+/* The docs export includes a colorful margin around the browser. */
+.nyx-home .product-frame > img {
+  position: absolute;
+  width: calc(100% * 1800 / 1596);
+  left: calc(-100% * 102 / 1596);
+  top: calc(-100% * 62 / 989);
+  max-width: none;
+  height: auto;
+}
+.nyx-home .glass {
+  position: absolute;
+  pointer-events: none;
+  width: clamp(178px,17vw,286px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px #11553c, 0 7px 24px #00120e54;
+  opacity: 0;
+  transition: opacity .14s;
+}
+.nyx-home .glass.active { opacity: 1; }
+.nyx-home .glass img { max-width: none; height: auto; }
+.nyx-home .pan {
+  margin-top: .65rem;
+  height: 2px;
+  overflow: hidden;
+  background: var(--hair);
+}
+.nyx-home .pan span {
+  display: block;
+  height: 100%;
+  background: var(--key);
+}
+.nyx-home .product figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--silver);
+  font: 13px/1.25 var(--mono);
+  text-shadow: 0 0 4px #06281c;
+}
+.nyx-home .product figcaption span span { opacity: .7; margin-inline: .3em; }
+.nyx-home .product :is(.guide,.zoom) {
+  color: var(--paper);
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  min-height: 44px;
+  font: 500 15px/1.3 var(--sans);
+}
+.nyx-home .product .zoom {font-size:14px;}
+.nyx-home .product :is(.guide,.zoom):hover {
+  text-decoration: underline;
+  text-underline-offset: .25em;
+  color: var(--key);
+}
+.nyx-home .product .guide { align-self: start; justify-self: start; }
+.nyx-home .views button {
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: .88em;
+  width: 100%;
+  min-height: clamp(50px,4vw,62px);
+  border-radius: 0;
+  border-top: 1px solid var(--hair);
+  color: var(--silver);
+  font: 450 clamp(16px,1.24vw,19px)/1.35 var(--sans);
+  text-align: left;
+}
+.nyx-home .views button:last-child { border-bottom: 1px solid var(--hair); }
+.nyx-home .views button:hover { color: var(--paper); }
+.nyx-home .views button[aria-pressed=true] {
+  color: var(--key);
+  font-weight: 600;
+}
+.nyx-home .views button[aria-pressed=true]::before,
+.nyx-home .views button[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  right: calc(100% + 16px);
+  top: calc(50% - .5px);
+  height: 1px;
+  width: clamp(32px,6.1vw - 16px,80px);
+  background-color: currentColor;
+}
+.nyx-home .views button[aria-pressed=true]::after {
+  height: 8px;
+  width: 8px;
+  top: calc(50% - 4px);
+  transform: rotate(45deg);
+}
+.nyx-home .views button svg { stroke-width: 1.55; }
+.nyx-home .product dialog {
+  position: fixed;
+  margin: auto;
+  width: min(99.75rem,96vw);
+  padding: 0;
+  color: var(--ink);
+  background: var(--pane);
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  max-height: 95dvh;
+}
+.nyx-home .product dialog::backdrop { background: #020c09db; }
+.nyx-home .window-bar {
+  display: flex;
+  align-items: center;
+  padding: .2rem .4rem .2rem .8rem;
+  border-bottom: 1px solid var(--line);
+}
+.nyx-home .window-bar h3 { margin-right:auto; font: 570 1rem/1.35 var(--sans); }
+.nyx-home .window-bar button {
+  display: grid;
+  place-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+}
+.nyx-home .window-bar button:hover,
+.nyx-home .window-bar button[aria-pressed=true] {background: var(--over); color: var(--mint);}
+.nyx-home .product dialog.fitted {
+  width: min(96vw, max(290px, (95dvh - 56px) * 1596 / 989));
+  max-width: 1596px;
+}
+.nyx-home .product dialog.fitted .expand .product-frame { min-width:0; }
+.nyx-home .product dialog :focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }
+.nyx-home .expand { overflow: auto; max-height: calc(95dvh - 55px); }
+.nyx-home .expand:focus-visible { outline:3px solid var(--focus); outline-offset: -3px; }
+.nyx-home .expand .product-frame { min-width: 1100px; }
+html:has(.nyx-home .product dialog[open]) { overflow:hidden; }
+
+@media (width < 1000px) {
+  .nyx-home .exhibit { grid-template-columns: 1fr auto; grid-template-rows: auto auto auto; gap: 1.5rem 0; }
+  .nyx-home .exhibit h2 { font-size: clamp(32px,5.6vw,46px); }
+  .nyx-home .exhibit .guide { grid-area: 1/2; align-self: end; justify-self: end; }
+  .nyx-home .views { grid-area: 2/1/3/-1; display: flex; gap: 0 2rem; border-bottom: 1px solid var(--hair); }
+  .nyx-home .views button {
+    border: none;
+    gap: .6rem;
+    justify-content: center;
+    min-height: 46px;
+    width: auto;
+    font-size: 16px;
+  }
+  .nyx-home .views button:last-child {border-bottom: 0;}
+  .nyx-home .views button[aria-pressed=true]::before { width: 100%; top: calc(100% - 1px); right: 0; height: 2px; }
+  .nyx-home .views button[aria-pressed=true]::after { content:none; }
+  .nyx-home .product figure { grid-area: 3/1/4/-1; margin-bottom: 0; }
+  .nyx-home .filaments { mask-image: linear-gradient(0deg,#0006,transparent 76%); }
+}
+@media (width < 680px) {
+  .nyx-home .product { padding-block: 40px 28px; }
+  .nyx-home .exhibit { grid-template-columns: minmax(0,1fr); gap: 1rem; }
+  .nyx-home .exhibit h2 {font-size: clamp(30px,8.6vw,42px);}
+  .nyx-home .views {justify-content:space-between; gap:0;}
+  .nyx-home .views button {font-size: clamp(13px,3.65vw,16px);}
+  .nyx-home .views button svg {display:none;}
+  .nyx-home .exhibit .guide {grid-area: 4/1; justify-self:start; margin-top:.5rem; font-size:14px;}
+  .nyx-home .product figcaption, .nyx-home .product .zoom {font-size:clamp(11px,3vw,13px);}
+  .nyx-home .product figcaption span span {margin-inline:0;}
+  .nyx-home .product .zoom {gap: .35rem;}
+  .nyx-home .product-scroll { overscroll-behavior-x: contain; scrollbar-width: none; }
+  .nyx-home #product-image { width: 704px; }
+  .nyx-home .product figure { margin-bottom: -.6rem; }
+  .nyx-home .filaments { opacity:.22; }
+  .nyx-home .window-bar h3 { font-size:14px; }
+  .nyx-home .window-bar button { width:40px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .nyx-home .product-frame > img:not([hidden]) { animation: exposure .28s ease-out both; }
+  @keyframes exposure { from { opacity:.48; } }
+}

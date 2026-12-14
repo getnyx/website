@@ -2,6 +2,7 @@
 import Page from "../layouts/Page.astro";
 import CodeSnippet from "../components/CodeSnippet.astro";
 import Screen from "../components/Screen.astro";
+import workspace from "../assets/screens/nyctos-workspace.png";
 import { NYCTOS, GITHUB } from "@getnyx/config";
 const stages = [
   ["Scope", "Loads repos, target URLs and earlier findings."],
@@ -12,7 +13,7 @@ const stages = [
   ["Triage", "Stores verified findings with their evidence."],
 ];
 ---
-<Page title="Nyctos: local live pentesting from the Nyx project (early)" description={`Nyctos runs a live pentest against a development app you control and keeps proof for each finding. Version ${NYCTOS.version}, early stage, ${NYCTOS.license}.`} path="/nyctos" current="Nyctos">
+<Page title="Local live pentesting from the Nyx project (early) | Nyctos" description={`Nyctos runs a live pentest against a development app you control and keeps proof for each finding. Version ${NYCTOS.version}, early stage, ${NYCTOS.license}.`} path="/nyctos" current="Nyctos">
   <div class="nx-container max-w-5xl py-10 md:py-16">
     <h1 class="nx-h1">Nyctos</h1>
     <p class="mt-5 max-w-2xl text-lg text-fg-2">Runs Nyx, then probes a dev copy of your app. A finding stays only if a real request proves it.</p>
@@ -21,17 +22,36 @@ const stages = [
       {stages.map(([t]) => <li>{t}</li>)}
     </ol>
     <figure class="mt-6">
-      <Screen name="nyctos-workspace" alt="Nyctos project workspace showing a live pentest, verified risk, target status and recent activity." widths={[700, 1100, 1600]} sizes="(min-width: 1024px) 960px, 100vw" class="rounded-lg border border-line" />
+      <div class="hidden md:block">
+        <Screen name="nyctos-workspace" alt="Nyctos workspace for checkout-service showing three verified findings, target status and recent activity." widths={[700, 1100, 1600]} sizes="(min-width: 1024px) 960px, 100vw" class="rounded-lg border border-line" />
+      </div>
+      <figcaption>
+        <!-- Keep the sample's totals legible where the desktop capture would be too small. -->
+        <div class="border-y border-line py-5 md:hidden">
+          <p class="text-sm text-muted">Sample project · <span class="font-mono">checkout-service</span></p>
+          <p class="nx-h2 mt-2">3 verified findings</p>
+          <dl class="counts mt-4 grid gap-2 text-sm">
+            <div><dt>Critical</dt><dd>1</dd></div>
+            <div><dt>High</dt><dd>1</dd></div>
+            <div><dt>Medium</dt><dd>1</dd></div>
+            <div><dt>Low</dt><dd>0</dd></div>
+          </dl>
+        </div>
+        <a class="nx-link mt-1 inline-flex min-h-11 items-center text-sm" href={workspace.src}>View full dashboard image</a>
+      </figcaption>
     </figure>
-    <h2 class="nx-h2 mt-12">Try it</h2>
+    <h2 class="nx-h2 mt-8">Try it</h2>
     <div class="mt-4 max-w-2xl">
       <CodeSnippet code={`${NYCTOS.binary} doctor\n${NYCTOS.binary} scan ./apps/web --target-url http://127.0.0.1:3000\n${NYCTOS.binary} serve`} />
     </div>
-    <p class="mt-4 text-sm"><a class="nx-link" href="/docs/nyctos/install">Install</a> · <a class="nx-link" href="/docs/nyctos/quickstart">Quickstart</a> · <a class="nx-link" href={GITHUB.nyctos}>GitHub</a></p>
+    <p class="mt-4 text-sm"><a class="nx-link" href="/docs/nyctos/install">Install</a> · <a class="nx-link" href="/docs/nyctos/quickstart">Quick start</a> · <a class="nx-link" href={GITHUB.nyctos}>GitHub</a></p>
   </div>
 </Page>
 
 <style>
+  .counts { grid-template-columns: repeat(auto-fit, minmax(min(4rem, 100%), 1fr)); }
+  .counts dt { color: var(--nx-muted); }
+  .counts dd { font-weight: 600; font-size: 1rem; }
   .stages {
     display: flex;
     border-top: 1px solid var(--nx-line);
@@ -44,10 +64,13 @@ const stages = [
   }
   .stages li { display: flex; align-items: center; }
   .stages li:not(:last-child)::after { content: "→"; margin-inline: 0.75rem; color: var(--nx-accent); }
-  @media (max-width: 850px) {
-    .stages { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; counter-reset: stage; }
+  @media (max-width: 53.125rem) {
+    .stages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; counter-reset: stage; }
     .stages li { align-items: baseline; gap: .6rem; counter-increment: stage; font: 500 .875rem/1.45 var(--font-sans); }
     .stages li::before { content: counter(stage, decimal-leading-zero); font: .75rem var(--font-mono); color: var(--nx-muted); }
     .stages li:not(:last-child)::after { content:none; }
+  }
+  @media (max-width: 19.99rem) {
+    .stages { grid-template-columns: 1fr; }
   }
 </style>

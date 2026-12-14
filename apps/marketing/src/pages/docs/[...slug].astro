@@ -1,6 +1,7 @@
 ---
 import { render } from "astro:content";
 import Docs from "../../layouts/Docs.astro";
+import QuickStart from "./_QuickStart.astro";
 import { docsFor, PRODUCT_TITLE, type Product } from "../../lib/docs";
 
 export async function getStaticPaths() {
@@ -14,7 +15,7 @@ export async function getStaticPaths() {
 const { product, id, docs } = Astro.props;
 const entry = docs.find((d) => d.id === id)!;
 const { Content, headings } = await render(entry);
-const title = `${entry.data.title} · ${PRODUCT_TITLE[product]} docs`;
+const title = `${entry.data.title} | ${PRODUCT_TITLE[product]}`;
 const description = (entry.data.description || `${entry.data.title} in the ${PRODUCT_TITLE[product]} documentation.`).slice(0, 158);
 const metaDescription = description.length < 50 ? `${description} From the ${PRODUCT_TITLE[product]} documentation.` : description;
 const jsonLd = {
@@ -26,5 +27,5 @@ const jsonLd = {
 };
 ---
 <Docs product={product} docs={docs} current={entry} title={title} description={metaDescription} path={`/docs/${id}`} headings={headings} jsonLd={jsonLd}>
-  <Content />
+  {id === "nyx/quickstart" ? <QuickStart><Content /></QuickStart> : <Content />}
 </Docs>

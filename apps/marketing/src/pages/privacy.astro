@@ -6,15 +6,15 @@ const updated = LEGAL.updated;
 const terms = `${siteUrl("marketing", import.meta.env)}/terms`;
 const mail = `mailto:${CONTACT.email}`;
 ---
-<Page title="Privacy notice | GetNyx" description="What getnyx.io, the demo and the benchmark site collect, why, how long it is kept and who else sees it. No accounts, no analytics, no tracking cookies." path="/privacy">
+<Page title="Privacy notice | Nyx" description="What getnyx.io, the demo and the benchmark site collect, why, how long it is kept and who else sees it. No accounts, no analytics, no tracking cookies." path="/privacy">
   <div class="nx-container max-w-3xl py-14 nx-prose">
     <h1 class="nx-h1">Privacy notice</h1>
     <p class="text-muted">Last updated <time datetime={updated}>{updated}</time>.</p>
 
     <p>
       This notice explains what personal information getnyx.io, demo.getnyx.io, benchmark.getnyx.io and api.getnyx.io
-      (together, the "sites") collect, why, how long it is kept and who else sees it. The sites are run by {operatorName}
-      ("we", "us"), who decide how this information is used. Questions and requests: <a href={mail}>{CONTACT.email}</a>{LEGAL.address && <>, or by post to {LEGAL.address}</>}.
+      (together, the "sites") collect, why, how long it is kept and who else sees it. The sites are run by {operatorName} ("we", "us"),
+      who decide how this information is used. Send questions and requests to <a href={mail}>{CONTACT.email}</a>{LEGAL.address && <>, or by post to {LEGAL.address}</>}.
     </p>
 
     <h2 id="summary">The short version</h2>
@@ -50,8 +50,8 @@ const mail = `mailto:${CONTACT.email}`;
     <p>
       Before a scan starts, the demo uses Cloudflare Turnstile to tell people from bots. Turnstile loads from Cloudflare and looks at
       signals from your browser and device. When we confirm the result with Cloudflare we send it your IP address, as Cloudflare
-      recommends. We only get back a pass or fail, and we do not store it. Cloudflare's handling of this data is described in its
-      <a href="https://www.cloudflare.com/turnstile-privacy-policy/">Turnstile Privacy Addendum</a>.
+      recommends. We only get back a pass or fail, and we do not store it. Cloudflare's handling of this data is described
+      in its <a href="https://www.cloudflare.com/turnstile-privacy-policy/">Turnstile Privacy Addendum</a>.
     </p>
 
     <h3>Demo scans</h3>

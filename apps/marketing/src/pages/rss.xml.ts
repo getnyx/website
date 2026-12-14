@@ -5,7 +5,7 @@ import type { APIContext } from "astro";
 export async function GET(context: APIContext) {
   const posts = (await getCollection("blog")).sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
   return rss({
-    title: "GetNyx blog",
+    title: "Nyx blog",
     description: "Release notes and engineering write-ups from the Nyx project.",
     site: context.site!,
     items: posts.map((p) => ({ title: p.data.title, description: p.data.description, pubDate: p.data.date, link: `/blog/${p.id}` })),

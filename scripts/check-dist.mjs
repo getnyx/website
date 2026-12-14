@@ -16,6 +16,8 @@ const only = process.argv.slice(2);
 const problems = [];
 const warn = (app, file, msg) => problems.push(`${app}/${file}: ${msg}`);
 let siteFooter;
+const benchmarks = new Map();
+const source = process.env.BENCHMARK_RESULTS_DIR || "data/benchmarks";
 
 function walk(dir) {
   return readdirSync(dir).flatMap((f) => {
@@ -57,6 +59,12 @@ for (const [app, origin] of Object.entries(APPS)) {
   for (const file of html) {
     const rel = relative(dist, file);
     const s = readFileSync(file, "utf8");
+    if (rel === "index.html" && (app === "marketing" || app === "benchmark")) {
+      const run = attr(s, "data-benchmark-run");
+      const standing = s.match(/<[^>]*\sdata-benchmark-standing\b[^>]*>(\d+ of \d+)<\//)?.[1];
+      if (!run || !standing) warn(app, rel, "missing benchmark run or headline");
+      benchmarks.set(app, {run, standing});
+    }
     const noindex = /<meta name="robots" content="noindex"/.test(s);
     const title = s.match(/<title>([^<]*)<\/title>/)?.[1];
     const desc = s.match(/<meta name="description" content="([^"]*)"/)?.[1];
@@ -104,6 +112,18 @@ for (const [app, origin] of Object.entries(APPS)) {
   // The demo is one page plus scans opened in Nyx; it has no sitemap.
   for (const need of app === "demo" ? ["robots.txt", "404.html"] : ["robots.txt", "sitemap-index.xml", "404.html"]) if (!existsSync(join(dist, need))) warn(app, need, "missing");
   console.log(`${app}: checked ${html.length} pages`);
+}
+
+if (benchmarks.size === 2) {
+  const home = benchmarks.get("marketing");
+  const board = benchmarks.get("benchmark");
+  const newest = JSON.parse(readFileSync(join(source, "index.json"), "utf8")).runs[0]?.run_id;
+  if (home.run !== newest || board.run !== newest) {
+    warn("benchmark", "index.html", "outdated benchmark snapshot. Rebuild both sites from the current index.");
+  }
+  if (home.run !== board.run || home.standing !== board.standing) {
+    warn("marketing", "index.html", "benchmark result differs from the leaderboard. Rebuild both sites from the same index.");
+  }
 }
 
 if (problems.length) {

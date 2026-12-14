@@ -2,7 +2,7 @@
 import Page from "../layouts/Page.astro";
 import ResultsMatrix from "../components/ResultsMatrix";
 import { index, datasetSummaries, run as loadRun } from "../lib/data";
-import { fmtFactor, languageName, standing } from "@getnyx/benchmark-client";
+import { fmtFactor, languageName, shortTitle, standing } from "@getnyx/benchmark-client";
 import { fmtDate, fmtInt } from "@getnyx/ui/react";
 import { siteUrl, CONTACT } from "@getnyx/config";
 import { benchmarkResultDataset, RESULTS_CREATOR } from "../lib/dataset-metadata";
@@ -13,7 +13,8 @@ const others = new Set(idx.runs.flatMap((r) => r.scanners.map((sc) => sc.id)).fi
 const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 const count = words[others] ?? String(others);
 const s = standing(idx);
-const who = s.datasets.every((d) => d.nyx.nyx === "nightly") ? "Nyx nightly" : "Nyx";
+const releases = s.datasets.filter((d) => d.nyx.nyx === "stable").map((d) => shortTitle(d.dataset));
+const who = releases.length === 0 ? "Nyx nightly" : releases.length === s.datasets.length ? "The Nyx release" : "Nyx";
 const newestRun = idx.runs.reduce((a, r) => (r.created_at > a.created_at ? r : a), idx.runs[0]!);
 const newest = newestRun.created_at;
 const rows = datasets.map((d) => {
@@ -31,20 +32,27 @@ const jsonLd = {
 };
 ---
 <Page title="Nyx benchmarks: open-source SAST scanners compared" description={`Precision, recall, F1, scan time and memory for Nyx and ${count} open-source SAST scanners on OWASP Benchmark, BenchProctor, Juliet, Snyk VulnBench and more.`} path="/" jsonLd={jsonLd}>
-  <section class="nx-container pt-8 pb-7 md:pt-12 md:pb-9">
+  <section class="nx-container pt-8 pb-7 md:pt-12 md:pb-9" data-benchmark-run={idx.runs[0]?.run_id}>
     <div class="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
       <h1 class="nx-h1">Benchmarks</h1>
-      <a class="text-sm text-muted underline-offset-4 hover:underline" href={`/runs/${newestRun.run_id}`}>
+      <a class="nx-link text-sm text-muted" href={`/runs/${newestRun.run_id}`}>
         Last run <time datetime={newest}>{fmtDate(newest)}</time>
       </a>
     </div>
     {s.datasets.length > 0 && (
-      <p class="mt-4 max-w-2xl text-lg leading-snug text-balance text-fg-2 tabular-nums md:text-xl">
-        {who} ranks first on <strong class="whitespace-nowrap font-semibold text-accent">{s.first} of {s.datasets.length}</strong> independent datasets with comparable results.
-        {s.speedup !== null && s.speedup !== 1 && <> It scans about <strong class:list={["whitespace-nowrap font-semibold", s.speedup < 1 ? "text-high" : "text-low"]}>{fmtFactor(s.speedup)} {s.speedup < 1 ? "slower" : "faster"}</strong> than the median of the other scanners in matched runs.</>}
-      </p>
+      <div class="mt-4 max-w-3xl text-fg-2 tabular-nums">
+        <p class="text-lg leading-snug text-balance md:text-xl">
+          {who} ranks first on <strong data-benchmark-standing class="whitespace-nowrap font-semibold text-accent">{s.first} of {s.datasets.length}</strong> independent datasets with comparable scores.
+        </p>
+        {s.speedup !== null && s.speedup !== 1 && (
+          <p class="mt-1.5">In matched runs, Nyx scanned about <a class:list={["nx-link whitespace-nowrap font-semibold", s.speedup < 1 ? "text-high" : "text-low"]} href="/?metric=time">{fmtFactor(s.speedup)} {s.speedup < 1 ? "slower" : "faster"}</a> than the median of the other scanners.</p>
+        )}
+        {releases.length > 0 && releases.length < s.datasets.length && (
+          <p class="mt-2 text-sm text-muted">The comparison uses Nyx nightly except on {new Intl.ListFormat("en").format(releases)}, where it uses the release.</p>
+        )}
+      </div>
     )}
-    <nav aria-label="Benchmark resources" class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+    <nav aria-label="Benchmark resources" class="mt-3 flex flex-wrap gap-x-5 text-sm [&_a]:py-2">
       <a class="nx-link" href="/runs">All runs</a>
       <a class="nx-link" href="/methodology">Methodology</a>
       <a class="nx-link" href="/reproduce">Reproduce</a>

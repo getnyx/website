@@ -60,3 +60,46 @@ test.describe("getnyx.io", () => {
     }
   });
 });
+
+test("the homepage and the leaderboard use the same snapshot and first-place count", async ({ page }) => {
+  await page.goto(url("marketing", "/#benchmarks"));
+  const latest = await page.locator("#benchmarks").getAttribute("data-benchmark-run");
+  const count = await page.locator("[data-benchmark-standing]").innerText();
+  expect(latest).toBeTruthy();
+  expect(count).toMatch(/^\d+ of \d+$/);
+  await page.goto(url("benchmark"));
+  await expect(page.locator("[data-benchmark-run]")).toHaveAttribute("data-benchmark-run", latest!);
+  await expect(page.locator("[data-benchmark-standing]")).toHaveText(count);
+});
+
+test("the comparison summary and table switch metrics together", async ({ page }) => {
+  await page.goto(url("marketing", "/#benchmarks"));
+  const scores = page.locator("#benchmarks");
+  const active = scores.locator("[data-comparison]:visible");
+  const summary = scores.locator(".score-summary:visible");
+  await expect(summary).toContainText("led on");
+  await expect(active.locator(".meter").first()).toBeVisible();
+  await expect(scores.getByRole("button", {name:"Best other tool"})).toHaveAttribute("aria-pressed","true");
+  await expect(active.locator("tbody th").first()).toContainText("F1 score");
+  await expect(active.locator("tbody th").filter({hasText: "Snyk VulnBench"})).toContainText("Recall");
+  await scores.locator(".pair button").nth(1).click();
+  await expect(summary).toContainText("Nyx nightly");
+  for (const cell of await active.locator("tr:has(.coverage) .difference").all()) await expect(cell).toHaveText("—");
+  await scores.getByRole("button", { name: "Scan time" }).click();
+  await expect(summary).toContainText("matched runs");
+  await expect(active.getByRole("columnheader", { name: "Speed" })).toBeVisible();
+  await expect(active.getByRole("link", { name: "Compare scan times" })).toHaveAttribute("href", /metric=time/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("the docs directory exposes both products and selectable example output", async ({ page }) => {
+  await page.goto(url("marketing", "/docs"));
+  const products = page.getByRole("navigation", { name: "Documentation by product" });
+  await expect(products.getByRole("link", { name: "Nyctos" })).toBeInViewport();
+  await products.getByRole("link", { name: "Nyctos" }).click();
+  await expect(page).toHaveURL(/\/docs\/nyctos$/);
+  await products.getByRole("link", { name: "Nyx", exact: true }).click();
+  await page.locator("article").getByRole("link", { name: "Quick start" }).first().click();
+  await expect(page.locator("article samp")).toBeVisible();
+  await expect(page.getByRole("link", {name:"Full terminal output (PNG)"})).toBeVisible();
+});

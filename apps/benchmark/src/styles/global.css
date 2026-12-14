@@ -3,6 +3,47 @@
 @source "../../../../packages/ui/src";
 
 @layer components {
+  .nx-chart-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.875rem;
+    border-bottom: 1px solid var(--nx-line);
+    color: var(--nx-text-2);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .nx-more > summary {
+    gap: 0.625rem;
+    min-height: 2.875rem;
+    color: var(--nx-accent);
+    font-size: 0.9375rem;
+  }
+  .nx-more > summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .nx-more[open] > summary { margin-bottom: 0.375rem; }
+  .nx-more .nx-table-wrap {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .nx-more .nx-table caption:not(.sr-only) { padding-inline: 0; }
+  @media (width >= 40rem) {
+    .nx-detail-scores th, .nx-detail-scores td {
+      padding-inline: clamp(0.5rem, 0.92vw, 0.75rem);
+      vertical-align: middle;
+    }
+    .nx-detail-scores tbody th { min-width: 9rem; }
+    .nx-detail-scores thead th.num { white-space: normal; }
+  }
+  @media (width < 40rem) {
+    .nx-table-stack tbody th[scope="row"] { font-size: 1rem; }
+    .nx-table-stack tbody th[scope="row"] .text-xs { font-size: 0.8125rem; }
+    .nx-table-stack td { padding-block: 0.2rem; }
+  }
+
   .nx-results-controls {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -38,7 +79,8 @@
     }
     .nx-results-metrics button {
       cursor: pointer;
-      min-width: 1.75rem;
+      min-width: 2.5rem;
+      min-height: 2.75rem;
       padding-block: 0.625rem;
       border-bottom: 2px solid transparent;
     }
@@ -148,5 +190,12 @@
   }
   @media (scripting: none) {
     .nx-results-controls { display: none; }
+  }
+}
+
+/* Leave room for the nightly score and its signed difference on one line each. */
+@media (width >= 40rem) {
+  .nx-standings .nx-chart > li {
+    grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr) 8rem;
   }
 }

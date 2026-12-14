@@ -1,6 +1,7 @@
 ---
 import Page from "../../layouts/Page.astro";
 import Search from "./_Search.astro";
+import Products from "./_Products.astro";
 import { docsFor, groups, hrefOf } from "../../lib/docs";
 import { NYX, NYCTOS } from "@getnyx/config";
 
@@ -8,48 +9,38 @@ const products = [
   { id: "nyx", name: NYX.name, version: NYX.version, docs: await docsFor("nyx") },
   { id: "nyctos", name: NYCTOS.name, version: NYCTOS.version, docs: await docsFor("nyctos") },
 ];
-const tasks = [
-  { title: "Quick start", href: "/docs/nyx/quickstart" },
-  { title: "Language support", href: "/docs/nyx/language-maturity" },
-  { title: "Browser UI guide", href: "/docs/nyx/serve" },
-  { title: "Release notes", href: "/docs/nyx/changelog" },
-];
 ---
-<Page title="Documentation | GetNyx" description="Search the Nyx and Nyctos documentation for language support, the browser UI, configuration and release notes." path="/docs" current="Docs">
+<Page title="Documentation | Nyx" description="Search the Nyx and Nyctos documentation for language support, the browser UI, configuration and release notes." path="/docs" current="Docs">
   <div class="nx-container pt-9 sm:pt-14">
-    <div class="grid gap-6 lg:grid-cols-2 lg:gap-16">
-      <h1 class="nx-h1 max-sm:text-[clamp(1.8rem,9.5vw,2.25rem)]">Documentation</h1>
+    <h1 class="nx-h1 max-sm:text-[clamp(1.8rem,9.5vw,2.25rem)]">Documentation</h1>
+    <div class="mt-5 grid grid-cols-1 items-start gap-4 md:mt-8 md:grid-cols-2 md:gap-12 lg:gap-16">
+      <Products />
       <Search />
     </div>
-    <nav aria-label="Nyx reference" class="mt-5 flex flex-wrap items-start gap-x-5 sm:gap-x-8">
-      {tasks.map(({ title, href }) => (
-        <a class="flex items-center gap-2 py-2 text-[0.9375rem] font-medium text-accent underline-offset-4 hover:underline" href={href}>
-          <span class="underline underline-offset-4">{title}</span>
-        </a>
-      ))}
-    </nav>
-    <div class="mt-9 grid gap-12 md:grid-cols-2 lg:mt-12 lg:gap-16">
+    <div class="mt-9 grid grid-cols-1 gap-12 md:grid-cols-2 lg:mt-12 lg:gap-16">
       {products.map((product) => (
-        <section aria-labelledby={product.id}>
-          <header class="flex items-baseline justify-between border-b border-line-strong pb-3">
-            <h2 id={product.id} class="text-2xl font-semibold tracking-tight">
-              <a class="underline-offset-4 hover:underline" href={`/docs/${product.id}`}>
-                {product.name} <span class="text-lg text-accent" aria-hidden="true">→</span>
-              </a>
-            </h2>
+        <section aria-labelledby={product.id} class="@container [overflow-wrap:anywhere]">
+          <header class="flex flex-wrap items-baseline justify-between border-b border-line-strong pb-3">
+            <h2 id={product.id} class="text-2xl font-semibold tracking-tight">{product.name}</h2>
             <span class="font-mono text-sm text-muted">v{product.version}</span>
           </header>
-          {groups(product.docs).map((group) => (
-            <section class="grid gap-2 border-b border-line py-4 last:border-0 grid-cols-[34%_minmax(0,1fr)]">
-              <h3 class="py-2 lg:py-1 text-[0.9375rem] font-semibold leading-6">{group.section}</h3>
-              <ul>
-                {group.pages.map((page) => (
-                  <li>
-                    <a class="block py-2 text-[0.9375rem] leading-6 text-accent underline-offset-4 hover:underline lg:py-1"
-                      href={hrefOf(page)}>{page.data.title}</a>
-                  </li>
-                ))}
-              </ul>
+          {groups(product.docs).map(({ section, overview, pages }) => (
+            <section class="grid grid-cols-1 gap-x-2 border-b border-line py-3 text-[0.9375rem] leading-6 last:border-0 @min-[20rem]:grid-cols-[34%_minmax(0,1fr)]">
+              <h3 class="font-semibold">
+                {overview ? (
+                  <a class="nx-link block py-2.5 lg:py-1" href={hrefOf(overview)}>{section}</a>
+                ) : <span class="block py-2.5 lg:py-1">{section}</span>}
+              </h3>
+              {pages.length > 0 && (
+                <ul>
+                  {pages.map((page) => (
+                    <li>
+                      <a class="block py-2.5 text-accent underline-offset-4 hover:underline lg:py-1"
+                        href={hrefOf(page)}>{page.data.title}</a>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           ))}
         </section>

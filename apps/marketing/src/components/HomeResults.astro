@@ -1,74 +1,167 @@
 ---
-import { fmtFactor, shortTitle, standing } from "@getnyx/benchmark-client";
-import { NYX, siteUrl } from "@getnyx/config";
+import { boards, fmtFactor, shortTitle, standing } from "@getnyx/benchmark-client";
+import { fmtDate, fmtSeconds } from "@getnyx/ui/react";
+import { siteUrl } from "@getnyx/config";
 import { benchmarkIndex } from "../lib/data";
+import "../styles/scores.css";
+
 const bench = siteUrl("benchmark", import.meta.env);
 const stats = standing(benchmarkIndex);
-const nightly = stats.datasets.every(d => d.nyx.nyx === "nightly");
-const hasNightly = stats.datasets.some(d => d.nyx.nyx === "nightly");
-const name = nightly ? 'Nyx nightly' : 'Nyx';
-const run = benchmarkIndex.runs.find(r =>
-  stats.datasets.some(d => d.dataset.id === r.dataset.id && d.nyx.nyx === r.channel)
-);
-const date = run && new Date(run.created_at).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
-const method = stats.datasets.filter(d => d.metric === "recall").map(d => shortTitle(d.dataset));
-const format = (v?:number | null) => v == null ? "—" : v.toFixed(4);
-const comparisons = hasNightly ? [false,true] : [false];
+const runs = boards(benchmarkIndex);
+// The leaderboard compares times within one run. A Nyx-only nightly has no peers.
+const releases = standing({ ...benchmarkIndex, runs: benchmarkIndex.runs.filter(r => r.channel === "stable") });
+const timing = releases.speedup !== null ? releases : stats;
+const timedRows = timing.datasets.filter(d => d.speedup !== null);
+const rows = stats.datasets.map(d => {
+  const board = runs.find(b => b.dataset.id === d.dataset.id)!;
+  const nightly = d.nyx.nyx === "nightly";
+  const run = nightly ? board.nightly : board.stable;
+  const stable = d.entries.find(e => e.nyx === "stable");
+  const version = board.stable?.scanners.find(s => s.id === "nyx")?.version;
+  const time = timedRows.find(t => t.dataset.id === d.dataset.id);
+  return { d, nightly, run, stable, version, time, otherRun: board.stable ?? board.nightly };
+});
+const builds = new Set(rows.map(row => row.version).filter(Boolean));
+const release = builds.size === 1 ? "Nyx " + [...builds][0] : "Nyx release";
+const subject = rows.every(row => row.nightly) ? "Nyx nightly" : "Nyx";
+const mixed = subject === "Nyx" && rows.some(row => row.nightly);
+const latest = rows.flatMap(({run,otherRun}) => [run?.created_at,otherRun?.created_at])
+  .filter((v): v is string => !!v).sort().at(-1);
+const date = (iso?: string) => {
+  if (!iso || iso.slice(0,10) === latest?.slice(0,10)) return "";
+  return new Date(iso).toLocaleDateString("en-US", {month:"short",day:"numeric",timeZone:"UTC",
+    ...(iso.slice(0,4) !== latest?.slice(0,4) && {year:"numeric"})});
+};
+const score = (v?: number | null) => v == null ? "—" : v.toFixed(4);
+const delta = (a: number, b: number) => Math.round(a*10000) - Math.round(b*10000);
+const compared = rows.filter(({nightly,stable}) => nightly && stable?.full && stable.value != null);
+const gains = compared.filter(({d,stable}) => delta(d.nyx.value!,stable!.value!)>0).length;
+const modes = [
+  { key:"others", label:"Best other tool", title:subject+" compared with the highest scoring alternative" },
+  { key:"release", label:release, title:"Nyx nightly compared with "+release },
+  { key:"time", label:"Scan time", title:"Scan times on matched runs" },
+].filter(m => m.key === "others" || (m.key === "time" ? timing.speedup !== null : compared.length > 0));
+const leaders = rows.filter(({d}) => d.rank>1 && d.best);
+const ratio = timing.speedup;
+const timeBuild = timing === releases ? release : subject;
+const timeRatio = ratio === null || ratio === 1 ? "" : fmtFactor(ratio)+(ratio>1?" faster":" slower");
 ---
-{stats.datasets.length > 0 && (
-<section class="wrap proof" id="benchmarks" aria-labelledby="bench-title">
-  <div>
-    <h2 id="bench-title">{name} led on {stats.first}&nbsp;of&nbsp;{stats.datasets.length} benchmarks.</h2>
-    <p class="copy">
-      {stats.speedup !== null && stats.speedup !== 1 &&
-        <>In matched runs, {name} scanned <strong class={stats.speedup < 1 ? "text-high" : "text-low"}>{fmtFactor(stats.speedup)} {stats.speedup < 1 ? "slower" : "faster"}</strong> than the median of the other scanners.</>}
-      {stats.datasets.filter(d=>d.rank > 1 && d.best).map(d => <> {d.best?.name} led on {shortTitle(d.dataset)}.</>)}
-    </p>
-    <p class="meta">Results through {date}</p>
-    <a class="jump" href={bench}>See all benchmark results</a>
-  </div>
-  <div class="scores">
-    <div class="hrow">
-      <h3 id="score-title">{name} vs.</h3>
-      <div class="pair" role="group" aria-label={"Compare " + name + " with"}>
-        <button aria-pressed="true">Best other tool</button>
-        {hasNightly && <button aria-pressed="false">Nyx {NYX.version}</button>}
-      </div>
-    </div>
-    <div id="score-data" aria-live="polite" aria-labelledby="score-title" role="group">
-      {comparisons.map(stable => (
-        <div data-comparison hidden={stable}>
-          <div class="row legend"><span>Dataset</span><span></span><span>{nightly ? "Nightly" : "Nyx"}</span><span>Diff.</span></div>
-          {stats.datasets.map(d => {
-            const isRelease = d.nyx.nyx === "stable";
-            const peer = stable ? (isRelease ? null : d.entries.find(e => e.nyx === "stable")) : d.best;
-            const label = stable ? NYX.version : peer?.name;
-            const n = d.nyx.value;
-            const ref = peer?.value;
-            const partial = !peer?.full || !d.nyx.full;
-            const delta = ref == null || n == null || partial ? null : Math.round(n*10000)-Math.round(ref*10000);
-            return (
-              <div class="row">
-                <a href={bench+"/datasets/"+d.dataset.id}>
-                  {shortTitle(d.dataset)}
-                  <small>{isRelease && hasNightly ? "Release" : hasNightly && !nightly ? "Nightly" : ""}{hasNightly && !nightly && " · "}{isRelease && stable ? "No nightly score" : <>{label || "No comparison"} · {format(ref)}</>}</small>
-                  {peer && partial && <small>{peer.cases !== peer.total ? peer.cases + " of " + peer.total + " cases" : "Different case set"}</small>}
-                </a>
-                <span class="meter" aria-hidden="true">
-                  {n != null && <b style={{width:(n*100)+"%"}}></b>}
-                  {ref != null && <i style={{left:(ref*100)+"%"}}></i>}
-                </span>
-                <span class="number">{format(n)}</span>
-                <span class:list={["diff", delta != null && delta !== 0 && (delta>0 ? "up" : "down")]}>
-                  {delta == null ? "—" : (delta===0 ? "" : delta>0 ? "+" : "−")+format(Math.abs(delta)/10000)}
-                </span>
-              </div>
-            );
-          })}
+{rows.length > 0 && (
+  <section class="wrap proof" id="benchmarks" aria-label="Benchmark results" data-benchmark-run={benchmarkIndex.runs[0]?.run_id}>
+    <div class="score-intro" id="score-summary" aria-live="polite" aria-atomic="true">
+      {modes.map(({key},i) => (
+        <div class="score-summary" data-summary={key} aria-hidden={i!==0} inert={i!==0}>
+          {key === "others" ? (
+            <>
+              <h2>{subject} led on <span data-benchmark-standing>{stats.first} of {rows.length}</span> benchmarks.</h2>
+              {leaders.length>0 && leaders.length<=2 && (
+                <p>{leaders.map(({d}) => <>{d.best?.name} led on {shortTitle(d.dataset)}. </>)}</p>
+              )}
+              {timing === stats && ratio != null && ratio !== 1 && (
+                <p>In matched runs, Nyx scanned <strong class={ratio>1?"gain":"loss"}>{timeRatio}</strong> than the median of the other tools.</p>
+              )}
+            </>
+          ) : key === "release" ? (
+            <>
+              <h2>Nyx nightly improved on <span>{gains} of {compared.length}</span> benchmarks.</h2>
+              <p>Compared with {release} on identical case sets.</p>
+            </>
+          ) : ratio != null && (
+            <>
+              <h2>{ratio===1 ? "Nyx matched the median." : <>Nyx scanned <span class={ratio>1?"gain":"loss"}>{timeRatio}</span>.</>}</h2>
+              <p>{timeBuild} versus the median of the other tools across {timedRows.length} matched runs.</p>
+            </>
+          )}
         </div>
       ))}
+      <div class="score-links">
+        {latest && <p class="meta">Results through <time datetime={latest}>{fmtDate(latest)}</time></p>}
+        <a class="jump" href={bench}>See all benchmark results</a>
+      </div>
     </div>
-    <p class="notes">F1 scores{method.length > 0 && <>, except recall for {method.join(", ")}</>}. <a href={bench+"/methodology"}>Methodology</a></p>
-  </div>
-</section>
+    <div class="scores">
+      <div class="score-head">
+        <h3>Compare Nyx</h3>
+        <div class="pair" role="group" aria-label="Benchmark comparison">
+          {modes.map((mode,i) => <button type="button" aria-pressed={i===0} aria-controls="score-summary score-data">{mode.label}</button>)}
+        </div>
+      </div>
+      <div id="score-data">
+        {modes.map(({key,title},i) => {
+          const comparing = key==="release";
+          const timed = key==="time";
+          return (
+            <div data-comparison={key} hidden={i!==0}>
+              <table class="scoreboard">
+                <caption class="sr-only">{title}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Dataset</th>
+                    <th scope="col" class="plot"><span class="sr-only">Comparison</span></th>
+                    <th scope="col" class="ours">{comparing ? "Nightly" : "Nyx"}</th>
+                    <th scope="col" class="peer">{timed ? "Median" : comparing ? "Release" : "Best other"}</th>
+                    <th scope="col">{timed ? "Speed" : "Gap"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(({d,nightly,run,stable,version,time,otherRun}) => {
+                    if (timed && !time) return null;
+                    const other = comparing ? stable : d.best;
+                    const n = timed ? time?.nyx.seconds : comparing && !nightly ? null : d.nyx.value;
+                    const ref = timed ? (time?.speedup && n ? n*time.speedup : null) : other?.value;
+                    const change = !timed && n!=null && ref!=null && other?.full ? delta(n,ref) : null;
+                    const sign = timed ? time!.speedup!-1 : change ?? 0;
+                    const note = !timed && other && !other.full
+                      ? other.cases!==other.total ? other.cases+" of "+other.total+" cases" : "Different case set" : "";
+                    const ties = d.entries.filter(e => !e.nyx && e.full && e.value===d.best?.value);
+                    const label = timed ? "" : comparing ? (builds.size>1 ? version : "") :
+                      ties.length > 1 ? ties.map(e => e.name).join(", ") : other?.name;
+                    const source = timed && time?.nyx.nyx==="stable" ? otherRun : run;
+                    const peerDate = date((timed ? source : otherRun)?.created_at);
+                    const build = !comparing && !timed && mixed ? (nightly?"Nightly":"Release") : "";
+                    const maximum = timed ? Math.max(n??0,ref??0,.001) : 1;
+                    return (
+                      <tr>
+                        <th scope="row">
+                          <a href={bench+"/datasets/"+d.dataset.id}>{shortTitle(d.dataset)}</a>
+                          {!timed && <small>{d.metric==="recall" ? "Recall" : "F1 score"}</small>}
+                        </th>
+                        <td class="plot">
+                          {n!=null && ref!=null && !note && (
+                            <div class="meter" aria-hidden="true">
+                              <span style={{width:(100*n/maximum)+"%"}}></span>
+                              <i style={timed ? {width:(100*ref/maximum)+"%"} : {left:(100*ref)+"%"}}></i>
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          {timed ? fmtSeconds(n) : score(n)}
+                          {n==null ? <small>No score in latest run</small> :
+                            (build || date(source?.created_at)) && <small>{[build,date(source?.created_at)].filter(Boolean).join(" · ")}</small>}
+                        </td>
+                        <td>
+                          {timed ? fmtSeconds(ref) : score(ref)}
+                          {ref==null ? <small>No result</small> :
+                            (label || peerDate) && <small>{[label,peerDate].filter(Boolean).join(" · ")}</small>}
+                          {note && <small class="coverage">{note}</small>}
+                        </td>
+                        <td class:list={["difference",sign>0?"gain":sign<0?"loss":""]}>
+                          {timed ? sign===0 ? "Equal" : <>{fmtFactor(time!.speedup!)} <span>{sign>0?"faster":"slower"}</span></> :
+                            change==null ? "—" : (change===0?"":change>0?"+":"−")+score(Math.abs(change)/10000)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <div class="score-foot">
+                {timed && <p>Speed is the geometric mean of the matched ratios. <a href={bench+"/?metric=time"}>Compare scan times</a></p>}
+                <a class="jump" href={bench+"/methodology"}>Methodology</a>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  </section>
 )}

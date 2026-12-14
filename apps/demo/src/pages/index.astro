@@ -12,8 +12,7 @@ const marketing = siteUrl("marketing", import.meta.env);
   <div class="nx-container max-w-5xl py-10 md:py-16" data-demo data-api={api}>
     <h1 class="nx-h1">Scan a public repository</h1>
     <p class="mt-5 max-w-2xl text-lg text-fg-2">The demo publishes the repository name and results. For private code, <a href={marketing + "/download"} class="nx-link">install Nyx locally</a>.</p>
-    <a class="nx-link mt-3 inline-block" href={marketing + "/#report"}>See a sample report</a>
-
+    <a class="nx-btn nx-btn-primary mt-5" data-sample href={marketing + "/#report"}>View sample report</a>
 
     <form class="mt-8 grid gap-4 border-y border-line py-6" data-form novalidate>
       <div class="grid gap-4 sm:grid-cols-[1fr_12rem]">
@@ -28,7 +27,7 @@ const marketing = siteUrl("marketing", import.meta.env);
       </div>
       <div data-turnstile></div>
       <div class="flex flex-wrap items-center gap-3">
-        <button class="nx-btn nx-btn-primary" type="submit" data-submit>Scan</button>
+        <button class="nx-btn nx-btn-secondary" type="submit" data-submit disabled>Scan</button>
         <span class="nx-hint" data-limits>Public repositories only. Nyx {NYX.version}.</span>
       </div>
       <p class="text-sm text-muted">
@@ -233,18 +232,18 @@ const marketing = siteUrl("marketing", import.meta.env);
       config = await client.config();
     } catch (e) {
       say(e instanceof ScanApiError ? e.message : "The demo service could not be reached.");
-      submit.disabled = true;
       return;
     }
     $("[data-limits]").textContent = `Public repositories up to ${config.limits.max_repo_mb} MB. Nyx ${config.nyx_version}.`;
     if (config.live_scans === "disabled") {
-      submit.disabled = true;
       say(config.reason ?? "Scanning is switched off right now.");
     } else if (config.live_scans === "authorized-only") {
-      submit.disabled = true;
       say("Scanning is limited to maintainers right now. The scans below still open.");
-    } else if (config.turnstile_site_key) {
-      mountTurnstile(config.turnstile_site_key);
+    } else if (config.live_scans === "public") {
+      $("[data-sample]").className = "nx-link mt-3 inline-block";
+      submit.classList.replace("nx-btn-secondary", "nx-btn-primary");
+      submit.disabled = false;
+      if (config.turnstile_site_key) mountTurnstile(config.turnstile_site_key);
     }
   }
 
@@ -306,6 +305,12 @@ const marketing = siteUrl("marketing", import.meta.env);
 </script>
 
 <style is:global>
+  [data-demo] [data-submit]:disabled {
+    background: transparent;
+    border-color: var(--nx-line-strong);
+    color: var(--nx-muted);
+    opacity: 1;
+  }
   [data-demo] .recent td:first-child { overflow-wrap: anywhere; white-space: normal; }
   @media (max-width: 810px) {
     [data-demo] .recent { border: 0; box-shadow: none; background: transparent; }

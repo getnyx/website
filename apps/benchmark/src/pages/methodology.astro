@@ -6,12 +6,90 @@ const method = await getEntry("methodology", "methodology");
 if (!method) throw new Error("METHODOLOGY.md missing: run pnpm sync:benchmarks");
 const { Content } = await render(method);
 ---
-<Page title="Nyx benchmark methodology: how scanners are scored" description="How datasets and scanner versions are pinned, how findings are matched to test cases, how precision, recall and F1 are computed, and the known limits." path="/methodology">
+<Page title="Methodology and scoring | Nyx benchmarks" description="How datasets and scanner versions are pinned, how findings are matched to test cases, how precision, recall and F1 are computed, and the known limits." path="/methodology">
   <article class="nx-container py-10">
     <nav aria-label="Breadcrumb" class="text-muted text-sm"><a class="nx-link" href="/">Benchmarks</a></nav>
     <h1 class="nx-h1 mt-3">Methodology</h1>
 
-    <div class="nx-prose mt-8 max-w-3xl"><Content /></div>
+    <div class="nx-prose nx-methodology mt-5"><Content /></div>
     <p class="text-muted mt-10 text-sm"><a class="nx-link" href={`${GITHUB.benchmarks}/blob/main/METHODOLOGY.md`}>Edit on GitHub</a></p>
   </article>
 </Page>
+
+<style is:global>
+  .nx-methodology { max-width: none; }
+  .nx-methodology > :not(table) { max-width: 46rem; }
+  .nx-methodology h2 { margin-top: 1.5em; }
+  .nx-methodology li + li { margin-top: 0.75em; }
+  .nx-methodology table {
+    display: table;
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  .nx-methodology th, .nx-methodology td {
+    vertical-align: top;
+    padding: 0.8rem 0.75rem;
+  }
+  .nx-methodology th { background: var(--nx-bg-2); }
+  .nx-methodology tr > :first-child {
+    width: 20%;
+    font-weight: 600;
+    color: var(--nx-text);
+  }
+  .nx-methodology #what-is-compared + table tr > :nth-child(2) { width: 42%; }
+
+  /* The synced methodology has one three-column table and one six-column
+     table. Keep the original headings in the accessibility tree. */
+  @media (width < 56rem) {
+    .nx-methodology :is(table, tbody, tr, td) { display: block; }
+    .nx-methodology thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .nx-methodology tbody tr {
+      padding-block: 1rem;
+      border-top: 1px solid var(--nx-line);
+    }
+    .nx-methodology tbody tr:last-child { border-bottom: 1px solid var(--nx-line); }
+    .nx-methodology tr > td {
+      border: 0;
+      padding: 0;
+      font-size: 0.9375rem;
+    }
+    .nx-methodology tr > td:first-child {
+      width: auto;
+      margin-bottom: 0.5rem;
+      font-size: 1.0625rem;
+    }
+    .nx-methodology td + td {
+      position: relative;
+      margin-top: 0.375rem;
+      padding-inline-start: var(--label-width, 4rem);
+    }
+    .nx-methodology td + td::before {
+      position: absolute;
+      inset-inline-start: 0;
+      color: var(--nx-muted);
+      font-size: 0.875rem;
+      font-weight: 500;
+      line-height: 1.65;
+    }
+    .nx-methodology #what-is-compared + table tr > :nth-child(2) { width: auto; }
+    .nx-methodology #what-is-compared + table td:nth-child(2)::before { content: "Build"; }
+    .nx-methodology #what-is-compared + table td:nth-child(3)::before { content: "Rules"; }
+    .nx-methodology #datasets + table { --label-width: 5.75rem; }
+    .nx-methodology #datasets + table td:nth-child(2)::before { content: "Upstream"; }
+    .nx-methodology #datasets + table td:nth-child(3)::before { content: "Licence"; }
+    .nx-methodology #datasets + table td:nth-child(4)::before { content: "Cases"; }
+    .nx-methodology #datasets + table td:nth-child(5)::before { content: "Scoring"; }
+    .nx-methodology #datasets + table td:nth-child(6)::before { content: "First party"; }
+  }
+  @media (width < 24rem) {
+    .nx-methodology td + td { padding-inline-start: 0; }
+    .nx-methodology td + td::before { position: static; display: block; }
+  }
+</style>

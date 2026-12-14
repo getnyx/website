@@ -1,0 +1,26 @@
+---
+import { examples } from "../lib/examples";
+import ReportPlate from "./ReportPlate.astro";
+---
+<div class="story" id="outcome" aria-live="off" aria-atomic="true">
+  {examples.map((item, i) => (
+    <article role="group" aria-roledescription="slide" aria-label={String(i+1)+" of "+examples.length+", "+item.language}
+      data-example={item.id} aria-hidden={i ? "true" : undefined} inert={i>0}>
+      <h2>{item.title}</h2>
+      <ReportPlate subject={item.id} description={item.description} />
+      <div class="finding">
+        <ol class="route">
+          {item.steps.map(step => <li><span>{step.action}</span><code>{step.file}</code></li>)}
+        </ol>
+        <p class="why">{item.why}</p>
+      </div>
+    </article>
+  ))}
+</div>
+<button type="button" class="swap" aria-controls="outcome" aria-expanded="false">
+  <svg class="file" aria-hidden="true" viewBox="0 0 24 24">
+    <path d="M5 2h9l5 5v15H5zM14 2v5h5m-10 5h6m-6 4h4"/>
+  </svg>
+  <svg class="return" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16M11 5l-7 7 7 7"/></svg>
+  <span>Trace this finding</span>
+</button>

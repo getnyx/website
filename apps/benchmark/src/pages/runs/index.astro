@@ -5,18 +5,21 @@ import { fmtDate, fmtRate, fmtInt } from "@getnyx/ui/react";
 import { scoresAllCases, scoredNote, shortTitle, type Metrics } from "@getnyx/benchmark-client";
 const runs = allRuns();
 ---
-<Page title="All Nyx benchmark runs" description="Every published benchmark run, newest first, with the F1 score of each scanner and links to full results and raw data." path="/runs">
+<Page title="All runs | Nyx benchmarks" description="Every published benchmark run, newest first, with F1 or recall for Nyx and the best comparable scanner, plus full results and raw data." path="/runs">
   <section class="nx-container py-10">
     <nav aria-label="Breadcrumb" class="text-muted text-sm"><a class="nx-link" href="/">Benchmarks</a></nav>
     <h1 class="nx-h1 mt-3">All runs</h1>
-    <p class="text-muted mt-2 text-sm">Newest first · <a class="nx-link" href="/data/index.json">JSON</a></p>
+    <div class="mt-4 flex flex-wrap items-baseline justify-between gap-2">
+      <p class="text-fg-2">Scores show F1, or recall for datasets with no safe cases.</p>
+      <a class="nx-link text-sm" href="/data/index.json">All runs (JSON)</a>
+    </div>
     <div class="nx-table-wrap mt-6">
       <table class="nx-table nx-table-stack runs">
         <caption class="sr-only">Nyx and the highest comparable score from another scanner per run.</caption>
         <thead>
           <tr>
             <th scope="col">Run</th>
-            <th scope="col">Date</th>
+            <th scope="col" aria-sort="descending">Date</th>
             <th scope="col">Channel</th>
             <th scope="col" class="num">Cases</th>
             <th scope="col" class="num">Nyx score</th>
@@ -35,12 +38,19 @@ const runs = allRuns();
             return (
               <tr>
                 <th scope="row"><a class="nx-link" href={`/runs/${r.run_id}`}>{shortTitle(r.dataset)}</a></th>
-                <td data-label="Date">{fmtDate(r.created_at)}</td>
-                <td data-label="Channel">{r.channel}</td>
+                <td data-label="Date">
+                  <time datetime={r.created_at}>
+                    <span class="whitespace-nowrap">{fmtDate(r.created_at)}</span>{" "}
+                    <span class="text-muted whitespace-nowrap text-[0.8125rem]">{r.created_at.slice(11, 16)} UTC</span>
+                  </time>
+                </td>
+                <td data-label="Channel" class="capitalize">{r.channel}</td>
                 <td data-label="Cases" class="num">{fmtInt(r.dataset.case_count)}</td>
                 <td data-label="Nyx score" class="num">
-                  {nyx ? (nyx.status === "failed" ? "failed" : <span>{fmtRate(score(nyx.metrics))}{tag}</span>) : "–"}
-                  {note && <span class="block text-xs text-muted">{note}</span>}
+                  <span>
+                    {nyx ? (nyx.status === "failed" ? "failed" : <span>{fmtRate(score(nyx.metrics))}{tag}</span>) : "–"}
+                    {note && <span class="block text-xs text-muted">{note}</span>}
+                  </span>
                 </td>
                 <td data-label="Best other score">{best ? <span><span class="tabular-nums">{fmtRate(score(best.metrics))}</span>{tag} <span class="text-muted">{best.name}</span></span> : "–"}</td>
               </tr>
@@ -52,7 +62,7 @@ const runs = allRuns();
   </section>
 </Page>
 <style>
-  @media (min-width: 640px) {
-    .runs th, .runs td { white-space: nowrap; }
+  @media (40rem <= width < 60rem) {
+    .runs th, .runs td { padding-inline: 0.5rem; white-space: normal; }
   }
 </style>

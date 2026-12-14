@@ -14,7 +14,7 @@ const { Content } = await render(post);
 const iso = post.data.date.toISOString();
 const version = /^nyx-(\d+-\d+-\d+)$/.exec(post.id)?.[1]?.replaceAll("-", ".");
 // Several post teasers are one short line; search snippets need a bit more.
-const metaDescription = post.data.description.length < 50 ? `${post.data.description} What changed, from the GetNyx blog.` : post.data.description;
+const metaDescription = post.data.description.length < 50 ? `${post.data.description} What changed, from the Nyx blog.` : post.data.description;
 const base = siteUrl("marketing", import.meta.env);
 const jsonLd = {
   "@context": "https://schema.org",
@@ -33,7 +33,7 @@ const jsonLd = {
   ...(post.data.image ? { image: `${base}${post.data.image}` } : {}),
 };
 ---
-<Page title={`${post.data.title} | GetNyx blog`} description={metaDescription} path={`/blog/${post.id}`} type="article" published={iso} image={post.data.image} current="Blog" jsonLd={jsonLd}>
+<Page title={`${post.data.title} | Nyx blog`} description={metaDescription} path={`/blog/${post.id}`} type="article" published={iso} image={post.data.image} current="Blog" jsonLd={jsonLd}>
   <article class="nx-container max-w-3xl py-10 md:py-16">
     <header class="border-b border-line pb-7">
       <a class="nx-link text-sm" href="/blog"><span aria-hidden="true">←</span> All posts</a>
@@ -68,6 +68,8 @@ const jsonLd = {
   .nx-prose > :global(h2:first-child) { margin-top: 0; padding-top: 0; }
   .nx-prose > :global(p:first-child) { font-size: 1.125rem; color: var(--nx-text); }
   .nx-prose :global(.article-media) { margin-block: 2rem; }
+  .nx-prose :global(.article-media > a) { display: block; cursor: zoom-in; }
+  .nx-prose :global(.article-media figcaption) { color: var(--nx-muted); font-size: .9375rem; margin-bottom: .75rem; }
   .nx-prose :global(.article-media video) { width: 100%; height: auto; }
   @media (min-width: 60rem) {
     .nx-prose :global(.article-media) { margin-inline: -5rem; }

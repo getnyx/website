@@ -16,7 +16,7 @@ interface Props {
   modified?: string;
   rss?: { title: string; href: string };
 }
-const { title, description, canonical, image, type = "website", noindex = false, jsonLd, siteName = "GetNyx", published, modified, rss } = Astro.props;
+const { title, description, canonical, image, type = "website", noindex = false, jsonLd, siteName = "Nyx", published, modified, rss } = Astro.props;
 // The shared card at /og/default.png is 1200x630; scrapers such as LinkedIn read its size and type from these tags.
 const isDefaultImage = !!image && image.endsWith("/og/default.png");
 const imageAlt = "Nyx: open-source static analysis that follows untrusted input to the sink.";

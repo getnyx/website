@@ -92,30 +92,31 @@ export default function CaseExplorer({ runId, casesUrl, scanners }: Props) {
 
   return (
     <div>
-      <form className="nx-panel mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3" onSubmit={(e) => e.preventDefault()} aria-label="Case filters">
-        <label className="text-sm">
-          <span className="nx-label">Outcome for</span>
-          <div className="flex gap-2">
-            <select className="nx-field w-1/2" value={filter.scanner ?? ""} onChange={(e) => set({ scanner: e.target.value || undefined })}>
-              {scanners.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-            <select className="nx-field w-1/2" value={filter.outcome ?? ""} onChange={(e) => set({ outcome: (e.target.value || undefined) as Outcome | undefined })} aria-label="Outcome">
-              <option value="">Any outcome</option>
-              {OUTCOMES.map((o) => (
-                <option key={o} value={o}>
-                  {OUTCOME_LABEL[o]}
-                </option>
-              ))}
-            </select>
-          </div>
+      <form className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 [&_select]:min-h-11" onSubmit={(e) => e.preventDefault()} aria-label="Case filters">
+        <label className="nx-field min-w-0">
+          <span className="nx-label">Scanner</span>
+          <select className="nx-select min-w-0" value={filter.scanner ?? ""} onChange={(e) => set({ scanner: e.target.value || undefined })}>
+            {scanners.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
         </label>
-        <label className="text-sm">
+        <label className="nx-field min-w-0">
+          <span className="nx-label">Outcome</span>
+          <select className="nx-select min-w-0" value={filter.outcome ?? ""} onChange={(e) => set({ outcome: (e.target.value || undefined) as Outcome | undefined })} aria-label="Outcome">
+            <option value="">Any outcome</option>
+            {OUTCOMES.map((o) => (
+              <option key={o} value={o}>
+                {OUTCOME_LABEL[o]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="nx-field min-w-0">
           <span className="nx-label">Weakness class</span>
-          <select className="nx-field w-full" value={filter.category ?? ""} onChange={(e) => set({ category: e.target.value || undefined })}>
+          <select className="nx-select min-w-0" value={filter.category ?? ""} onChange={(e) => set({ category: e.target.value || undefined })}>
             <option value="">All classes</option>
             {facets.categories.map((c) => (
               <option key={c} value={c}>
@@ -124,9 +125,9 @@ export default function CaseExplorer({ runId, casesUrl, scanners }: Props) {
             ))}
           </select>
         </label>
-        <label className="text-sm">
+        <label className="nx-field min-w-0">
           <span className="nx-label">Language</span>
-          <select className="nx-field w-full" value={filter.language ?? ""} onChange={(e) => set({ language: e.target.value || undefined })}>
+          <select className="nx-select min-w-0" value={filter.language ?? ""} onChange={(e) => set({ language: e.target.value || undefined })}>
             <option value="">All languages</option>
             {facets.languages.map((l) => (
               <option key={l} value={l}>
@@ -135,19 +136,19 @@ export default function CaseExplorer({ runId, casesUrl, scanners }: Props) {
             ))}
           </select>
         </label>
-        <label className="text-sm">
-          <span className="nx-label">Search id or path</span>
-          <input className="nx-field w-full" type="search" value={filter.query ?? ""} onChange={(e) => set({ query: e.target.value || undefined })} />
+        <label className="nx-field min-w-0">
+          <span className="nx-label">Search ID or path</span>
+          <input className="nx-input min-h-11 min-w-0" type="search" value={filter.query ?? ""} onChange={(e) => set({ query: e.target.value || undefined })} />
         </label>
-        <label className="flex items-center gap-2 self-end text-sm">
-          <input type="checkbox" checked={!!filter.disagreement} onChange={(e) => set({ disagreement: e.target.checked || undefined })} />
+        <label className="flex min-h-11 items-center gap-2 self-end text-sm">
+          <input className="size-4 shrink-0 accent-accent" type="checkbox" checked={!!filter.disagreement} onChange={(e) => set({ disagreement: e.target.checked || undefined })} />
           Only cases where scanners disagree
         </label>
       </form>
 
       <p className="nx-hint mb-3" aria-live="polite">
         {error
-          ? `The case list could not be loaded (${error}). It can be downloaded from the links above.`
+          ? <>The case list could not be loaded ({error}). <a className="nx-link" href={casesUrl} download>Download the cases</a></>
           : !data
             ? "Loading cases…"
             : `${rows.length.toLocaleString("en-US")} of ${data.cases.length.toLocaleString("en-US")} cases match.`}
@@ -223,7 +224,7 @@ export default function CaseExplorer({ runId, casesUrl, scanners }: Props) {
             </table>
           </div>
           {pages > 1 && (
-            <nav className="mt-4 flex items-center gap-3 text-sm" aria-label="Case pages">
+            <nav className="mt-4 flex flex-wrap items-center gap-3 text-sm" aria-label="Case pages">
               <button type="button" className="nx-btn nx-btn-secondary nx-btn-sm" disabled={current <= 1} onClick={() => setPage(current - 1)}>
                 Previous
               </button>

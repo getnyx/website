@@ -1,0 +1,167 @@
+.nyx-home .proof {
+  display: grid;
+  grid-template-columns: minmax(0,.88fr) minmax(0,1.6fr);
+  gap: 6.5%;
+  align-items: start;
+  padding-block: clamp(60px,6vw,88px);
+}
+.nyx-home .score-intro {display:grid;}
+.nyx-home .score-summary {grid-area:1/1; min-width:0;}
+.nyx-home .score-links {grid-area:2/1;}
+.nyx-home .score-foot p a {text-decoration:underline;text-underline-offset:3px; color:var(--mint);}
+.nyx-home .score-summary[aria-hidden=true] {display:none;}
+.nyx-home .score-summary h2 {
+  font-size:clamp(37px,3.6vw,55px);
+  line-height:1.08;
+  text-wrap:pretty;
+  margin:0 0 20px;
+}
+.nyx-home .score-summary h2 span {white-space:nowrap;}
+.nyx-home .score-summary p {
+  font-size:clamp(16px,1.17vw,18px);
+  line-height:1.55;
+  color:var(--soft);
+  text-wrap:pretty;
+}
+.nyx-home .score-links .meta {font-size:14px; color:var(--dim); margin-top:14px;}
+.nyx-home .score-links .jump {margin-top:12px; color:var(--mint);}
+.nyx-home .score-head, .nyx-home .score-foot {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:.35rem 1rem;
+}
+.nyx-home .score-head {padding-bottom: .6rem;}
+.nyx-home .score-head h3 {font:570 18px/1.3 var(--sans);letter-spacing:-.025em;}
+.nyx-home .pair {display:flex; gap:clamp(12px,1.75vw,28px);}
+.nyx-home .pair button {
+  min-height:44px;
+  padding:0 .14rem;
+  font-size:14px;
+  font-weight:500;
+  color:var(--soft);
+  border-radius:0;
+  border-block:2px solid transparent;
+}
+.nyx-home .pair button[aria-pressed=true] {color:var(--mint);border-bottom-color:currentColor;}
+.nyx-home .pair button:hover {color:var(--mint);background:var(--over);}
+.nyx-home .scoreboard {
+  --peer: var(--ink);
+  width:100%;
+  border-collapse:collapse;
+  table-layout:fixed;
+  text-align:right;
+  font:14px/1.4 var(--mono);
+  font-variant-numeric:tabular-nums;
+}
+.nyx-home .scoreboard tr {border-bottom:1px solid var(--line);}
+.nyx-home .scoreboard th {font:500 15px/1.32 var(--sans);}
+.nyx-home .scoreboard th:first-child {text-align:left;width:27%;}
+.nyx-home .scoreboard .ours {width:13%;}
+.nyx-home .scoreboard .peer {width:18%;}
+.nyx-home .scoreboard thead th:last-child {width:13%;}
+.nyx-home .scoreboard thead th {
+  padding-block:.62rem;
+  color:var(--dim);
+  font-size:13px;
+  vertical-align:bottom;
+}
+.nyx-home .scoreboard tbody tr {height:64px;}
+.nyx-home .scoreboard tbody :is(th,td) {padding-block:.58rem;}
+.nyx-home .scoreboard a {color:var(--ink);font-weight:530;}
+.nyx-home .scoreboard a:hover {color:var(--mint);text-decoration:underline;text-underline-offset:3px;}
+.nyx-home .scoreboard small {
+  display:block;
+  color:var(--dim);
+  font:400 12.5px/1.32 var(--sans);
+  margin-top:.16rem;
+  text-wrap:balance;
+}
+.nyx-home .proof .gain {color:var(--green);}
+.nyx-home .proof .loss {color:var(--red);}
+.nyx-home .scoreboard :is(.ours,.peer)::before {
+  content:"";
+  display:inline-block;
+  width:1rem;
+  height:5px;
+  background:var(--mint);
+  border-radius:4px;
+  vertical-align:middle;
+  margin-right:.36rem;
+}
+.nyx-home .scoreboard .peer::before {width:2px; height:13px; background:var(--peer);}
+.nyx-home .meter {
+  position:relative;
+  height:5px;
+  border-radius:3px;
+  background:var(--line);
+  margin-inline:4px;
+}
+.nyx-home .meter span, .nyx-home .meter i {
+  display:block;
+  height:100%;
+  background:var(--mint);
+  border-radius:inherit;
+}
+.nyx-home .meter i {
+  position:absolute;
+  top:-4px;
+  height:13px;
+  width:2px;
+  margin-left:-1px;
+  background:var(--peer);
+  box-shadow:0 0 0 1px var(--canvas);
+}
+.nyx-home [data-comparison=time] .scoreboard {--peer:var(--nx-chart-other);}
+.nyx-home [data-comparison=time] .peer::before {width:1rem;height:5px;}
+.nyx-home [data-comparison=time] .meter {margin-top:-9px;background:none;}
+.nyx-home [data-comparison=time] .meter i {height:100%;top:9px;margin:0;box-shadow:none;}
+.nyx-home .difference span {display:block;font:450 13px/1.3 var(--sans);}
+.nyx-home .score-foot {margin-top:.45rem; color:var(--dim);font-size:13px;}
+.nyx-home .score-foot .jump {margin:0 0 0 auto; font-size:14px; color:var(--mint);}
+@media(width <= 1150px) {
+  .nyx-home .proof {gap:5%;grid-template-columns:minmax(0,.77fr) minmax(0,1.36fr);}
+  .nyx-home .scoreboard {font-size:13px;}
+  .nyx-home .scoreboard th {font-size:14px;}
+  .nyx-home .scoreboard th:first-child {width:31%;}
+  .nyx-home .scoreboard .ours {width:14%;}
+  .nyx-home .scoreboard .peer {width:19%;}
+  .nyx-home .scoreboard thead th:last-child {width:14%;}
+}
+@media(width <= 920px) {
+  /* Reserve the tallest summary so switching views never moves the controls. */
+  .nyx-home .score-summary[aria-hidden=true] {display:block;visibility:hidden;}
+  .nyx-home .proof {grid-template-columns:minmax(0,1fr);gap:20px;}
+  .nyx-home .score-summary h2 {font-size:clamp(32px,5.3vw,44px);text-wrap:balance;margin-bottom:14px;}
+  .nyx-home .score-links .meta {margin-top:8px;}
+  .nyx-home .score-links .jump {margin-top:6px;}
+}
+@media(width < 610px) {
+  .nyx-home .proof {padding-block:44px;gap:14px;}
+  .nyx-home .score-summary h2 {font-size:clamp(31px,9vw,41px);}
+  .nyx-home .score-head {padding-bottom:.24rem;}
+  .nyx-home .score-head h3 {display:none;}
+  .nyx-home .pair {width:100%;justify-content:space-between;gap:4px;}
+  .nyx-home .scoreboard tr {position:relative;}
+  .nyx-home .scoreboard .plot {width:0;padding:0;}
+  .nyx-home .scoreboard .meter {position:absolute;left:1px;right:1px;margin:0;bottom:13px;}
+  .nyx-home [data-comparison=time] .meter {bottom:21px;}
+  .nyx-home .scoreboard tbody :is(th,td):not(.plot) {padding-block:.7rem 1.85rem;vertical-align:top;}
+  .nyx-home .scoreboard th:first-child {width:33%;}
+  .nyx-home .scoreboard .ours {width:19%;}
+  .nyx-home .scoreboard .peer {width:26%;}
+  .nyx-home .scoreboard thead th:last-child {width:22%;}
+  .nyx-home .scoreboard thead th {font-size:12px;}
+  .nyx-home .scoreboard small {font-size:12px;}
+  .nyx-home .scoreboard :is(.ours,.peer)::before {margin-right:.23rem;}
+  .nyx-home .scoreboard .ours::before, .nyx-home [data-comparison=time] .peer::before {width:.72rem;}
+}
+@media(width < 390px) {
+  .nyx-home .pair button {font-size:13px;padding-inline:0;}
+  .nyx-home .scoreboard {font-size:12px;}
+  .nyx-home .scoreboard tbody th {font-size:13px;}
+  .nyx-home .scoreboard small {overflow-wrap:anywhere;}
+  .nyx-home .scoreboard th:first-child {width:31%;}
+  .nyx-home .scoreboard .ours {width:21%;}
+}

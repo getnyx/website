@@ -20,47 +20,58 @@ const jsonLd = {
   isBasedOn: ds.upstream,
 };
 const channels = (["stable", "nightly"] as const).filter((c) => summary.runs.some((r) => r.channel === c));
-const histories = channels.map((c) => ({ channel: c, series: history(index(), ds.id, c, "f1") }));
+const historyMetric = ds.safe === 0 ? "recall" : "f1";
+const metricLabel = historyMetric === "recall" ? "Recall" : "F1";
+const histories = channels.map((c) => ({ channel: c, series: history(index(), ds.id, c, historyMetric) }));
 const board = boards(index()).find((b) => b.dataset.id === ds.id);
 // A trend needs runs on at least two different days.
 const days = (pts: { created_at: string }[]) => new Set(pts.map((p) => p.created_at.slice(0, 10))).size;
 const noTrend = histories.every(({ series }) => Math.max(0, ...[...series.values()].map(days)) < 2);
 ---
-<Page title={`${shortTitle(ds)} benchmark: Nyx vs open-source SAST`} description={`Results over time for ${ds.title} (${ds.case_count} cases): precision, recall, F1 and false-positive rate per scanner and release.`} path={`/datasets/${ds.id}`} jsonLd={jsonLd}>
+<Page title={`${shortTitle(ds)} results | Nyx benchmarks`} description={`${metricLabel} scores over time for ${ds.title} (${ds.case_count} cases), with results for each scanner and build.`} path={`/datasets/${ds.id}`} jsonLd={jsonLd}>
   <section class="nx-container py-10">
     <nav aria-label="Breadcrumb" class="text-muted text-sm"><a class="nx-link" href="/">Benchmarks</a></nav>
     <h1 class="nx-h1 mt-3">{ds.title}</h1>
-    {ds.first_party && <p class="mt-2"><span class="nx-badge">first-party</span></p>}
     <p class="text-fg-2 mt-4 max-w-3xl">{ds.description}</p>
-    <p class="text-muted mt-2 text-sm"><a class="nx-link break-all" href={ds.upstream}>{ds.upstream.replace(/^https:\/\/(www\.)?/, "")}</a> · {ds.license}</p>
+    <p class="text-muted mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+      {ds.first_party && <span class="nx-badge">first-party</span>}
+      <a class="nx-link wrap-anywhere" href={ds.upstream}>{ds.upstream.replace(/^https:\/\/(www\.)?/, "")}</a>
+      <span>{ds.license}</span>
+    </p>
 
     <h2 class="nx-h2 mt-10">Current results</h2>
-    {board ? <div class="mt-4"><Board board={board} /></div> : <p class="text-fg-2 mt-3">No results on this dataset yet.</p>}
+    {board ? <div class="mt-2"><Board board={board} /></div> : <p class="text-fg-2 mt-3">No results on this dataset yet.</p>}
 
-    <h2 class="nx-h2 mt-10">History</h2>
+    <h2 class="nx-h2 mt-12">{metricLabel} history</h2>
     {noTrend && <p class="text-fg-2 mt-2">No trend yet: every run so far is from a single day.</p>}
     {!noTrend && histories.map(({ channel, series }) => {
       const list = [...series.entries()];
       const points = Math.max(0, ...list.map(([, pts]) => days(pts)));
       return (
-        <section class="mt-4" aria-label={`${channel} history`}>
+        <section class="mt-6" aria-label={`${channel} history`}>
           <h3 class="text-lg font-semibold capitalize">{channel}</h3>
           {points < 2 ? (
             <p class="text-fg-2 mt-1">No trend yet: every {channel} run is from a single day.</p>
           ) : (
-            <div class="mt-3 max-w-3xl">
-              <LineChart title={`F1 over ${channel} runs on ${ds.title}`} yLabel="F1" series={list.map(([name, pts]) => ({ name, points: pts.map((p) => ({ x: `${fmtDate(p.created_at)} (${p.version})`, y: p.value })) }))} />
+            <div class="mt-6 max-w-3xl">
+              <LineChart title={`${metricLabel} over ${channel} runs on ${ds.title}`} yLabel={metricLabel} series={list.map(([name, pts]) => ({ name, points: pts.map((p) => ({ x: `${fmtDate(p.created_at)} (${p.version})`, y: p.value })) }))} />
             </div>
           )}
           <details class="nx-more mt-3">
-          <summary>Every point as a table</summary>
+          <summary>All {channel} runs</summary>
           <div class="nx-table-wrap">
             <table class="nx-table nx-table-stack">
-              <caption>F1 per {channel} run, oldest first.</caption>
-              <thead><tr><th scope="col">Scanner</th><th scope="col">Version</th><th scope="col">Date</th><th scope="col" class="num">F1</th><th scope="col">Run</th></tr></thead>
+              <caption>{metricLabel} per {channel} run, oldest first.</caption>
+              <thead><tr><th scope="col">Scanner</th><th scope="col">Version</th><th scope="col">Date</th><th scope="col" class="num">{metricLabel}</th><th scope="col">Run</th></tr></thead>
               <tbody>
                 {list.flatMap(([name, pts]) => pts.map((p) => (
-                  <tr><th scope="row">{name}</th><td data-label="Version">{p.version}</td><td data-label="Date">{fmtDate(p.created_at)}</td><td data-label="F1" class="num">{p.status === "failed" ? "failed" : fmtRate(p.value)}</td><td data-label="Run"><a class="nx-link font-mono text-xs break-all" href={`/runs/${p.run_id}`}>{p.run_id}</a></td></tr>
+                  <tr>
+                    <th scope="row">{name}</th>
+                    <td data-label="Version">{p.version}</td>
+                    <td data-label="Date"><time datetime={p.created_at}>{fmtDate(p.created_at)}</time></td>
+                    <td data-label={metricLabel} class="num">{p.status === "failed" ? "failed" : fmtRate(p.value)}</td>
+                    <td data-label="Run"><a class="nx-link font-mono text-xs wrap-anywhere" href={`/runs/${p.run_id}`}>{p.run_id}</a></td>
+                  </tr>
                 )))}
               </tbody>
             </table>

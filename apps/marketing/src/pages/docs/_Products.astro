@@ -1,0 +1,21 @@
+---
+import { PRODUCT_TITLE, type Product } from "../../lib/docs";
+
+interface Props {
+  product?: Product;
+}
+const { product } = Astro.props;
+const links = [
+  { id: undefined, href: "/docs", label: "All" },
+  { id: "nyx", href: "/docs/nyx", label: PRODUCT_TITLE.nyx },
+  { id: "nyctos", href: "/docs/nyctos", label: PRODUCT_TITLE.nyctos },
+];
+---
+<nav aria-label="Documentation by product" class="flex flex-wrap gap-x-4 border-b border-line text-[0.9375rem] lg:text-sm">
+  {links.map(({ id, href, label }) => (
+    <a href={href} aria-current={id === product ? (Astro.url.pathname === href ? "page" : "true") : undefined}
+      class:list={["nx-top-link min-h-11 min-w-11 justify-center px-1", id === product && "is-current font-semibold"]}>
+      {label}
+    </a>
+  ))}
+</nav>
