@@ -21,12 +21,13 @@ export const parseCases = (data: unknown): BenchmarkCases => benchmarkCases.pars
 
 export type Channel = "stable" | "nightly";
 
-/** Newest run per dataset for a channel. Runs are already sorted newest first. */
-export function latestPerDataset(index: BenchmarkIndex, channel: Channel): IndexRun[] {
+/** Newest run per dataset for a channel and, optionally, a scanner. Runs are already sorted newest first. */
+export function latestPerDataset(index: BenchmarkIndex, channel: Channel, scannerId?: string): IndexRun[] {
   const seen = new Set<string>();
   const out: IndexRun[] = [];
   for (const r of index.runs) {
     if (r.channel !== channel || seen.has(r.dataset.id)) continue;
+    if (scannerId !== undefined && !r.scanners.some((s) => s.id === scannerId)) continue;
     seen.add(r.dataset.id);
     out.push(r);
   }
@@ -38,13 +39,14 @@ export type Board = { dataset: IndexRun["dataset"]; stable: IndexRun | null; nig
 
 /**
  * One table per dataset: every scanner from the newest stable run, plus Nyx from
- * the newest nightly run. The other scanners are pinned to releases on both
- * channels, so their nightly rows would repeat the stable ones and are left out.
+ * the newest nightly run that includes Nyx. The other scanners are pinned to
+ * releases on both channels, so their nightly rows would repeat the stable ones.
  * A dataset with only nightly runs shows the whole nightly run.
  */
 export function boards(index: BenchmarkIndex): Board[] {
   const stable = new Map(latestPerDataset(index, "stable").map((r) => [r.dataset.id, r]));
   const nightly = new Map(latestPerDataset(index, "nightly").map((r) => [r.dataset.id, r]));
+  const nightlyNyx = new Map(latestPerDataset(index, "nightly", "nyx").map((r) => [r.dataset.id, r]));
   const ids = [...new Set([...stable.keys(), ...nightly.keys()])];
   const row = (r: IndexRun, s: IndexRun["scanners"][number], isNightly: boolean): BoardRow => ({
     ...s,
@@ -56,7 +58,7 @@ export function boards(index: BenchmarkIndex): Board[] {
   return ids
     .map((id) => {
       const st = stable.get(id) ?? null;
-      const ni = nightly.get(id) ?? null;
+      const ni = (st ? nightlyNyx.get(id) : undefined) ?? nightly.get(id) ?? null;
       const rows: BoardRow[] = st ? st.scanners.map((s) => row(st, s, false)) : [];
       if (ni) for (const s of ni.scanners) if (!st || s.id === "nyx") rows.push(row(ni, s, true));
       return { dataset: (st ?? ni)!.dataset, stable: st, nightly: ni, rows };
