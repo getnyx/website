@@ -6,7 +6,7 @@ import type { APIContext } from "astro";
 import { getCollection } from "astro:content";
 import { NYX, NYCTOS, GITHUB, siteUrl } from "@getnyx/config";
 import { latestStableRuns, benchmarkIndex } from "../lib/data";
-import { standing } from "@getnyx/benchmark-client";
+import { fmtFactor, standing } from "@getnyx/benchmark-client";
 
 export async function GET({ site }: APIContext) {
   const base = site!.toString().replace(/\/$/, "");
@@ -34,11 +34,11 @@ export async function GET({ site }: APIContext) {
       const st = standing(benchmarkIndex);
       if (!st.datasets.length) return [];
       const newest = benchmarkIndex.runs.reduce((a, r) => (r.created_at > a ? r.created_at : a), "").slice(0, 10);
-      const who = st.channel === "nightly" ? "Nyx nightly" : "Nyx";
+      const who = st.datasets.every((d) => d.nyx.nyx === "nightly") ? "Nyx nightly" : "Nyx";
       return [
         `## Benchmark standing (independent datasets, runs up to ${newest})`,
-        `${who} ranks first on ${st.first} of ${st.datasets.length} independent datasets${st.speedup ? ` and scans about ${st.speedup.toFixed(1)}x ${st.speedup >= 1 ? "faster" : "slower"} than the median other scanner (geometric mean)` : ""}. Scores are F1, or recall where a dataset has no safe cases.`,
-        ...st.datasets.map((d) => `- ${d.dataset.title}: ${who} ${f(d.nyx.value)} (rank ${d.rank} of ${d.field})${d.best ? `; best other: ${d.best.name} ${f(d.best.value)}` : ""}. ${bench}/datasets/${d.dataset.id}`),
+        `${who} ranks first on ${st.first} of ${st.datasets.length} independent datasets with comparable results${st.speedup !== null && st.speedup !== 1 ? ` and scans about ${fmtFactor(st.speedup)} ${st.speedup > 1 ? "faster" : "slower"} than the median other scanner in matched runs` : ""}. Scores are F1, or recall where a dataset has no safe cases.`,
+        ...st.datasets.map((d) => `- ${d.dataset.title}: ${d.nyx.nyx === "nightly" ? "Nyx nightly" : "Nyx"} ${f(d.nyx.value)} (rank ${d.rank} of ${d.field})${d.best ? `. Best other scanner ${d.best.name} scored ${f(d.best.value)}` : ""}. ${bench}/datasets/${d.dataset.id}`),
         "",
       ];
     })(),
