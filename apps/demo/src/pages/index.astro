@@ -243,6 +243,7 @@ const marketing = siteUrl("marketing", import.meta.env);
     }
     $("[data-limits]").textContent = `Public repositories up to ${config.limits.max_repo_mb} MB. Nyx ${config.nyx_version}.`;
     if (config.live_scans === "disabled") {
+      notice.dataset.paused = "";
       form.prepend(notice);
       form.querySelectorAll("input").forEach((input) => { input.disabled = true; });
       say(config.reason ?? "Scanning is switched off right now.");
@@ -315,6 +316,11 @@ const marketing = siteUrl("marketing", import.meta.env);
 </script>
 
 <style is:global>
+  [data-notice][data-paused] {
+    background-color: var(--nx-medium-soft);
+    border-color: color-mix(in srgb, var(--nx-medium) 50%, var(--nx-medium-soft));
+    color: color-mix(in srgb, var(--nx-medium) 76%, var(--nx-text));
+  }
   [data-demo] [data-submit]:disabled {
     background: transparent;
     border-color: var(--nx-line-strong);
