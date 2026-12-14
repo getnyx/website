@@ -7,6 +7,7 @@ import Results from "../components/HomeResults.astro";
 import "../styles/home.css";
 import "../styles/report.css";
 import { NYX, siteUrl } from "@getnyx/config";
+import cards from "@getnyx/ui/assets/share-cards.json";
 
 const demo = siteUrl("demo", import.meta.env);
 
@@ -48,7 +49,7 @@ const jsonLd = [
     name: "GetNyx",
     url: "https://getnyx.io/",
     logo: { "@type": "ImageObject", url: "https://getnyx.io/favicon-512.png", width: 512, height: 512 },
-    image: "https://getnyx.io/og/default.png",
+    image: new URL(cards.marketing.path, siteUrl("marketing", import.meta.env)).href,
     sameAs: ["https://github.com/getnyx"],
     founder: {
       "@type": "Person",
@@ -61,8 +62,8 @@ const jsonLd = [
 ];
 ---
 <Page
-  title="Nyx: a local-first security scanner"
-  description={`Nyx is a local-first security scanner that follows untrusted input across files to find injection, SSRF and path traversal. ${NYX.license}, no account.`}
+  title="Nyx | Open-source code security scanner"
+  description="Nyx runs locally and traces security bugs across files. Follow a finding from the first input to the line that needs a fix."
   path="/"
   jsonLd={jsonLd}
 >

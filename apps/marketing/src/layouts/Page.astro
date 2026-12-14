@@ -20,9 +20,8 @@ interface Props {
 const { path, image, ...rest } = Astro.props;
 const base = siteUrl("marketing", import.meta.env);
 const canonical = base + (path === "/" ? "/" : path.replace(/\/$/, ""));
-const og = image ? new URL(image, base + "/").toString() : `${base}/og/default.png`;
 ---
-<Layout {...rest} canonical={canonical} image={og} rss={{ title: "Nyx blog", href: `${base}/rss.xml` }}>
+<Layout {...rest} canonical={canonical} image={image} rss={{ title: "Nyx blog", href: `${base}/rss.xml` }}>
   <slot name="head" slot="head" />
   <slot />
 </Layout>

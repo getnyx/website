@@ -7,6 +7,6 @@ const { path, ...rest } = Astro.props;
 const base = siteUrl("demo", import.meta.env);
 const canonical = base + (path === "/" ? "/" : path.replace(/\/$/, ""));
 ---
-<Layout {...rest} canonical={canonical} image={`${base}/og/default.png`} current="Demo" siteName="Nyx demo">
+<Layout {...rest} canonical={canonical} card="demo" current="Demo" siteName="Nyx demo">
   <slot />
 </Layout>

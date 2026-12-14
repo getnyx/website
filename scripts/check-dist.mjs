@@ -6,6 +6,8 @@
 //   node scripts/check-dist.mjs marketing  (one app)
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { createHash } from "node:crypto";
+import cards from "../packages/ui/src/assets/share-cards.json" with { type: "json" };
 
 const APPS = {
   marketing: "https://getnyx.io",
@@ -37,6 +39,12 @@ for (const [app, origin] of Object.entries(APPS)) {
     continue;
   }
   const files = walk(dist);
+  const card = cards[app];
+  const png = readFileSync(join(dist, "og/default.png"));
+  const digest = createHash("sha256").update(png).digest("hex").slice(0, 12);
+  if (card.path !== "/og/default.png?v=" + digest || png.readUInt32BE(16) !== 1200 || png.readUInt32BE(20) !== 630) {
+    warn(app, "og/default.png", "share image changed. Run node scripts/make-og.mjs to regenerate the cards.");
+  }
   // Cloudflare Pages refuses any single file over 25 MiB.
   for (const f of files) {
     const size = statSync(f).size;
@@ -59,6 +67,13 @@ for (const [app, origin] of Object.entries(APPS)) {
   for (const file of html) {
     const rel = relative(dist, file);
     const s = readFileSync(file, "utf8");
+    if (rel === "index.html") {
+      for (const tag of ["og:image", "twitter:image"]) {
+        if (!s.includes(`"${tag}" content="${origin}${card.path}"`) || !s.includes(`"${tag}:alt" content="${card.alt}"`)) {
+          warn(app, rel, `wrong ${tag} card or alt text`);
+        }
+      }
+    }
     if (rel === "index.html" && (app === "marketing" || app === "benchmark")) {
       const run = attr(s, "data-benchmark-run");
       const standing = s.match(/<[^>]*\sdata-benchmark-standing\b[^>]*>(\d+ of \d+)<\//)?.[1];

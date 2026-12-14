@@ -1,0 +1,14 @@
+{
+  "marketing": {
+    "path": "/og/default.png?v=7fc82f6c12bd",
+    "alt": "Nyx. Follow the input. Find the bug."
+  },
+  "benchmark": {
+    "path": "/og/default.png?v=c3a850d17913",
+    "alt": "Nyx. Scanner benchmarks."
+  },
+  "demo": {
+    "path": "/og/default.png?v=cd3c5cd1f0df",
+    "alt": "Nyx. Inside a Nyx report."
+  }
+}
