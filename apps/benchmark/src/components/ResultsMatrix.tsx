@@ -69,8 +69,10 @@ type Row = { key: string; id: string; name: string; versions: Set<string>; nyx: 
 
 const rowKey = (r: BoardRow) =>
   r.id === "nyx" ? (r.nightly ? "nyx:nightly" : "nyx:stable") : r.id;
+const masterLabel = (commit?: string | null) =>
+  commit ? `master ${commit.slice(0, 7)}` : "master";
 const versionLabel = (r: BoardRow) =>
-  r.id === "nyx" && r.nightly ? (r.commit ? `master ${r.commit.slice(0, 7)}` : "master") : r.version;
+  r.id === "nyx" && r.nightly ? masterLabel(r.commit) : r.version;
 const canHighlight = (r: BoardRow, b: Board, view: ViewKey) => comparableRow(r, b) && (
   (view !== "time" && view !== "memory") || r.run_id === (b.stable ?? b.nightly)?.run_id
 );
@@ -126,6 +128,13 @@ function groupColumns(columns: Board[]) {
 
 export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
   const all = useMemo(() => boards(index), [index]);
+  const latestNightly = useMemo(
+    () => index.runs
+      .filter((run) => run.channel === "nightly")
+      .flatMap((run) => run.scanners)
+      .find((scanner) => scanner.id === "nyx" && scanner.status === "ok" && scanner.commit),
+    [index],
+  );
   const [view, setView] = useState<ViewKey>("f1");
   const [dataset, setDataset] = useState("all");
   const [compact, setCompact] = useState(false);
@@ -287,6 +296,7 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
         key={b.dataset.id}
         data-label={shortTitle(b.dataset)}
         className={`num${top ? " nx-best" : ""}${partial || v === null ? " text-muted" : ""}${sp}`}
+        title={!selected && r.id === "nyx" && r.nightly ? versionLabel(r) : undefined}
       >
         <span className={selected ? "nx-matrix-value" : undefined}>
           {selected && v !== null && scale > 0 && (
@@ -412,7 +422,10 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
           <tbody>
             {selectedRows.map((row) => {
               const run = selected?.rows.find((r) => rowKey(r) === row.key);
-              const version = run ? versionLabel(run) : selected ? null : [...row.versions].join(", ");
+              const overviewVersion = row.key === "nyx:nightly"
+                ? masterLabel(latestNightly?.commit)
+                : [...row.versions].join(", ");
+              const version = run ? versionLabel(run) : selected ? null : overviewVersion;
               return (
                 <tr key={row.key} data-nyx={row.nyx ? "" : undefined}>
                   <th scope="row">
