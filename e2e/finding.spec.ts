@@ -64,7 +64,7 @@ test("a shared report pairs files with actions and stays open across selections 
   await expect(slide.getByRole("img", { name: /private invoice/ })).toBeVisible();
 });
 
-test("the demo sample opens the actual product and all four screens are available", async ({ page }) => {
+test("the report preview shows all four screens and links to the sample and guide", async ({ page }) => {
   await page.goto(url("marketing", "/#report"));
   const product = page.locator("#report");
   const preview = product.locator("#product-image > img:visible");
@@ -86,7 +86,8 @@ test("the demo sample opens the actual product and all four screens are availabl
   await page.keyboard.press("Home");
   await expect(product.getByRole("button", { name: "Overview" })).toBeFocused();
   await expect(preview).toHaveAttribute("src", /serve-overview\.png$/);
-  await expect(product.getByRole("link", {name:"Browser UI guide"})).toHaveAttribute("href","/docs/nyx/serve");
+  await expect(product.getByRole("link", { name: "Open sample report" })).toHaveAttribute("href", "https://demo.getnyx.io/ledger-service");
+  await expect(product.getByRole("link", { name: "Browser UI guide" })).toHaveAttribute("href", "/docs/nyx/serve");
 });
 
 test("enlarging, resizing and switching captures preserves the illustrated example", async ({ page }) => {

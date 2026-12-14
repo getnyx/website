@@ -1,5 +1,8 @@
 ---
 import "../styles/product.css";
+import { siteUrl } from "@getnyx/config";
+
+const sample = siteUrl("demo", import.meta.env) + "/ledger-service";
 
 const views = [
   {
@@ -69,9 +72,12 @@ const start = views.findIndex(v => v.image === "finding-detail");
         </button>
       </figcaption>
     </figure>
-    <a class="guide" href="/docs/nyx/serve">Browser UI guide
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>
-    </a>
+    <div class="report-links">
+      <a class="guide sample" href={sample}>Open sample report
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>
+      </a>
+      <a class="guide" href="/docs/nyx/serve">Browser UI guide</a>
+    </div>
   </div>
   <dialog aria-labelledby="product-title">
     <div class="window-bar">

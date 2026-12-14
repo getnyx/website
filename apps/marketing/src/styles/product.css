@@ -121,7 +121,9 @@
   text-underline-offset: .25em;
   color: var(--key);
 }
-.nyx-home .product .guide { align-self: start; justify-self: start; }
+.nyx-home .report-links { display: flex; flex-direction: column; align-items: start; align-self: start; }
+.nyx-home .report-links .sample { color: var(--key); font-weight: 600; font-size: 17px; }
+.nyx-home .report-links .guide:not(.sample) { color: var(--silver); font-size: 14px; }
 .nyx-home .views button {
   display: flex;
   position: relative;
@@ -200,7 +202,7 @@ html:has(.nyx-home .product dialog[open]) { overflow:hidden; }
 @media (width < 1000px) {
   .nyx-home .exhibit { grid-template-columns: 1fr auto; grid-template-rows: auto auto auto; gap: 1.5rem 0; }
   .nyx-home .exhibit h2 { font-size: clamp(32px,5.6vw,46px); }
-  .nyx-home .exhibit .guide { grid-area: 1/2; align-self: end; justify-self: end; }
+  .nyx-home .exhibit .report-links { grid-area: 4/1/5/-1; flex-direction: row; flex-wrap: wrap; gap: 0 1rem; justify-content: space-between; }
   .nyx-home .views { grid-area: 2/1/3/-1; display: flex; gap: 0 2rem; border-bottom: 1px solid var(--hair); }
   .nyx-home .views button {
     border: none;
@@ -223,7 +225,9 @@ html:has(.nyx-home .product dialog[open]) { overflow:hidden; }
   .nyx-home .views {justify-content:space-between; gap:0;}
   .nyx-home .views button {font-size: clamp(13px,3.65vw,16px);}
   .nyx-home .views button svg {display:none;}
-  .nyx-home .exhibit .guide {grid-area: 4/1; justify-self:start; margin-top:.5rem; font-size:14px;}
+  .nyx-home .exhibit .report-links {grid-area: 4/1; margin-top:.5rem; gap: 0 .5rem;}
+  .nyx-home .report-links .sample {font-size: clamp(14px,3.8vw,16px); gap:.25rem;}
+  .nyx-home .report-links .guide:not(.sample) {font-size: clamp(13px,3.5vw,14px);}
   .nyx-home .product figcaption, .nyx-home .product .zoom {font-size:clamp(11px,3vw,13px);}
   .nyx-home .product figcaption span span {margin-inline:0;}
   .nyx-home .product .zoom {gap: .35rem;}
