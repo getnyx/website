@@ -39,7 +39,8 @@ const hhmm = run.created_at.slice(11, 16);
 const title = `${shortTitle(ds)}, ${nightly ? "nightly" : "stable"} run ${fmtDate(run.created_at)} ${hhmm} UTC`;
 const nyxScanner = run.scanners.find((s) => s.id === "nyx");
 const others = run.scanners.length - (nyxScanner ? 1 : 0);
-const description = `${ds.title}: ${nyxScanner ? `Nyx ${versionLabel(nyxScanner)}` : "Nyx"}${others ? ` and ${others} other open-source ${others === 1 ? "scanner" : "scanners"}` : ""} scored on ${fmtInt(ds.case_count)} cases, with steps to reproduce.`;
+const runTime = `${fmtDate(run.created_at)} at ${run.created_at.slice(11, 19)} UTC`;
+const description = `${nyxScanner ? `Nyx ${versionLabel(nyxScanner)}` : "Nyx"}${others ? ` and ${others} other open-source ${others === 1 ? "scanner" : "scanners"}` : ""} scored on ${fmtInt(ds.case_count)} cases from ${ds.title} on ${runTime}.`;
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "Dataset",
