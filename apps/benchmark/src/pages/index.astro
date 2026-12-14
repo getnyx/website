@@ -13,7 +13,7 @@ const others = new Set(idx.runs.flatMap((r) => r.scanners.map((sc) => sc.id)).fi
 const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 const count = words[others] ?? String(others);
 const s = standing(idx);
-const who = s.channel === "nightly" ? "Nyx nightly" : "Nyx";
+const who = s.datasets.every((d) => d.nyx.nyx === "nightly") ? "Nyx nightly" : "Nyx";
 const newestRun = idx.runs.reduce((a, r) => (r.created_at > a.created_at ? r : a), idx.runs[0]!);
 const newest = newestRun.created_at;
 const rows = datasets.map((d) => {
@@ -35,8 +35,8 @@ const jsonLd = {
     <h1 class="nx-h1">Benchmarks</h1>
     {s.datasets.length > 0 && (
       <p class="mt-4 max-w-3xl text-xl leading-snug text-fg" style="font-variant-numeric: tabular-nums">
-        {who} leads on <strong class="font-semibold text-accent">{s.first} of {s.datasets.length}</strong> independent datasets
-        {s.speedup !== null && <> and scans about <strong class="font-semibold text-accent">{fmtFactor(s.speedup)}</strong> {s.speedup < 1 ? "slower" : "faster"} than the median other scanner</>}.
+        {who} leads on <strong class="font-semibold text-accent">{s.first} of {s.datasets.length}</strong> independent datasets with comparable results
+        {s.speedup !== null && s.speedup !== 1 && <> and scans about <strong class:list={["font-semibold", s.speedup < 1 ? "text-high" : "text-accent"]}>{fmtFactor(s.speedup)}</strong> {s.speedup < 1 ? "slower" : "faster"} than the median other scanner in matched runs</>}.
       </p>
     )}
     <p class="mt-3 text-sm text-muted">
