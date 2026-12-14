@@ -243,6 +243,8 @@ const marketing = siteUrl("marketing", import.meta.env);
     }
     $("[data-limits]").textContent = `Public repositories up to ${config.limits.max_repo_mb} MB. Nyx ${config.nyx_version}.`;
     if (config.live_scans === "disabled") {
+      form.prepend(notice);
+      form.querySelectorAll("input").forEach((input) => { input.disabled = true; });
       say(config.reason ?? "Scanning is switched off right now.");
     } else if (config.live_scans === "authorized-only") {
       say("Scanning is limited to maintainers right now. The scans below still open.");
@@ -256,6 +258,7 @@ const marketing = siteUrl("marketing", import.meta.env);
 
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
+    if (config?.live_scans !== "public") return;
     say(null);
     const data = new FormData(form);
     const input = String(data.get("repository") ?? "").trim();
@@ -264,7 +267,7 @@ const marketing = siteUrl("marketing", import.meta.env);
       say("Enter a repository as owner/name, or paste its GitHub URL.");
       return;
     }
-    if (config?.live_scans === "public" && config.turnstile_site_key && !turnstileToken) {
+    if (config.turnstile_site_key && !turnstileToken) {
       pendingSubmit = true;
       say("Checking you're not a bot. The scan starts as soon as the check above finishes.");
       return;
@@ -301,7 +304,7 @@ const marketing = siteUrl("marketing", import.meta.env);
   // Coming back from Nyx with the Back button restores this page as it was,
   // with a used token. Get a fresh one.
   window.addEventListener("pageshow", (ev) => {
-    if (ev.persisted) {
+    if (ev.persisted && config?.live_scans === "public") {
       say(null);
       resetTurnstile();
     }

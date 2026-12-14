@@ -69,8 +69,8 @@
         "ENVIRONMENT": "production",
         // Kill switch: "public", "authorized-only" or "disabled". Scanning also
         // stays off until GITHUB_TOKEN and TURNSTILE_SECRET are set.
-        "LIVE_SCANS": "public",
-        "LIVE_SCANS_REASON": "Scanning is paused right now. Earlier scans still open.",
+        "LIVE_SCANS": "disabled",
+        "LIVE_SCANS_REASON": "Live scans are temporarily unavailable while we work to restore GitHub Actions for GetNyx. You can still open the sample report.",
         "DEMO_PROVIDER": "github-actions",
         "GITHUB_OWNER": "getnyx",
         "GITHUB_REPO": "benchmarks",
