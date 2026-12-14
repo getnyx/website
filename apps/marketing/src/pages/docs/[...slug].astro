@@ -1,6 +1,9 @@
 ---
 import { render } from "astro:content";
 import Docs from "../../layouts/Docs.astro";
+import { docDescription } from "../../lib/search";
+import { docsSources } from "../../lib/data";
+import { SITES } from "@getnyx/config";
 import QuickStart from "./_QuickStart.astro";
 import { docsFor, PRODUCT_TITLE, type Product } from "../../lib/docs";
 
@@ -16,14 +19,18 @@ const { product, id, docs } = Astro.props;
 const entry = docs.find((d) => d.id === id)!;
 const { Content, headings } = await render(entry);
 const title = `${entry.data.title} | ${PRODUCT_TITLE[product]}`;
-const description = (entry.data.description || `${entry.data.title} in the ${PRODUCT_TITLE[product]} documentation.`).slice(0, 158);
-const metaDescription = description.length < 50 ? `${description} From the ${PRODUCT_TITLE[product]} documentation.` : description;
+const metaDescription = docDescription(entry);
+const revision = docsSources().sources[product]?.commit;
+const source = revision ? entry.data.source.replace("/blob/HEAD/", `/blob/${revision}/`) : entry.data.source;
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "TechArticle",
   headline: entry.data.title,
-  about: PRODUCT_TITLE[product],
-  isBasedOn: entry.data.source,
+  inLanguage: "en",
+  articleSection: entry.data.section,
+  author: { "@type": "Organization", "@id": SITES.marketing + "/#org", name: "GetNyx" },
+  about: { "@id": SITES.marketing + (product === "nyx" ? "/#nyx" : "/nyctos#main"), name: PRODUCT_TITLE[product] },
+  isBasedOn: source,
 };
 ---
 <Docs product={product} docs={docs} current={entry} title={title} description={metaDescription} path={`/docs/${id}`} headings={headings} jsonLd={jsonLd}>

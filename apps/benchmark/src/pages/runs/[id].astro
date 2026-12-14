@@ -8,7 +8,7 @@ import { githubRunUrl, CATEGORY_LABELS, shortTitle } from "@getnyx/benchmark-cli
 import { allRuns, run as loadRun, provenance, fileHref, casesFile } from "../../lib/data";
 import { reproduceCommands } from "../../lib/reproduce";
 import { GITHUB, siteUrl } from "@getnyx/config";
-import { RESULTS_CREATOR, RESULTS_LICENSE } from "../../lib/dataset-metadata";
+import { resultMetadata } from "../../lib/dataset-metadata";
 
 export function getStaticPaths() {
   return allRuns().map((r) => ({ params: { id: r.run_id } }));
@@ -37,20 +37,23 @@ const versionLabel = (s: (typeof run.scanners)[number]) =>
   nightly && s.id === "nyx" ? `master ${s.commit ? s.commit.slice(0, 7) : ""}`.trim() : s.version;
 const hhmm = run.created_at.slice(11, 16);
 const title = `${shortTitle(ds)}, ${nightly ? "nightly" : "stable"} run ${fmtDate(run.created_at)} ${hhmm} UTC`;
-const nyxScanner = run.scanners.find((s) => s.id === "nyx");
-const others = run.scanners.length - (nyxScanner ? 1 : 0);
+const scanner = run.scanners.find((s) => s.id === "nyx") ?? run.scanners[0]!;
+const others = run.scanners.length - 1;
+const participants = `${scanner.name} ${versionLabel(scanner)}${others ? ` and ${others} other ${others === 1 ? "scanner" : "scanners"}` : ""}`;
+const completed = run.scanners.filter((s) => s.status === "ok").length;
+const partial = run.status === "partial" ? ` Partial run (${completed} of ${run.scanners.length} scanners completed).` : "";
 const runTime = `${fmtDate(run.created_at)} at ${run.created_at.slice(11, 19)} UTC`;
-const description = `${nyxScanner ? `Nyx ${versionLabel(nyxScanner)}` : "Nyx"}${others ? ` and ${others} other open-source ${others === 1 ? "scanner" : "scanners"}` : ""} scored on ${fmtInt(ds.case_count)} cases from ${ds.title} on ${runTime}.`;
+const description = `${ds.safe === 0 ? "Recall" : "F1"} results for ${participants} on ${ds.title}, ${fmtInt(ds.case_count)} cases, ${runTime}.${partial}`;
 const jsonLd = {
   "@context": "https://schema.org",
-  "@type": "Dataset",
+  ...resultMetadata(base, ds),
+  "@id": `${base}/runs/${run.run_id}#dataset`,
+  identifier: run.run_id,
+  isPartOf: { "@id": `${base}/datasets/${ds.id}#dataset` },
   name: title,
   description,
   url: `${base}/runs/${run.run_id}`,
   dateCreated: run.created_at,
-  isBasedOn: ds.upstream,
-  license: RESULTS_LICENSE,
-  creator: RESULTS_CREATOR,
   distribution: [
     { "@type": "DataDownload", encodingFormat: "application/json", contentUrl: `${base}${fileHref(run.run_id, "run.json")}` },
     { "@type": "DataDownload", encodingFormat: cases.endsWith(".gz") ? "application/gzip" : "application/json", contentUrl: `${base}${fileHref(run.run_id, cases)}` },

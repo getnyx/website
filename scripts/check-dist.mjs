@@ -1,6 +1,6 @@
 // Static checks over built sites: every indexable page has a unique title and
-// description, one canonical URL on the right host, one h1, alt text on images,
-// and every internal link and asset resolves to a built file. All pages across
+// description, self-canonical URL, matching previews and WebPage data, one h1,
+// and matching sitemap entry. Internal links and assets must resolve. Pages across
 // the selected apps must share the same site footer.
 //   node scripts/check-dist.mjs            (all apps)
 //   node scripts/check-dist.mjs marketing  (one app)
@@ -14,6 +14,13 @@ const APPS = {
   benchmark: "https://benchmark.getnyx.io",
   demo: "https://demo.getnyx.io",
 };
+const preview = process.env.TARGET_ENV === "preview";
+if (preview) {
+  for (const app of Object.keys(APPS)) {
+    const override = process.env[`PUBLIC_${app.toUpperCase()}_URL`];
+    if (override) APPS[app] = override.replace(/\/$/, "");
+  }
+}
 const only = process.argv.slice(2);
 const problems = [];
 const warn = (app, file, msg) => problems.push(`${app}/${file}: ${msg}`);
@@ -31,6 +38,128 @@ function walk(dir) {
 const attr = (tag, name) => tag.match(new RegExp(`\\s${name}="([^"]*)"`, "i"))?.[1] ?? null;
 const decode = (s) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 
+// Astro writes one double-quoted tag per value. Read attributes independently
+// so the order of attributes and the placement of whitespace do not matter.
+function checkHead(app, rel, head, url, noindex, built) {
+  const fail = (msg) => warn(app, rel, msg);
+  const one = (key, values) => {
+    if (values.length !== 1 || !values[0]?.trim()) {
+      fail("expected one nonempty " + key);
+      return "";
+    }
+    return decode(values[0]);
+  };
+  const tags = head.match(/<meta\b[^>]*>/gi) ?? [];
+  const meta = (key, expected) => {
+    const by = key.startsWith("og:") ? "property" : "name";
+    const value = one(key, tags.filter((t) => attr(t, by) === key).map((t) => attr(t, "content")));
+    if (expected !== undefined && value !== expected) fail(key + " should be " + expected);
+    return value;
+  };
+  const title = one("title", [...head.matchAll(/<title>([^<]*)<\/title>/gi)].map((m) => m[1]));
+  const desc = meta("description");
+  const links = head.match(/<link\b[^>]*>/gi) ?? [];
+  const link = (rel) => one(rel, links.filter((t) => attr(t, "rel") === rel).map((t) => attr(t, "href")));
+  if (link("canonical") !== url) fail("canonical should be " + url);
+  if (link("sitemap") !== APPS[app] + "/sitemap-index.xml") fail("wrong sitemap link");
+  const robots = meta("robots").toLowerCase().split(/[\s,]+/);
+  if ((noindex || preview) && !robots.includes("noindex")) fail("expected noindex");
+  if (!noindex && !preview) {
+    if (!robots.includes("max-image-preview:large")) fail("missing max-image-preview:large");
+    if (tags.some((t) => /^(robots|googlebot|bingbot)$/i.test(attr(t, "name")) && /\b(noindex|none)\b/i.test(attr(t, "content")))) {
+      fail("robots metadata blocks indexing");
+    }
+  }
+
+  const image = meta("og:image");
+  const alt = meta("og:image:alt");
+  meta("og:type");
+  meta("og:site_name");
+  meta("og:url", url);
+  meta("og:title", title);
+  meta("og:description", desc);
+  meta("og:image:secure_url", image);
+  meta("twitter:card", "summary_large_image");
+  meta("twitter:title", title);
+  meta("twitter:description", desc);
+  meta("twitter:image", image);
+  meta("twitter:image:alt", alt);
+
+  const origin = APPS[app];
+  const card = cards[app];
+  const path = image.split(/[?#]/)[0].slice(origin.length + 1);
+  const format = path.match(/\.(png|jpe?g|webp)$/i)?.[1].toLowerCase();
+  if (!image.startsWith(origin + "/") || !built.has(path) || !format) fail("missing or invalid preview image " + image);
+  meta("og:image:type", "image/" + (format === "jpg" ? "jpeg" : format));
+  if (path === "og/default.png" || app !== "marketing" || !rel.startsWith("blog/")) {
+    if (image !== origin + card.path || alt !== card.alt) fail("wrong share card or alt text");
+    meta("og:image:width", "1200");
+    meta("og:image:height", "630");
+  } else {
+    for (const key of ["og:image:width", "og:image:height"]) {
+      if (!/^[1-9]\d*$/.test(meta(key))) fail("invalid " + key);
+    }
+  }
+  return { title, desc, image };
+}
+
+// Compare against URLs derived from built HTML, independent of the metadata.
+// Membership here proves that a URL resolves to an indexable file.
+function checkDiscovery(app, dist, built, pages) {
+  const origin = APPS[app];
+  const read = (file) => {
+    if (built.has(file)) return readFileSync(join(dist, file), "utf8");
+    warn(app, file, "missing");
+    return "";
+  };
+  const summaries = app === "marketing" ? ["llms.txt", "llms-full.txt"] : ["llms.txt"];
+  for (const file of summaries) {
+    const text = read(file);
+    if (!text.startsWith("# ")) warn(app, file, "missing summary heading");
+    if (file === "llms-full.txt") continue;
+    for (const [, href] of text.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)) {
+      if (!href.startsWith(origin + "/")) continue;
+      const url = new URL(href);
+      const path = url.pathname;
+      if (app === "demo" && path === "/ledger-service") continue;
+      if (!pages.has(origin + path) && !built.has(path.slice(1))) warn(app, file, "unresolved link " + href);
+    }
+  }
+  const robots = read("robots.txt");
+  const maps = [...robots.matchAll(/^[ \t]*Sitemap:[ \t]*(\S+)/gim)].map((m) => m[1]);
+  if (maps.length !== 1 || maps[0] !== origin + "/sitemap-index.xml") warn(app, "robots.txt", "wrong or missing sitemap");
+  const exclusions = app === "demo" ? ["/s/", "/_demo/"] : ["/404"];
+  for (const [, path] of robots.matchAll(/^[ \t]*Disallow:[ \t]*(\S+)/gim)) {
+    if (!exclusions.includes(path)) warn(app, "robots.txt", "unexpected Disallow: " + path);
+  }
+  if (!preview && (app !== "demo" || built.has("_headers")) && /^\s*X-Robots-Tag:.*\b(noindex|none)\b/im.test(read("_headers"))) warn(app, "_headers", "check robots restrictions");
+
+  const locs = (file) => [...read(file).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => decode(m[1].trim()));
+  const missing = new Set(pages);
+  for (const map of locs("sitemap-index.xml")) {
+    if (!map.startsWith(origin + "/") || !map.endsWith(".xml")) {
+      warn(app, "sitemap-index.xml", "invalid sitemap " + map);
+      continue;
+    }
+    const file = map.slice(origin.length + 1);
+    for (const url of locs(file)) {
+      if (!missing.delete(url)) warn(app, file, "unexpected or duplicate URL " + url);
+    }
+  }
+  for (const url of missing) warn(app, "sitemap-index.xml", "missing " + url);
+
+  if (app === "marketing") {
+    const posts = new Set([...pages].filter((url) => url.startsWith(origin + "/blog/")));
+    for (const [, item] of read("rss.xml").matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+      const url = decode(item.match(/<link>([^<]*)<\/link>/)?.[1] ?? "");
+      const guid = decode(item.match(/<guid\b[^>]*>([^<]*)<\/guid>/)?.[1] ?? "");
+      if (guid !== url + "/") warn(app, "rss.xml", "unexpected change to the feed identifier for " + url);
+      if (!posts.delete(url)) warn(app, "rss.xml", "expected a unique canonical blog link, got " + url);
+    }
+    for (const url of posts) warn(app, "rss.xml", "missing " + url);
+  }
+}
+
 for (const [app, origin] of Object.entries(APPS)) {
   if (only.length && !only.includes(app)) continue;
   const dist = join("apps", app, "dist");
@@ -39,10 +168,13 @@ for (const [app, origin] of Object.entries(APPS)) {
     continue;
   }
   const files = walk(dist);
+  const built = new Set(files.map((f) => relative(dist, f)));
+  const pages = new Set();
+  for (const need of ["index.html", "404.html"]) if (!built.has(need)) warn(app, need, "missing");
   const card = cards[app];
-  const png = readFileSync(join(dist, "og/default.png"));
+  const png = built.has("og/default.png") ? readFileSync(join(dist, "og/default.png")) : Buffer.alloc(0);
   const digest = createHash("sha256").update(png).digest("hex").slice(0, 12);
-  if (card.path !== "/og/default.png?v=" + digest || png.readUInt32BE(16) !== 1200 || png.readUInt32BE(20) !== 630) {
+  if (png.length < 24 || card.path !== "/og/default.png?v=" + digest || png.readUInt32BE(16) !== 1200 || png.readUInt32BE(20) !== 630) {
     warn(app, "og/default.png", "share image changed. Run node scripts/make-og.mjs to regenerate the cards.");
   }
   // Cloudflare Pages refuses any single file over 25 MiB.
@@ -67,32 +199,22 @@ for (const [app, origin] of Object.entries(APPS)) {
   for (const file of html) {
     const rel = relative(dist, file);
     const s = readFileSync(file, "utf8");
-    if (rel === "index.html") {
-      for (const tag of ["og:image", "twitter:image"]) {
-        if (!s.includes(`"${tag}" content="${origin}${card.path}"`) || !s.includes(`"${tag}:alt" content="${card.alt}"`)) {
-          warn(app, rel, `wrong ${tag} card or alt text`);
-        }
-      }
-    }
     if (rel === "index.html" && (app === "marketing" || app === "benchmark")) {
       const run = attr(s, "data-benchmark-run");
       const standing = s.match(/<[^>]*\sdata-benchmark-standing\b[^>]*>(\d+ of \d+)<\//)?.[1];
       if (!run || !standing) warn(app, rel, "missing benchmark run or headline");
       benchmarks.set(app, {run, standing});
     }
-    const noindex = /<meta name="robots" content="noindex"/.test(s);
-    const title = s.match(/<title>([^<]*)<\/title>/)?.[1];
-    const desc = s.match(/<meta name="description" content="([^"]*)"/)?.[1];
-    const canon = s.match(/<link rel="canonical" href="([^"]*)"/)?.[1];
-    if (!title) warn(app, rel, "missing <title>");
-    else if (!noindex) titles.set(title, [...(titles.get(title) ?? []), rel]);
-    if (!desc) warn(app, rel, "missing meta description");
-    else {
-      if (!noindex) descs.set(desc, [...(descs.get(desc) ?? []), rel]);
-      if (desc.length < 50 || desc.length > 200) warn(app, rel, `description is ${desc.length} characters`);
+    const noindex = rel === "404.html" || (app === "demo" && rel === "starting.html");
+    const url = origin + (rel === "index.html" ? "/" : "/" + rel.slice(0, -5));
+    const head = s.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? "";
+    const { title, desc, image } = checkHead(app, rel, head, url, noindex, built);
+    if (!noindex) {
+      pages.add(url);
+      titles.set(title, [...(titles.get(title) ?? []), rel]);
+      descs.set(desc, [...(descs.get(desc) ?? []), rel]);
     }
-    if (!canon) warn(app, rel, "missing canonical");
-    else if (!canon.startsWith(origin + "/")) warn(app, rel, `canonical ${canon} is not on ${origin}`);
+    if (desc.length < 50 || desc.length > 200) warn(app, rel, `description is ${desc.length} characters`);
     if (!/<html lang="/.test(s)) warn(app, rel, "missing lang");
     const h1 = (s.match(/<h1[\s>]/g) ?? []).length;
     if (h1 !== 1) warn(app, rel, `${h1} h1 elements`);
@@ -114,18 +236,22 @@ for (const [app, origin] of Object.entries(APPS)) {
       }
       if (!resolves(path)) warn(app, rel, `broken internal link ${url}`);
     }
+    const webPages = [];
     for (const ld of s.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
       try {
-        JSON.parse(ld[1]);
+        const data = JSON.parse(ld[1]);
+        if (data?.["@type"] === "WebPage") webPages.push(data);
       } catch {
         warn(app, rel, "invalid JSON-LD");
       }
     }
+    if (!noindex && (webPages.length !== 1 || webPages[0].url !== url || webPages[0].primaryImageOfPage?.url !== image)) {
+      warn(app, rel, "expected one WebPage with matching canonical URL and preview image");
+    }
   }
   for (const [t, where] of titles) if (where.length > 1) warn(app, where.join(", "), `duplicate title "${t}"`);
   for (const [d, where] of descs) if (where.length > 1) warn(app, where.join(", "), `duplicate description "${d.slice(0, 60)}…"`);
-  // The demo is one page plus scans opened in Nyx; it has no sitemap.
-  for (const need of app === "demo" ? ["robots.txt", "404.html"] : ["robots.txt", "sitemap-index.xml", "404.html"]) if (!existsSync(join(dist, need))) warn(app, need, "missing");
+  checkDiscovery(app, dist, built, pages);
   console.log(`${app}: checked ${html.length} pages`);
 }
 

@@ -1,18 +1,22 @@
 /** llms.txt for demo.getnyx.io. */
+import { demoDescription } from "../metadata";
 import { siteUrl } from "@getnyx/config";
 
 export function GET() {
   const base = siteUrl("demo", import.meta.env);
   const marketing = siteUrl("marketing", import.meta.env);
   const text = [
-    "# Nyx live demo",
+    "# Nyx demo",
     "",
-    `> Scan any public GitHub repository with Nyx, the open-source static security scanner (${marketing}), and browse the results in Nyx's own browser UI (\`nyx serve\`). Free, no account.`,
+    `> ${demoDescription}`,
     "",
-    `- [Start a scan](${base}/)`,
+    `- [Open the sample report](${base}/ledger-service)`,
+    `- Check [public scan availability](${base}/). Repository names and results are public.`,
+    `- [Browser UI guide](${marketing}/docs/nyx/serve)`,
+    `- [Download Nyx for local use](${marketing}/download)`,
     `- [About Nyx](${marketing}/)`,
     `- [Nyx documentation](${marketing}/docs/nyx)`,
-    `- [Benchmarks](${siteUrl("benchmark", import.meta.env)})`,
+    `- [Benchmarks](${siteUrl("benchmark", import.meta.env)}/)`,
     "",
   ].join("\n");
   return new Response(text, { headers: { "content-type": "text/plain; charset=utf-8" } });

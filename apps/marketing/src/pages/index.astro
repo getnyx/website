@@ -15,6 +15,7 @@ const jsonLd = [
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
+    "@id": "https://getnyx.io/#nyx",
     name: "Nyx",
     alternateName: ["Nyx scanner", NYX.crate],
     description: "Open-source static application security testing (SAST) tool that tracks untrusted input across files to find injection, XSS, SSRF, path traversal and missing authorization checks. Runs locally or in CI with no account.",
@@ -38,7 +39,8 @@ const jsonLd = [
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     url: "https://getnyx.io/",
     downloadUrl: NYX.releases,
-    codeRepository: "https://github.com/getnyx/nyx",
+    softwareHelp: { "@type": "WebPage", "@id": "https://getnyx.io/docs/nyx#webpage", url: "https://getnyx.io/docs/nyx" },
+    screenshot: "https://getnyx.io/docs/nyx/assets/screenshots/docs/serve-overview.png",
     sameAs: ["https://github.com/getnyx/nyx", NYX.crates, `https://docs.rs/${NYX.crate}`],
     publisher: { "@id": "https://getnyx.io/#org" },
   },
@@ -58,7 +60,6 @@ const jsonLd = [
       sameAs: ["https://www.linkedin.com/in/elipeter", "https://github.com/elicpeter"],
     },
   },
-  { "@context": "https://schema.org", "@type": "WebSite", name: "Nyx", url: "https://getnyx.io/" },
 ];
 ---
 <Page

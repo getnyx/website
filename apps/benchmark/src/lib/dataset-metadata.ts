@@ -1,3 +1,5 @@
+import type { BenchmarkRun } from "@getnyx/benchmark-client";
+
 /** Metadata for published benchmark results, not the upstream test corpus. */
 export const RESULTS_CREATOR = {
   "@type": "Organization",
@@ -6,15 +8,31 @@ export const RESULTS_CREATOR = {
   url: "https://getnyx.io/",
 } as const;
 
-export const RESULTS_LICENSE = "https://spdx.org/licenses/GPL-3.0-or-later.html";
-
-export function benchmarkResultDataset(base: string, dataset: { id: string; title: string }) {
+export function resultMetadata(base: string, dataset: BenchmarkRun["dataset"]) {
   return {
     "@type": "Dataset",
-    name: `${dataset.title} benchmark results`,
-    description: `Published static analysis benchmark results for ${dataset.title}, including precision, recall, F1 and false-positive rate by scanner and release.`,
-    url: `${base}/datasets/${dataset.id}`,
     creator: RESULTS_CREATOR,
-    license: RESULTS_LICENSE,
+    license: "https://spdx.org/licenses/GPL-3.0-or-later.html",
+    isBasedOn: dataset.upstream || undefined,
+    includedInDataCatalog: { "@id": `${base}/#catalog` },
+    measurementTechnique: `${base}/methodology`,
+    variableMeasured: [
+      ...(dataset.safe === 0 ? ["Recall"] : ["Precision", "Recall", "F1", "False-positive rate"]),
+      "Median scan time", "Peak memory",
+    ],
+  };
+}
+
+export function benchmarkResultDataset(base: string, dataset: BenchmarkRun["dataset"], latest: string) {
+  const url = `${base}/datasets/${dataset.id}`;
+  const metric = dataset.safe === 0 ? "Recall" : "F1";
+  return {
+    ...resultMetadata(base, dataset),
+    "@id": `${url}#dataset`,
+    identifier: dataset.id,
+    name: `${dataset.title} benchmark results`,
+    description: `${metric} scores, scan time and peak memory by scanner and build on ${dataset.title} (${dataset.case_count} cases).`,
+    dateModified: latest,
+    url,
   };
 }

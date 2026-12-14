@@ -22,6 +22,9 @@
  */
 import { JOB_ID_RE, scanJob, type ScanJob } from "@getnyx/schemas";
 import { SAMPLE, sampleEntries, sampleMeta } from "./ledger-service";
+import { SITES } from "@getnyx/config";
+import cards from "@getnyx/ui/assets/share-cards.json";
+import { demoTitle, demoDescription } from "../src/metadata";
 
 export interface Env {
   ASSETS: Fetcher;
@@ -269,6 +272,21 @@ async function answerUi(env: Env, req: Request, jobId: string, meta: Meta): Prom
   return demoBar(res, jobId === SAMPLE ? SAMPLE : await fetchJob(env, jobId), meta, version);
 }
 
+// Share the public demo card even when a client follows the sample redirect
+// with cookies. Never interpolate a user's project, results or URL here.
+function samplePreview(escape: (value: string) => string) {
+  const image = SITES.demo + cards.demo.path;
+  const fields = { title: demoTitle, description: demoDescription, image, "image:alt": cards.demo.alt };
+  return [
+    '<meta property="og:type" content="website"><meta property="og:site_name" content="Nyx demo">',
+    `<meta property="og:url" content="${SITES.demo}/">`,
+    '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">',
+    '<meta name="twitter:card" content="summary_large_image">',
+    ...Object.entries(fields).map(([key, value]) =>
+      `<meta property="og:${key}" content="${escape(value)}"><meta name="twitter:${key}" content="${escape(value)}">`),
+  ].join("");
+}
+
 /** A small strip on Nyx's own pages saying what this is and how to get out. */
 function demoBar(res: Response, job: ScanJob | typeof SAMPLE | null, meta: Meta, ui: string): Response {
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -282,13 +300,15 @@ function demoBar(res: Response, job: ScanJob | typeof SAMPLE | null, meta: Meta,
   const html = `<div id="nyx-demo-bar" role="note"><span>${what}</span>${exit}</div>`;
   const css = `<style>#nyx-demo-bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:2147483000;display:flex;gap:14px;align-items:center;width:max-content;max-width:min(760px,calc(100vw - 24px));padding:7px 8px 7px 14px;border:1px solid #e5e1d7;border-radius:8px;background:#fff;color:#3c3830;font:13px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 2px 10px rgba(13,12,10,.08)}#nyx-demo-bar>span{min-width:0}#nyx-demo-bar code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace}#nyx-demo-bar a{flex:none;padding:3px 10px;border-radius:4px;background:#0b3d2a;color:#fff;text-decoration:none;white-space:nowrap}.nyx-demo-short{display:none}body{padding-bottom:64px}@media (prefers-color-scheme:dark){#nyx-demo-bar{background:#201d18;border-color:#3b352a;color:#d4cec3}#nyx-demo-bar a{background:#98b8a3;color:#0d0c0a}}@media (width<=720px){#nyx-demo-bar{left:0;right:0;bottom:0;transform:none;width:auto;max-width:none;gap:10px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-width:1px 0 0;border-radius:0;box-shadow:none}#nyx-demo-bar>span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nyx-demo-long{display:none}.nyx-demo-short{display:inline}body{padding-bottom:calc(52px + env(safe-area-inset-bottom))}.palette-trigger{display:none!important}.overview-runs{min-width:0;overflow-x:auto}}</style>`;
   const sample = job === SAMPLE
-    ? '<link rel="stylesheet" href="/_demo/sample.css"><script defer src="/_demo/sample.js"></script>'
+    ? samplePreview(esc) + '<link rel="stylesheet" href="/_demo/sample.css"><script defer src="/_demo/sample.js"></script>'
     : "";
   const out = new HTMLRewriter()
     .on("head", { element: (e) => void e.append(css + sample, { html: true }) })
     .on("body", { element: (e) => void e.append(html, { html: true }) })
     .transform(res);
   const headers = new Headers(out.headers);
+  // Only the anonymous landing page should participate in search.
+  headers.set("x-robots-tag", "noindex");
   headers.set("cache-control", "no-store");
   return new Response(out.body, { status: out.status, headers });
 }
@@ -362,6 +382,7 @@ export default {
         return secure(new Response(page.body, { status: 404, headers: page.headers }), env);
       }
       const res = secure(await asset(env, req, "/starting"), env);
+      res.headers.set("x-robots-tag", "noindex");
       res.headers.append("set-cookie", setCookie(req, id, 6 * 3600));
       res.headers.set("cache-control", "no-store");
       return res;
@@ -391,13 +412,20 @@ export default {
 
     const job = cookieJob(req);
     if (path === "/new" || OWNED.test(path) || !job) {
-      return secure(await env.ASSETS.fetch(path === "/new" ? new Request(new URL("/", url), req) : req), env);
+      const page = secure(await env.ASSETS.fetch(path === "/new" ? new Request(new URL("/", url), req) : req), env);
+      if (path.startsWith("/nyx-ui/")) page.headers.set("x-robots-tag", "noindex");
+      if (path === "/llms.txt") page.headers.set("content-type", "text/plain; charset=utf-8");
+      return page;
     }
 
     try {
       const meta = await snapshotMeta(env, job);
       if (!meta) return Response.redirect(new URL(`/s/${job}`, url).toString(), 302);
-      if (path === "/api" || path.startsWith("/api/")) return await answerApi(env, req, job, meta);
+      if (path === "/api" || path.startsWith("/api/")) {
+        const response = await answerApi(env, req, job, meta);
+        response.headers.set("x-robots-tag", "noindex");
+        return response;
+      }
       return await answerUi(env, req, job, meta);
     } catch (e) {
       console.error("demo request failed", job, e instanceof Error ? e.message : "unknown");

@@ -18,6 +18,7 @@ function existsOnNewSite(p: string): boolean {
 describe("redirect map", () => {
   it("maps known pages", () => {
     expect(mapPath("/scanner.html")).toBe("/");
+    expect(mapPath("/llms-full.txt")).toBe("/llms-full.txt");
     expect(mapPath("/agent")).toBe("/nyctos");
     expect(mapPath("/news/")).toBe("/blog");
     expect(mapPath("/news/nyx-0-9-0")).toBe("/blog/nyx-0-9-0");

@@ -24,11 +24,13 @@ const rows = datasets.map((d) => {
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "DataCatalog",
+  "@id": `${base}/#catalog`,
   name: "Nyx benchmark results",
   description: "Benchmark runs comparing Nyx with open-source SAST scanners on public and first-party datasets.",
   url: `${base}/`,
+  dateModified: newest,
   creator: RESULTS_CREATOR,
-  dataset: datasets.map((d) => benchmarkResultDataset(base, d)),
+  dataset: rows.map((d) => benchmarkResultDataset(base, d.ds, d.runs[0]!.created_at)),
 };
 ---
 <Page title="Nyx benchmarks: open-source SAST scanners compared" description={`Precision, recall, F1, scan time and memory for Nyx and ${count} open-source SAST scanners on OWASP Benchmark, BenchProctor, Juliet, Snyk VulnBench and more.`} path="/" jsonLd={jsonLd}>

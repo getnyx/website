@@ -1,12 +1,13 @@
 ---
 import Page from "../layouts/Page.astro";
+import { demoTitle, demoDescription } from "../metadata";
 import { siteUrl, NYX, GITHUB } from "@getnyx/config";
 const api = siteUrl("api", import.meta.env);
 const marketing = siteUrl("marketing", import.meta.env);
 ---
 <Page
-  title="Scan a GitHub repository with Nyx | Nyx demo"
-  description="Paste a public GitHub repository. Nyx scans it in GitHub Actions and opens the results in its own browser UI."
+  title={demoTitle}
+  description={demoDescription}
   path="/"
 >
   <div class="nx-container max-w-5xl py-10 md:py-16" data-demo data-api={api}>

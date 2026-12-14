@@ -14,21 +14,27 @@ const { id } = Astro.params;
 const summary = datasetSummaries().find((d) => d.id === id)!;
 const newest = loadRun(summary.runs[0]!.run_id);
 const ds = newest.dataset;
+const base = siteUrl("benchmark", import.meta.env);
+const board = boards(index()).find((b) => b.dataset.id === ds.id);
 const jsonLd = {
   "@context": "https://schema.org",
-  ...benchmarkResultDataset(siteUrl("benchmark", import.meta.env), ds),
-  isBasedOn: ds.upstream,
+  ...benchmarkResultDataset(base, ds, newest.created_at),
+  hasPart: [board?.stable, board?.nightly].filter((run) => run != null).map((run) => ({
+    "@id": `${base}/runs/${run.run_id}#dataset`,
+    url: `${base}/runs/${run.run_id}`,
+    name: `${ds.title}, ${run.channel} run`,
+    dateCreated: run.created_at,
+  })),
 };
 const channels = (["stable", "nightly"] as const).filter((c) => summary.runs.some((r) => r.channel === c));
 const historyMetric = ds.safe === 0 ? "recall" : "f1";
 const metricLabel = historyMetric === "recall" ? "Recall" : "F1";
 const histories = channels.map((c) => ({ channel: c, series: history(index(), ds.id, c, historyMetric) }));
-const board = boards(index()).find((b) => b.dataset.id === ds.id);
 // A trend needs runs on at least two different days.
 const days = (pts: { created_at: string }[]) => new Set(pts.map((p) => p.created_at.slice(0, 10))).size;
 const noTrend = histories.every(({ series }) => Math.max(0, ...[...series.values()].map(days)) < 2);
 ---
-<Page title={`${shortTitle(ds)} results | Nyx benchmarks`} description={`${metricLabel} scores over time for ${ds.title} (${ds.case_count} cases), with results for each scanner and build.`} path={`/datasets/${ds.id}`} jsonLd={jsonLd}>
+<Page title={`${shortTitle(ds)} results | Nyx benchmarks`} description={jsonLd.description} path={`/datasets/${ds.id}`} jsonLd={jsonLd}>
   <section class="nx-container py-10">
     <nav aria-label="Breadcrumb" class="text-muted text-sm"><a class="nx-link" href="/">Benchmarks</a></nav>
     <h1 class="nx-h1 mt-3">{ds.title}</h1>

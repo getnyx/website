@@ -4,6 +4,15 @@ import CodeSnippet from "../components/CodeSnippet.astro";
 import Screen from "../components/Screen.astro";
 import workspace from "../assets/screens/nyctos-workspace.png";
 import { NYCTOS, GITHUB } from "@getnyx/config";
+const jsonLd = {
+  "@type": "SoftwareApplication",
+  name: NYCTOS.name,
+  alternateName: NYCTOS.formerName,
+  softwareVersion: NYCTOS.version,
+  applicationCategory: "SecurityApplication",
+  sameAs: [GITHUB.nyctos],
+  license: `https://spdx.org/licenses/${NYCTOS.license}.html`,
+};
 const stages = [
   ["Scope", "Loads repos, target URLs and earlier findings."],
   ["Static scan", "Runs Nyx over the source tree."],
@@ -13,7 +22,7 @@ const stages = [
   ["Triage", "Stores verified findings with their evidence."],
 ];
 ---
-<Page title="Local live pentesting from the Nyx project (early) | Nyctos" description={`Nyctos runs a live pentest against a development app you control and keeps proof for each finding. Version ${NYCTOS.version}, early stage, ${NYCTOS.license}.`} path="/nyctos" current="Nyctos">
+<Page title="Local live pentesting from the Nyx project (early) | Nyctos" description={`Nyctos runs a live pentest against a development app you control and keeps proof for each finding. Version ${NYCTOS.version}, early stage, ${NYCTOS.license}.`} path="/nyctos" current="Nyctos" jsonLd={jsonLd}>
   <div class="nx-container max-w-5xl py-10 md:py-16">
     <h1 class="nx-h1">Nyctos</h1>
     <p class="mt-5 max-w-2xl text-lg text-fg-2">Runs Nyx, then probes a dev copy of your app. A finding stays only if a real request proves it.</p>

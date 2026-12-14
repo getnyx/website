@@ -5,30 +5,35 @@
 import type { APIContext } from "astro";
 import { getCollection } from "astro:content";
 import { NYX, NYCTOS, GITHUB, siteUrl } from "@getnyx/config";
-import { latestStableRuns, benchmarkIndex } from "../lib/data";
-import { fmtFactor, standing } from "@getnyx/benchmark-client";
+import { benchmarkIndex } from "../lib/data";
+import { docsFor, PRODUCT_TITLE } from "../lib/docs";
+import { postMetadata } from "../lib/search";
+import { boards, fmtFactor, standing } from "@getnyx/benchmark-client";
 
 export async function GET({ site }: APIContext) {
   const base = site!.toString().replace(/\/$/, "");
   const bench = siteUrl("benchmark", import.meta.env);
-  const docs = (await getCollection("docs")).sort((a, b) => a.data.product.localeCompare(b.data.product) || a.data.order - b.data.order);
-  const runs = latestStableRuns();
+  const demo = siteUrl("demo", import.meta.env);
+  const docs = [...await docsFor("nyx"), ...await docsFor("nyctos")];
+  const posts = (await getCollection("blog")).sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+  const results = new Map(boards(benchmarkIndex).map((board) => [board.dataset.id, board]));
   const f = (v: number | null) => (v === null ? "n/a" : v.toFixed(3));
   const lines = [
     "# GetNyx",
     "",
-    `> Nyx is an open-source (${NYX.license}) static analyzer written in Rust that follows untrusted input across functions and files to dangerous sinks. Current version ${NYX.version} (${NYX.released}). Stable languages: ${NYX.stableLanguages.join(", ")}; preview: ${NYX.previewLanguages.join(", ")}. Nyctos (formerly ${NYCTOS.formerName}, ${NYCTOS.version}, early stage, ${NYCTOS.license}) runs live pentests against local development apps.`,
+    `> Nyx is an open-source static application security testing (SAST) tool written in Rust. The scanner runs locally or in CI. The current release is Nyx ${NYX.version} (${NYX.released}), licensed under ${NYX.license}.`,
     "",
-    `Install: \`${NYX.install}\` or \`cargo binstall ${NYX.crate}\`. Source: ${GITHUB.nyx}. Benchmarks: ${bench}. Full documentation as one text file: ${base}/llms-full.txt.`,
+    "## Nyx",
+    `- [Project overview](${base}/) and [source repository](${GITHUB.nyx}). The Rust package is [${NYX.crate}](${NYX.crates}).`,
+    `- [Download](${base}/download) for Linux, macOS and Windows. No account is required for local use.`,
+    `- [Language support](${base}/docs/nyx/language-maturity) covers ${NYX.stableLanguages.join(", ")}. Preview languages include ${NYX.previewLanguages.join(", ")}.`,
+    `- [How Nyx works](${base}/docs/nyx/how-it-works) describes cross-file analysis and how Nyx reports a recorded code path.`,
+    `- [Report formats](${base}/docs/nyx/output) include terminal, JSON and SARIF.`,
+    `- [Browser UI guide](${base}/docs/nyx/serve) and [read-only ledger-service sample](${demo}/ledger-service). Check [public demo availability](${demo}/) before submitting a repository.`,
+    `- [Nyctos](${base}/nyctos) is a separate, early-stage project formerly called ${NYCTOS.formerName}. Its current version is ${NYCTOS.version} (${NYCTOS.license}).`,
     "",
-    "## Facts",
-    "- Category: static application security testing (SAST) and taint analysis. Open source, free, no account, no cloud upload; it runs on the developer's machine or in CI.",
-    "- What it finds: injection (SQL, command, LDAP, XPath), cross-site scripting, SSRF, path traversal, missing authorization checks, insecure cookies, weak crypto, and resource bugs such as use after close or double close.",
-    "- How: tree-sitter parsing, control-flow graphs and SSA per function, function summaries, then cross-file taint tracking from sources to sinks. Each finding shows the full path from source to sink.",
-    "- Interfaces: `nyx scan` (terminal, JSON or SARIF output, GitHub Code Scanning via the Nyx GitHub Action) and `nyx serve` (a local browser UI for triage, with triage state committed alongside the code).",
-    "- Optional dynamic verification runs eligible findings in a sandbox and attaches the observed result.",
-    `- Package names: crate \`${NYX.crate}\` on crates.io (${NYX.crates}); GitHub ${GITHUB.nyx}. Formerly published under github.com/nyx-sec and at nyxsec.dev. Not related to the Nyx hypervisor fuzzer or other projects named Nyx.`,
-    `- Benchmarked side by side with these open-source scanners on the same datasets: ${[...new Set(benchmarkIndex.runs.flatMap((r) => r.scanners.filter((x) => x.id !== "nyx").map((x) => x.name)))].sort().join(", ")}. Results: ${bench}.`,
+    "## Benchmarks",
+    `- [Leaderboard](${bench}/), [methodology](${bench}/methodology) and [all scores with source runs](${bench}/llms.txt). The Nyx project maintains these comparisons. Stable and nightly are separate builds.`,
     "",
     ...(() => {
       const st = standing(benchmarkIndex);
@@ -36,29 +41,23 @@ export async function GET({ site }: APIContext) {
       const newest = benchmarkIndex.runs.reduce((a, r) => (r.created_at > a ? r.created_at : a), "").slice(0, 10);
       const who = st.datasets.every((d) => d.nyx.nyx === "nightly") ? "Nyx nightly" : "Nyx";
       return [
-        `## Benchmark standing (independent datasets, runs up to ${newest})`,
+        `### Independent datasets (runs up to ${newest})`,
         `${who} ranks first on ${st.first} of ${st.datasets.length} independent datasets with comparable results${st.speedup !== null && st.speedup !== 1 ? ` and scans about ${fmtFactor(st.speedup)} ${st.speedup > 1 ? "faster" : "slower"} than the median other scanner in matched runs` : ""}. Scores are F1, or recall where a dataset has no safe cases.`,
-        ...st.datasets.map((d) => `- ${d.dataset.title}: ${d.nyx.nyx === "nightly" ? "Nyx nightly" : "Nyx"} ${f(d.nyx.value)} (rank ${d.rank} of ${d.field})${d.best ? `. Best other scanner ${d.best.name} scored ${f(d.best.value)}` : ""}. ${bench}/datasets/${d.dataset.id}`),
+        ...st.datasets.map((d) => {
+          const board = results.get(d.dataset.id)!;
+          const run = (d.nyx.nyx === "nightly" ? board.nightly : board.stable)!;
+          return `- [${d.dataset.title}](${bench}/datasets/${d.dataset.id}) — [Nyx ${run.channel}, ${run.created_at.slice(0, 10)}](${bench}/runs/${run.run_id}), ${d.metric === "f1" ? "F1" : "recall"} ${f(d.nyx.value)} (rank ${d.rank} of ${d.field}).`;
+        }),
         "",
       ];
     })(),
-    "## Key pages",
-    `- [Nyx](${base}/): what the scanner finds and how to run it`,
-    `- [How it works](${base}/docs/nyx/how-it-works)`,
-    `- [Language maturity](${base}/docs/nyx/language-maturity)`,
-    `- [Benchmarks](${bench}) and [methodology](${bench}/methodology)`,
-    `- [Live demo](${siteUrl("demo", import.meta.env)}): scan a public GitHub repository and browse it in Nyx's UI`,
-    `- [Download](${base}/download)`,
-    `- [Nyctos](${base}/nyctos)`,
-    "",
-    "## Latest benchmark results (stable channel, overall precision / recall / F1 / false-positive rate)",
-    ...runs.flatMap((r) => [
-      `- ${r.dataset.title}${r.dataset.first_party ? " (first-party dataset)" : ""}, ${r.dataset.case_count} cases, run ${bench}/runs/${r.run_id}:`,
-      ...r.scanners.map((s) => `  - ${s.name} ${s.version}: P ${f(s.metrics.overall.precision)}, R ${f(s.metrics.overall.recall)}, F1 ${f(s.metrics.overall.f1)}, FPR ${f(s.metrics.overall.fpr)}`),
-    ]),
-    "",
     "## Documentation",
-    ...docs.map((d) => `- [${d.data.product === "nyx" ? "Nyx" : "Nyctos"}: ${d.data.title}](${base}/docs/${d.id})`),
+    `- [All guides](${base}/docs) and [full documentation in Markdown](${base}/llms-full.txt)`,
+    ...docs.map((d) => `- [${PRODUCT_TITLE[d.data.product]} — ${d.data.title}](${base}/docs/${d.id})`),
+    "",
+    "## Releases and engineering notes",
+    `- [Blog](${base}/blog) and [RSS feed](${base}/rss.xml)`,
+    ...posts.map((post) => `- [${postMetadata(post).title}](${base}/blog/${post.id}) (${post.data.date.toISOString().slice(0, 10)})`),
     "",
   ];
   return new Response(lines.join("\n"), { headers: { "content-type": "text/plain; charset=utf-8" } });

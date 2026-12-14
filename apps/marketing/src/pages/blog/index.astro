@@ -2,9 +2,19 @@
 import Page from "../../layouts/Page.astro";
 import { getCollection } from "astro:content";
 import { fmtDate } from "@getnyx/ui/react";
+import { siteUrl } from "@getnyx/config";
 const posts = (await getCollection("blog")).sort((a, b) =>
   b.data.date.getTime() - a.data.date.getTime() || b.id.localeCompare(a.id, "en", { numeric: true })
 );
+const base = siteUrl("marketing", import.meta.env);
+const jsonLd = {
+  "@type": "Blog",
+  name: "Nyx releases and engineering notes",
+  blogPost: posts.map((post) => ({
+    "@id": `${base}/blog/${post.id}#main`, "@type": "BlogPosting",
+    url: `${base}/blog/${post.id}`, headline: post.data.title, datePublished: post.data.date.toISOString(),
+  })),
+};
 const featured = posts.find((post) => /^nyx-\d+-\d+-\d+$/.test(post.id));
 const archive = posts.filter((post) => post !== featured);
 const productLabel = (post: (typeof posts)[number]) => {
@@ -15,7 +25,7 @@ const productLabel = (post: (typeof posts)[number]) => {
   return version ? `Nyx ${version.replaceAll("-", ".")}` : "Nyx";
 };
 ---
-<Page title="Releases and engineering notes | Nyx" description="Release notes and engineering write-ups from the Nyx project: what changed in each version and why." path="/blog" current="Blog">
+<Page title="Releases and engineering notes | Nyx" description="Release notes and engineering write-ups from the Nyx project: what changed in each version and why." path="/blog" current="Blog" jsonLd={jsonLd}>
   <div class="nx-container py-10 md:py-16">
     <header class="flex items-baseline justify-between gap-4 border-b border-line pb-6">
       <h1 class="nx-h1">Releases &amp; engineering notes</h1>

@@ -3,18 +3,16 @@
  * assistants can quote scores with their dataset, date and source run.
  */
 import { index } from "../lib/data";
-import { standing } from "@getnyx/benchmark-client";
+import { boards, comparableRow, rank, sameDataset, standing } from "@getnyx/benchmark-client";
 import { siteUrl } from "@getnyx/config";
 
 export function GET() {
   const base = siteUrl("benchmark", import.meta.env);
   const marketing = siteUrl("marketing", import.meta.env);
   const idx = index();
-  const st = standing(idx, { firstParty: true });
-  const f = (v: number | null) => (v === null ? "n/a" : v.toFixed(2));
-  const newest = idx.runs.reduce((a, r) => (r.created_at > a ? r.created_at : a), "").slice(0, 10);
+  const st = standing(idx);
+  const newest = idx.runs.reduce((a, r) => (r.created_at > a ? r.created_at : a), "");
   const scanners = [...new Set(idx.runs.flatMap((r) => r.scanners.map((x) => x.name)))].sort();
-  const indep = st.datasets.filter((d) => !d.dataset.first_party);
   const lines = [
     "# Nyx benchmarks",
     "",
@@ -25,20 +23,40 @@ export function GET() {
     `- [Methodology](${base}/methodology)`,
     `- [Reproduce a run](${base}/reproduce)`,
     `- [All runs](${base}/runs)`,
+    `- [Run index (JSON)](${base}/data/index.json)`,
     `- [Source and raw results](https://github.com/getnyx/benchmarks)`,
     "",
-    `## Results by dataset (latest run of each)`,
+    "## Current results by dataset",
     "",
-    `Nyx ranks first on ${indep.filter((d) => d.rank === 1).length} of ${indep.length} independent datasets with comparable results.`,
+    `Nyx ranks first on ${st.first} of ${st.datasets.length} independent datasets with comparable results. The ranking uses the latest comparable Nyx nightly where available, otherwise the stable release. Only full results on the same case set count toward rankings.`,
     "",
-    ...st.datasets.flatMap((d) => {
-      const rows = d.entries
-        .filter((e) => e.value !== null)
-        .sort((a, b) => Number(b.full) - Number(a.full) || (b.value ?? 0) - (a.value ?? 0))
-        .map((e) => `  - ${e.name}${e.nyx ? ` (${e.nyx})` : ""}: ${f(e.value)}${e.full ? "" : ` (${e.cases} of ${e.total} cases)`}`);
+    ...boards(idx).flatMap((board) => {
+      const { dataset } = board;
+      const metric = dataset.safe === 0 ? "recall" : "f1";
+      const label = metric === "recall" ? "Recall" : "F1";
+      const rows = rank(board.rows, metric)
+        .sort((a, b) => Number(comparableRow(b, board)) - Number(comparableRow(a, board)))
+        .map((row) => {
+          // Stable and nightly scores on one board can come from different dates.
+          const run = (row.nightly ? board.nightly : board.stable)!;
+          const version = row.nightly && row.id === "nyx" && row.commit ? `master ${row.commit.slice(0, 7)}` : row.version;
+          const score = row.status === "failed" ? "n/a" : row.metrics[metric]?.toFixed(3) ?? "n/a";
+          const notes = [];
+          if (row.status !== "ok") notes.push(row.status);
+          if (!comparableRow(row, board)) {
+            notes.push("unranked", `${row.metrics.cases} of ${run.dataset.case_count} cases`);
+            if (!sameDataset(run.dataset, dataset)) notes.push("different case set");
+          }
+          const detail = notes.length ? ` (${notes.join(", ")})` : "";
+          const source = `[${run.channel} run, ${run.created_at}](${base}/runs/${run.run_id})`;
+          return `- ${row.name} ${version} — ${label} ${score}${detail} · ${source}`;
+        });
       return [
-        `### ${d.dataset.title}${d.dataset.first_party ? " (written by the Nyx authors)" : ""}`,
-        `${d.dataset.case_count} cases, ${d.metric === "f1" ? "F1" : "recall"}. ${base}/datasets/${d.dataset.id}`,
+        `### [${dataset.title}](${base}/datasets/${dataset.id})${dataset.first_party ? " (first-party)" : ""}`,
+        dataset.vulnerable == null || dataset.safe == null
+          ? `${dataset.case_count} cases.`
+          : `${dataset.case_count} cases, ${dataset.vulnerable} vulnerable and ${dataset.safe} safe.`,
+        "",
         ...rows,
         "",
       ];

@@ -24,7 +24,7 @@ const EXACT: Record<string, string> = {
   "/docs/agent": "/docs/nyctos",
   "/docs/nyx-agent": "/docs/nyctos",
   "/llms.txt": "/llms.txt",
-  "/llms-full.txt": "/llms.txt",
+  "/llms-full.txt": "/llms-full.txt",
   "/og-image.png": "/og/default.png",
   "/og-image.svg": "/og/default.png",
   "/humans.txt": "/",
