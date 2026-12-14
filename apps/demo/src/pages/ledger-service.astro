@@ -1,0 +1,292 @@
+---
+import Page from "../layouts/Page.astro";
+import { siteUrl } from "@getnyx/config";
+
+// Nyx 0.9.0, recorded scan c411d36f on 1 Dec 2026. The triage capture is
+// later than the findings list and includes the second review decision.
+// Bundle the published captures with this page so it needs no live API or job.
+import overview from "../../../marketing/public/docs/nyx/assets/screenshots/docs/serve-overview.png";
+import detail from "../../../marketing/public/docs/nyx/assets/screenshots/docs/serve-finding-detail.png";
+import triage from "../../../marketing/public/docs/nyx/assets/screenshots/docs/serve-triage.png";
+import scans from "../../../marketing/public/docs/nyx/assets/screenshots/docs/serve-scans.png";
+import summary from "../../../marketing/public/docs/nyx/assets/screenshots/docs/serve-scan-detail.png";
+
+const screens = [
+  { name: "Overview", image: overview, alt: "Nyx project overview showing a health score of 68 and seven findings." },
+  { name: "Finding detail", image: detail, alt: "The first storage.ts finding appeared in two of the three scans. Nyx shows the two recorded steps and suggested fix." },
+  { name: "Triage", image: triage, alt: "Review queue after two findings were marked as investigating." },
+  { name: "Scan history", image: scans, alt: "Three completed scans with seven, five and eight findings, newest first." },
+  { name: "Scan summary", image: summary, alt: "Scan c411d36f completed in 0.05 seconds across seven files using Nyx 0.9.0." },
+];
+const rows = [
+  { title: "Request body path reaches readFile", file: "storage.ts:7", language: "TypeScript", severity: "High", status: "Investigating", confidence: "High", capture: detail },
+  { title: "Request body path reaches res.send", file: "storage.ts:8", language: "TypeScript", severity: "High", status: "Open", confidence: "High" },
+  { title: "Request query url reaches fetch", file: "network/httpClient.ts:4", language: "TypeScript", severity: "High", status: "Open", confidence: "High" },
+  { title: "No authentication check recorded before readFile", file: "storage.ts:7", language: "TypeScript", severity: "High", status: "Open", confidence: "High" },
+  { title: "Variable f used after close", file: "file_events.go:15", language: "Go", severity: "High", status: "Open", confidence: "High" },
+  { title: "Variable f closed twice", file: "file_events.go:8", language: "Go", severity: "Medium", status: "Investigating", confidence: "High" },
+  { title: "Resource f may not be closed on all paths", file: "file_reader.c:5", language: "C", severity: "Low", status: "Open", confidence: "Low" },
+];
+const runs = [
+  { name: "Latest", total: rows.length, duration: "0.05s" },
+  { name: "Previous", total: 5, duration: "0.05s" },
+  { name: "First", total: 8, duration: "0.62s" },
+];
+const severity = ["High", "Medium", "Low"].map(label => ({
+  label, count: rows.filter(row => row.severity === label).length,
+}));
+const marketing = siteUrl("marketing", import.meta.env);
+---
+<Page title="ledger-service sample report | Nyx demo" path="/ledger-service"
+  description="Explore a recorded Nyx report for ledger-service. Filter seven findings, check review status and compare three scans of the sample project.">
+  <article class="nx-container ledger">
+    <div class="heading">
+      <div>
+        <p class="text-sm text-muted"><a class="nx-link" href="/new">Demo</a> <span aria-hidden="true">/</span> Sample scan</p>
+        <h1>ledger-service</h1>
+        <p class="metadata">Nyx 0.9.0 <span>·</span> <time datetime="2026-12-01">Dec 1, 2026</time> <span>·</span> 7 files <span>·</span> 0.05s</p>
+      </div>
+      <a href={overview.src} data-screen class="nx-btn nx-btn-secondary">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M8 9v11"/>
+        </svg>
+        Original screens
+      </a>
+    </div>
+
+    <div class="summary">
+      <section class="score">
+        <h2>Health score</h2>
+        <p><span>D</span> <strong>68</strong> / 100</p>
+      </section>
+      <section class="distribution">
+        <h2>Findings by severity</h2>
+        <div class="strip" aria-hidden="true">
+          {severity.map(s => <span data-level={s.label} style={{flex: s.count}} />)}
+        </div>
+        <div class="legend" role="group" aria-label="Filter by severity">
+          {severity.map(s => (
+            <button type="button" data-level={s.label} aria-pressed="false" disabled>
+              <i aria-hidden="true"></i>{s.label} <b>{s.count}</b>
+            </button>
+          ))}
+        </div>
+      </section>
+      <section class="history">
+        <h2><a class="nx-link" href={scans.src} data-screen>Scan history</a></h2>
+        {runs.map(run => (
+          <p>{run.name}<span class="track"><i style={{width: run.total / Math.max(...runs.map(r => r.total)) * 100 + "%"}}></i></span>
+            <b>{run.total}<span class="sr-only"> findings</span></b><span>{run.duration}</span>
+          </p>
+        ))}
+      </section>
+    </div>
+
+    <section aria-labelledby="results-title">
+      <div class="toolbar">
+        <h2 id="results-title" aria-live="polite">Findings <span data-count>{rows.length}</span></h2>
+        <div class="filters" hidden>
+          <select aria-label="Language" data-language>
+            <option value="">All languages</option>
+            {[...new Set(rows.map(r => r.language))].map(language => <option>{language}</option>)}
+          </select>
+          <select aria-label="Review status" data-status>
+            <option value="">All statuses</option><option>Open</option><option>Investigating</option>
+          </select>
+          <button class="nx-link" type="button" data-clear hidden>Clear filters</button>
+        </div>
+      </div>
+      <table aria-labelledby="results-title">
+        <thead><tr><th>Finding</th><th>Severity</th><th>Confidence</th><th>Review status</th></tr></thead>
+        <tbody>
+          {rows.map(row => (
+            <tr data-level={row.severity} data-language={row.language} data-status={row.status}>
+              <th scope="row">
+                {row.capture ? <a class="nx-link" data-screen href={row.capture.src}>{row.title}<span aria-hidden="true">&nbsp;↗</span></a> : row.title}
+                <small><code>{row.file}</code> · {row.language}</small>
+              </th>
+              <td class="severity"><i aria-hidden="true"></i>{row.severity}<span class="compact"> severity</span></td>
+              <td>{row.confidence}<span class="compact"> confidence</span></td>
+              <td>{row.status}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p data-empty hidden class="py-8 text-muted" role="status">No findings match these filters.</p>
+    </section>
+    <div class="sources">
+      <a class="nx-link" href={summary.src} data-screen>Scan summary</a>
+      <a class="nx-link" href={marketing + "/docs/nyx/serve"}>Browser UI guide</a>
+    </div>
+    <dialog aria-label="Original Nyx screens">
+      <div class="controls">
+        <select aria-label="Nyx screen">
+          {screens.map(screen => <option value={screen.image.src} data-alt={screen.alt}>{screen.name}</option>)}
+        </select>
+        <a class="nx-link" data-original href={overview.src}>Full size</a>
+        <form method="dialog"><button type="submit" aria-label="Close" autofocus>×</button></form>
+      </div>
+      <div class="capture overflow-x-auto" role="region" aria-label="Nyx screenshot">
+        <div><img width="1800" height="1113" loading="lazy" src={overview.src} alt={screens[0]!.alt}/></div>
+      </div>
+    </dialog>
+  </article>
+</Page>
+
+<script>
+  const report = document.querySelector<HTMLElement>(".ledger")!;
+  const rows = [...report.querySelectorAll<HTMLTableRowElement>("tbody tr")];
+  const levels = [...report.querySelectorAll<HTMLButtonElement>("button[data-level]")];
+  const language = report.querySelector<HTMLSelectElement>("select[data-language]")!;
+  const status = report.querySelector<HTMLSelectElement>("select[data-status]")!;
+  const clear = report.querySelector<HTMLButtonElement>("[data-clear]")!;
+  const update = () => {
+    const level = levels.find(b => b.getAttribute("aria-pressed") === "true")?.dataset.level;
+    let count = 0;
+    for (const row of rows) {
+      row.hidden = !!((level && row.dataset.level !== level) ||
+        (language.value && row.dataset.language !== language.value) ||
+        (status.value && row.dataset.status !== status.value));
+      if (!row.hidden) count++;
+    }
+    report.querySelector("[data-count]")!.textContent = String(count);
+    report.querySelector<HTMLElement>("[data-empty]")!.hidden = count > 0;
+    clear.hidden = !level && !language.value && !status.value;
+  };
+  for (const button of levels) {
+    button.disabled = false;
+    button.onclick = () => {
+      const active = button.getAttribute("aria-pressed") === "true";
+      levels.forEach(b => b.setAttribute("aria-pressed", String(b === button && !active)));
+      update();
+    };
+  }
+  clear.onclick = () => {
+    levels.forEach(b => b.setAttribute("aria-pressed", "false"));
+    language.value = status.value = "";
+    update();
+    language.focus();
+  };
+  language.onchange = status.onchange = update;
+  report.querySelector<HTMLElement>(".filters")!.hidden = false;
+  update();
+
+  const dialog = report.querySelector("dialog")!;
+  const selector = dialog.querySelector("select")!;
+  const capture = dialog.querySelector<HTMLElement>(".capture")!;
+  const image = dialog.querySelector("img")!;
+  const display = () => {
+    image.alt = selector.selectedOptions[0]!.dataset.alt!;
+    image.src = selector.value;
+    dialog.querySelector<HTMLAnchorElement>("[data-original]")!.href = selector.value;
+    capture.scrollLeft = capture.scrollWidth * .175;
+    capture.scrollTop = 0;
+  };
+  selector.onchange = display;
+  report.querySelectorAll<HTMLAnchorElement>("a[data-screen]").forEach(link => {
+    link.setAttribute("aria-haspopup", "dialog");
+    link.onclick = event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      selector.value = link.getAttribute("href")!;
+      dialog.showModal();
+      display();
+    };
+  });
+  dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+</script>
+
+<style>
+  .ledger {padding-top:clamp(24px,4vw,58px); font-variant-numeric:tabular-nums}
+  .ledger [hidden] {display:none}
+  .heading,.toolbar,.controls,.sources,.filters {display:flex; align-items:center; flex-wrap:wrap; gap:.75rem 1rem}
+  .heading,.toolbar,.sources {justify-content:space-between}
+  .heading h1 {font-size:clamp(2rem,4.2vw,3.25rem);font-weight:600;letter-spacing:-.045em;line-height:1.2;margin:.4rem 0}
+  .heading p span {margin-inline:.3em}
+  .metadata,.sources {font-size:.9rem;color:var(--nx-muted)}
+  .summary {display:grid;grid-template-columns: 1fr 1.55fr 1.4fr; border-block:1px solid var(--nx-line); margin:2rem 0; padding-block:1.5rem}
+  .summary section {padding-inline:clamp(1.3rem,3vw,3.2rem); min-width:0}
+  .summary section:first-child {padding-left:0}
+  .summary section:last-child {padding-right:0}
+  .summary section+section {border-left:1px solid var(--nx-line)}
+  .summary h2 {font-size:.9rem; font-weight:550;color:var(--nx-text-2); margin-bottom:1rem}
+  .score p {display:flex;align-items:center;gap:.4rem;line-height:1;color:var(--nx-muted);white-space:nowrap}
+  .score strong {font:600 2.5rem/1 var(--font-mono); color:var(--nx-text)}
+  .score p span {width:3.6rem;aspect-ratio:1;display:grid;place-items:center;background:var(--nx-high);color:var(--nx-bg);border-radius:50%;font:600 2rem/1 var(--font-mono);margin-right:.4rem}
+  [data-level="High"] {--level:var(--nx-high)}
+  [data-level="Medium"] {--level:var(--nx-medium)}
+  [data-level="Low"] {--level:var(--nx-low)}
+  .strip {display:flex;height:1rem;gap:3px;border-radius:3px;overflow:hidden;margin:1.45rem 0 .25rem}
+  .strip span, .legend i, .severity i {background:var(--level)}
+  .legend i,.severity i {display:inline-block;width:.55rem;height:.55rem;vertical-align:.07em;border-radius:50%;margin-right:.4rem}
+  .legend {display:flex;justify-content:space-between;gap:.35rem;font-size:.875rem}
+  .legend button {min-height:44px;border-bottom:2px solid transparent}
+  .ledger button:enabled {cursor:pointer}
+  .legend button:enabled:hover,.legend button[aria-pressed=true] {border-color:var(--level);color:var(--level)}
+  .history h2 {margin-bottom:.3rem}
+  .history p {display:grid;grid-template-columns:4rem 1fr 1rem 3rem;align-items:center;font-size:.84rem;gap:.5rem;line-height:1.85;color:var(--nx-muted)}
+  .history p b {color:var(--nx-text)}
+  .history p span:last-child {text-align:right}
+  .track i {display:block;height:6px;background:var(--nx-line-strong);border-radius:1px}
+  .history p:first-of-type .track i {background:var(--nx-accent)}
+  .toolbar h2 {font-size:1.4rem;font-weight:600;letter-spacing:-.03em}
+  .toolbar h2 span {color:var(--nx-muted);margin-left:.25rem;font-weight:400}
+  .filters,.controls {gap:.6rem;font-size:.875rem}
+  .ledger select {appearance:auto;cursor:pointer; background:var(--nx-surface);padding:.4rem;border:1px solid var(--nx-line-strong);border-radius:4px;min-height:40px}
+  .filters button {min-height:36px}
+  table {width:100%;margin:1rem 0 1.4rem; text-align:left; font-size:.92rem;border-collapse:collapse}
+  :is(th,td) {border-bottom:1px solid var(--nx-line);padding:.8rem;line-height:1.45}
+  thead th {font-weight:500;font-size:.85rem;color:var(--nx-muted);background:var(--nx-bg-2)}
+  tbody th {font-weight:550;width:52%}
+  tbody th small {display:block;font-weight:400;font-size:.83rem;color:var(--nx-muted);padding-top:.22rem}
+  tbody tr:hover {background:var(--nx-surface)}
+  .severity {color:var(--level);font-weight:550}
+  .compact {display:none}
+  dialog {margin:auto;color:var(--nx-text);background:var(--nx-bg);border:1px solid var(--nx-line);border-radius:7px;width:min(96vw,100rem);max-height:96dvh;overflow:hidden}
+  dialog::backdrop {background:#04160fbd}
+  :global(html:has(.ledger dialog[open])) {overflow:hidden}
+  .controls {padding:.35rem .5rem;flex-wrap:nowrap;border-bottom:1px solid var(--nx-line)}
+  .controls select {min-width:0;margin-right:auto}
+  .controls a {white-space:nowrap}
+  .controls button {width:44px;height:44px;font-size:1.6rem}
+  .capture {overflow:auto;max-height:calc(96dvh - 58px);overscroll-behavior:contain}
+  .capture:focus-visible {outline-offset:-3px}
+  .capture div {min-width:65rem;aspect-ratio:1596/989;overflow:hidden;position:relative}
+  .capture img {position:absolute;max-width:none;width:calc(100% * 1800 / 1596);top:calc(-100% * 62 / 989);left:calc(-100% * 102 / 1596)}
+  @media (max-width:940px) {
+    .summary {grid-template-columns:1fr 1.4fr;row-gap:1.25rem}
+    .summary section.distribution {grid-area:2/1/3/3;border-left:none;padding:0;border-top:1px solid var(--nx-line);padding-top:1rem}
+    .distribution h2 {margin:0}
+    .strip {margin-top:.6rem}
+    .legend {justify-content:flex-start;gap:clamp(.65rem,4vw,2rem)}
+    .history p {gap:.3rem}
+  }
+  @media (max-width:700px) {
+    .heading .nx-btn {font-size:.875rem;min-height:40px;padding:.35rem .65rem}
+    .summary {margin:1.25rem 0;padding:1rem 0 .3rem;grid-template-columns:minmax(6rem,1fr) 2fr;row-gap:1rem}
+    .summary section {padding:0}
+    .summary .history {padding-left:.8rem}
+    .history p {grid-template-columns:3.5rem 1fr .6rem 2.1rem;font-size:.75rem}
+    .score p {font-size:.8rem;gap:.15rem}
+    .score strong {font-size:1.85rem}
+    .score p span {display:none}
+    .toolbar {gap:.45rem}
+    .filters {gap:.35rem;font-size:.825rem}
+    .ledger select {min-height:44px}
+    .ledger table,.ledger tbody {display:block}
+    .ledger thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .ledger table {border-top:1px solid var(--nx-line)}
+    tbody tr {display:flex;flex-wrap:wrap;gap:.4rem .8rem;padding:.9rem 0;border-bottom:1px solid var(--nx-line)}
+    tbody th {width:100%;font-size:1rem;overflow-wrap:anywhere}
+    :is(th,td) {padding:0;border:none}
+    td {font-size:.8rem}
+    .compact {display:inline}
+    .severity i {width:.42rem;height:.42rem;margin-right:.22rem}
+    .metadata,.legend {font-size:.82rem}
+  }
+  @media (max-width:370px) {
+    tbody tr {column-gap:.55rem}
+    tbody th {font-size:.95rem}
+    .severity .compact {display:none}
+  }
+</style>

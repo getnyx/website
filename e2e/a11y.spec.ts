@@ -16,6 +16,7 @@ const pages: [Parameters<typeof url>[0], string][] = [
   ["benchmark", "/runs"],
   ["benchmark", "/methodology"],
   ["demo", "/"],
+  ["demo", "/ledger-service"],
 ];
 
 for (const [site, path] of pages) {
