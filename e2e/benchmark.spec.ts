@@ -44,6 +44,17 @@ test.describe("benchmark.getnyx.io", () => {
     expect(Array.isArray(index.runs)).toBe(true);
   });
 
+  test("the full results and coverage notes fit a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(url("benchmark", "/datasets/nyx-corpus"));
+    const details = page.locator("details").filter({ hasText: "All numbers" });
+    if (!(await details.locator("table").isVisible())) await details.locator("summary").click();
+    await expect(details.locator("table")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await details.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
   test("methodology page has exactly one h1", async ({ page }) => {
     await page.goto(url("benchmark", "/methodology"));
     await expect(page.locator("h1")).toHaveCount(1);

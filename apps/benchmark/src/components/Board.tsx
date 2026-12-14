@@ -161,7 +161,7 @@ export default function Board({
                       >
                         <th
                           scope="row"
-                          className="whitespace-nowrap font-semibold"
+                          className="sm:whitespace-nowrap font-semibold"
                         >
                           {s.name}
                           {s.nightly && (
