@@ -19,6 +19,29 @@ describe("benchmark client", () => {
     const onlyNightly = boards({ ...index, runs: [nightly] })[0]!;
     expect(onlyNightly.rows.length).toBe(base.scanners.length);
   });
+  it("keeps the latest Nyx result when a newer nightly run only includes FindSecBugs", () => {
+    const stable = index.runs.find((r) => r.channel === "stable" && r.dataset.id === "owasp-java")!;
+    const findSecBugs = stable.scanners.find((s) => s.id === "findsecbugs")!;
+    const nightly = {
+      ...stable, channel: "nightly" as const,
+      run_id: "20261214-012404-nightly-owasp-java-5bd4b5d2", created_at: "2026-12-14T01:24:04Z",
+    };
+    const findSecBugsOnly = {
+      ...nightly, scanners: [findSecBugs],
+      run_id: "20261214-012715-nightly-owasp-java-b0517160", created_at: "2026-12-14T01:27:15Z",
+    };
+
+    const [board] = boards({ ...index, runs: [stable, findSecBugsOnly, nightly] });
+    expect(board!.nightly).toBe(nightly);
+    expect(board!.rows.filter((r) => !r.nightly).map((r) => r.id)).toEqual(stable.scanners.map((s) => s.id));
+    const nightlyRows = board!.rows.filter((r) => r.nightly);
+    expect(nightlyRows).toMatchObject([{ id: "nyx", run_id: nightly.run_id }]);
+    expect(comparableRow(nightlyRows[0]!, board!)).toBe(true);
+
+    const [nightlyOnly] = boards({ ...index, runs: [findSecBugsOnly, nightly] });
+    expect(nightlyOnly!.nightly).toBe(findSecBugsOnly);
+    expect(nightlyOnly!.rows).toMatchObject([{ id: "findsecbugs", run_id: findSecBugsOnly.run_id }]);
+  });
   it("ranks with nulls last and respects lower-is-better", () => {
     const m = (v: number | null) => ({ metrics: { tp: 0, fp: 0, tn: 0, fn: 0, errors: 0, skipped: 0, cases: 0, precision: v, recall: v, f1: v, fpr: v, youden_j: v } });
     const rows = [m(null), m(0.2), m(0.9)];
