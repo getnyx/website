@@ -9,15 +9,17 @@ const marketing = siteUrl("marketing", import.meta.env);
   description="Paste a public GitHub repository. Nyx scans it in GitHub Actions and opens the results in its own browser UI."
   path="/"
 >
-  <div class="nx-container max-w-4xl py-12" data-demo data-api={api}>
-    <h1 class="nx-h1">Scan a public GitHub repository</h1>
+  <div class="nx-container max-w-5xl py-10 md:py-16" data-demo data-api={api}>
+    <h1 class="nx-h1">Scan a public repository</h1>
+    <p class="mt-5 max-w-2xl text-lg text-fg-2">The demo publishes the repository name and results. For private code, <a href={marketing + "/download"} class="nx-link">install Nyx locally</a>.</p>
+    <a class="nx-link mt-3 inline-block" href={marketing + "/#report"}>See a sample report</a>
 
 
-    <form class="nx-card mt-8 grid gap-4" data-form novalidate>
+    <form class="mt-8 grid gap-4 border-y border-line py-6" data-form novalidate>
       <div class="grid gap-4 sm:grid-cols-[1fr_12rem]">
         <label class="nx-field">
-          <span class="nx-label">Repository</span>
-          <input class="nx-input font-mono" name="repository" placeholder="owner/name or https://github.com/owner/name" autocomplete="off" spellcheck="false" required />
+          <span class="nx-label">GitHub repository</span>
+          <input class="nx-input font-mono" name="repository" placeholder="owner/name" autocomplete="off" spellcheck="false" required />
         </label>
         <label class="nx-field">
           <span class="nx-label">Branch, tag or commit</span>
@@ -29,8 +31,8 @@ const marketing = siteUrl("marketing", import.meta.env);
         <button class="nx-btn nx-btn-primary" type="submit" data-submit>Scan</button>
         <span class="nx-hint" data-limits>Public repositories only. Nyx {NYX.version}.</span>
       </div>
-      <p class="text-xs text-muted">
-        Scans and their results are public. By scanning you agree to the <a class="nx-link" href={`${marketing}/terms`}>terms of use</a>. <a class="nx-link" href={`${marketing}/privacy`}>Privacy notice</a>
+      <p class="text-sm text-muted">
+        By scanning you agree to the <a class="nx-link" href={`${marketing}/terms`}>terms of use</a>. <a class="nx-link" href={`${marketing}/privacy`}>Privacy notice</a>
       </p>
       <p class="hidden rounded border border-line bg-bg-2 px-3 py-2 text-sm text-fg-2" data-notice role="status"></p>
     </form>
@@ -48,10 +50,10 @@ const marketing = siteUrl("marketing", import.meta.env);
     <section class="mt-12">
       <h2 class="nx-h2">Recent scans</h2>
 
-      <div class="nx-table-wrap mt-4">
+      <div class="recent nx-table-wrap mt-4">
         <table class="nx-table">
           <thead>
-            <tr><th>Repository</th><th>Commit</th><th class="num">High</th><th class="num">Medium</th><th class="num">Low</th><th>Scanned</th><th></th></tr>
+            <tr><th>Report</th><th>Commit</th><th class="num">High</th><th class="num">Medium</th><th class="num">Low</th><th>Scanned</th><th class="num">Source</th></tr>
           </thead>
           <tbody data-recent><tr><td colspan="7" class="text-muted">Loading.</td></tr></tbody>
         </table>
@@ -146,18 +148,21 @@ const marketing = siteUrl("marketing", import.meta.env);
         const f = j.summary?.findings;
         const repo = document.createElement("a");
         repo.href = `https://github.com/${j.repository}`;
-        repo.textContent = j.repository;
+        repo.textContent = "GitHub";
+        repo.setAttribute("aria-label", j.repository + " on GitHub");
         repo.className = "no-underline hover:underline";
         const repoCell = document.createElement("td");
-        repoCell.append(repo);
+        repoCell.textContent = j.repository;
         const open = document.createElement("td");
         open.className = "num";
+        open.append(repo);
         if (j.open_url) {
           const a = document.createElement("a");
-          a.className = "nx-btn nx-btn-secondary nx-btn-sm";
+          a.className = "nx-link font-medium";
           a.href = j.open_url;
-          a.textContent = "Open";
-          open.append(a);
+          a.textContent = j.repository;
+          a.setAttribute("aria-label", "Open report for " + j.repository);
+          repoCell.replaceChildren(a);
         }
         tr.append(
           repoCell,
@@ -168,6 +173,9 @@ const marketing = siteUrl("marketing", import.meta.env);
           cell(ago(j.completed_at ?? j.updated_at), "whitespace-nowrap text-muted"),
           open,
         );
+        ["Report", "Commit", "High", "Medium", "Low", "Scanned", "Source"].forEach((label, i) => {
+          tr.cells[i]!.dataset.label = label;
+        });
         return tr;
       }),
     );
@@ -296,3 +304,20 @@ const marketing = siteUrl("marketing", import.meta.env);
   void loadConfig();
   void loadRecent();
 </script>
+
+<style is:global>
+  [data-demo] .recent td:first-child { overflow-wrap: anywhere; white-space: normal; }
+  @media (max-width: 810px) {
+    [data-demo] .recent { border: 0; box-shadow: none; background: transparent; }
+    [data-demo] .recent table, [data-demo] .recent tbody { display: block; }
+    [data-demo] .recent thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    [data-demo] .recent tr { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border-top: 1px solid var(--nx-line); gap: .5rem .25rem; padding-block: 1rem; }
+    [data-demo] .recent td { padding: 0; border: none; text-align: left; white-space: normal; }
+    [data-demo] .recent td:first-child { grid-column: 1/-1; font-size: 1rem; }
+    [data-demo] .recent td:nth-child(2) { grid-area: 3/1; }
+    [data-demo] .recent td:nth-child(7) { text-align: right; }
+    [data-demo] .recent td:is(:nth-child(3),:nth-child(4),:nth-child(5))::after {
+      content: " " attr(data-label); font-size: .825rem; color: var(--nx-muted);
+    }
+  }
+</style>

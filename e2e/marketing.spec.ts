@@ -7,8 +7,8 @@ test.describe("getnyx.io", () => {
     await expect(page.locator("h1")).toHaveCount(1);
     await expect(page).toHaveTitle(/Nyx/);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://getnyx.io/");
-    await expect(page.locator('a[href^="https://demo.getnyx.io"]').first()).toBeVisible();
-    await expect(page.locator('a[href^="https://benchmark.getnyx.io"]').first()).toBeVisible();
+    await expect(page.locator('.hero a[href^="https://demo.getnyx.io"]')).toBeVisible();
+    await expect(page.locator('#benchmarks a[href^="https://benchmark.getnyx.io"]').filter({ hasText: "See all benchmark results" })).toBeVisible();
   });
 
   for (const path of ["/nyctos", "/security", "/docs", "/blog", "/download", "/privacy", "/terms"]) {

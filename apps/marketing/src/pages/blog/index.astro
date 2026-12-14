@@ -2,21 +2,123 @@
 import Page from "../../layouts/Page.astro";
 import { getCollection } from "astro:content";
 import { fmtDate } from "@getnyx/ui/react";
-const posts = (await getCollection("blog")).sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+const posts = (await getCollection("blog")).sort((a, b) =>
+  b.data.date.getTime() - a.data.date.getTime() || b.id.localeCompare(a.id, "en", { numeric: true })
+);
+const featured = posts.find((post) => /^nyx-\d+-\d+-\d+$/.test(post.id));
+const archive = posts.filter((post) => post !== featured);
+const productLabel = (post: (typeof posts)[number]) => {
+  if (post.data.product === "nyctos") return "Nyctos";
+  if (post.data.product === "general") return "Engineering";
+  if (post.id === "nyx-alpha") return "Nyx alpha";
+  const version = /^nyx-(\d+-\d+-\d+)$/.exec(post.id)?.[1];
+  return version ? `Nyx ${version.replaceAll("-", ".")}` : "Nyx";
+};
 ---
 <Page title="Blog: Nyx releases and engineering notes | GetNyx" description="Release notes and engineering write-ups from the Nyx project: what changed in each version and why." path="/blog" current="Blog">
-  <div class="nx-container max-w-3xl py-14">
-    <div class="flex items-baseline justify-between gap-4"><h1 class="nx-h1">Blog</h1><a class="nx-link text-sm" href="/rss.xml">RSS</a></div>
-    <ol class="mt-10 divide-y divide-line">
-      {posts.map((p) => (
-        <li class="py-6">
-          <article>
-            <p class="text-sm text-muted"><time datetime={p.data.date.toISOString().slice(0, 10)}>{fmtDate(p.data.date.toISOString())}</time>{p.data.product === "nyctos" && " · Nyctos"}</p>
-            <h2 class="mt-1 text-xl font-semibold"><a class="no-underline hover:underline" href={`/blog/${p.id}`}>{p.data.title}</a></h2>
-            {p.data.description !== p.data.title && <p class="mt-2 text-fg-2">{p.data.description}</p>}
-          </article>
-        </li>
-      ))}
-    </ol>
+  <div class="nx-container py-10 md:py-16">
+    <header class="flex items-baseline justify-between gap-4 border-b border-line pb-6">
+      <h1 class="nx-h1">Releases &amp; engineering notes</h1>
+      <a class="nx-link inline-flex shrink-0 items-center gap-2 text-sm" href="/rss.xml">
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <circle cx="3" cy="13" r="1" fill="currentColor" />
+          <path d="M2 7a7 7 0 0 1 7 7M2 2a12 12 0 0 1 12 12" />
+        </svg>
+        RSS
+      </a>
+    </header>
+
+    {featured && (
+      <article class="feature">
+        <div>
+          <time class="text-sm text-muted" datetime={featured.data.date.toISOString().slice(0, 10)}>{fmtDate(featured.data.date.toISOString())}</time>
+          <h2 class="feature-title mt-3">
+            <a class="hover:underline" href={`/blog/${featured.id}`}>{featured.data.title}</a>
+          </h2>
+          {featured.id === "nyx-0-9-0" ? (
+            <p class="mt-4 max-w-lg text-fg-2">Nyx now analyzes independent files in parallel. After an edit, it reuses results for files whose inputs stayed the same.</p>
+          ) : featured.data.description !== featured.data.title && <p class="mt-4 text-fg-2">{featured.data.description}</p>}
+          <a class="nx-link mt-5 inline-block font-medium" href={`/blog/${featured.id}`}>Read the release notes <span aria-hidden="true">→</span></a>
+        </div>
+        {featured.id === "nyx-0-9-0" && (
+          <figure class="comparison">
+            <figcaption>Full scan of Keycloak <span class="text-muted">on an M2 Max</span></figcaption>
+            <div class="timing"><span>Before</span><strong>11 min</strong></div>
+            <div class="bar" aria-hidden="true"></div>
+            <div class="timing improved"><span>Nyx 0.9.0</span><strong>≈ 30 sec</strong></div>
+            <div class="bar improved" aria-hidden="true"></div>
+          </figure>
+        )}
+      </article>
+    )}
+
+    {archive.length > 0 && (
+      <section>
+        <h2 class="nx-h2 pb-4">Archive</h2>
+        <ol class="divide-y divide-line border-y border-line">
+          {archive.map((post) => (
+            <li>
+              <a class="entry" href={`/blog/${post.id}`}>
+                <time class="text-sm tabular-nums text-muted" datetime={post.data.date.toISOString().slice(0, 10)}>{fmtDate(post.data.date.toISOString())}</time>
+                <span class="font-mono text-sm text-accent">{productLabel(post)}</span>
+                <div class="summary">
+                  <h3 class="text-lg font-medium leading-snug">{post.data.title}</h3>
+                  {post.data.description !== post.data.title && <p class="mt-1 text-fg-2">{post.data.description}</p>}
+                </div>
+                <span class="arrow" aria-hidden="true">→</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </section>
+    )}
   </div>
 </Page>
+
+<style>
+  .feature {
+    display: grid;
+    align-items: center;
+    gap: 2rem;
+    padding-block: clamp(2rem, 5vw, 4rem) clamp(3.5rem, 7vw, 6rem);
+  }
+  .feature-title {
+    max-width: 26ch;
+    font: 400 clamp(2rem, 3.8vw, 3rem) / 1.08 var(--nx-display);
+    letter-spacing: -0.03em;
+    text-underline-offset: 0.12em;
+    text-decoration-thickness: 1px;
+  }
+  .comparison {
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+  .timing {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 1.25rem 0 0.375rem;
+  }
+  .timing strong { font: 600 1rem var(--font-mono); }
+  .bar { height: 0.875rem; background: var(--nx-chart-other); }
+  .timing.improved { color: var(--nx-low); }
+  .bar.improved {
+    width: calc(100% * 30 / 660);
+    background: var(--nx-low);
+  }
+  .entry {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0.375rem 1rem;
+    align-items: baseline;
+    padding-block: 1.25rem;
+  }
+  .summary { grid-area: 2 / 1 / 3 / 3; }
+  .arrow { grid-area: 2 / 3; color: var(--nx-accent); }
+  .entry:is(:hover, :focus-visible) h3 { color: var(--nx-accent); text-decoration: underline; text-underline-offset: 4px; }
+  @media (min-width: 48rem) {
+    .feature:has(.comparison) { grid-template-columns: 1.2fr 1fr; gap: 7%; }
+    .entry { grid-template-columns: 8rem 7rem 1fr auto; }
+    .summary, .arrow { grid-area: auto; }
+  }
+</style>

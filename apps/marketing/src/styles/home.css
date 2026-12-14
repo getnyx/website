@@ -1,0 +1,1333 @@
+.nyx-home {
+  --canvas: var(--nx-bg);
+  --ink: var(--nx-text);
+  --soft: var(--nx-text-2);
+  --mint: var(--nx-accent);
+  --red: var(--nx-high);
+  --green: var(--nx-low);
+  --dim: var(--nx-muted);
+  --line: var(--nx-line);
+  --pane: var(--nx-surface);
+  --over: var(--nx-surface-2);
+  --mono: var(--font-mono);
+  --serif: var(--nx-display);
+  --focus: var(--nx-focus);
+  --max: 1220px;
+  --move: cubic-bezier(0.2, 0.76, 0.23, 1);
+  --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  font: 16px/1.5 var(--sans);
+}
+.nyx-home dialog {
+  margin: auto;
+}
+.nyx-home dialog:not([open]) {
+  display: none;
+}
+main:has(> .nyx-home) {
+  padding-bottom: 0;
+}
+
+.nyx-home * {
+  box-sizing: border-box;
+}
+.nyx-home h1,
+.nyx-home h2,
+.nyx-home h3,
+.nyx-home p,
+.nyx-home figure,
+.nyx-home ul,
+.nyx-home ol,
+.nyx-home button {
+  margin: 0;
+  padding: 0;
+}
+.nyx-home a {
+  color: inherit;
+  text-decoration: none;
+}
+.nyx-home button,
+.nyx-home select {
+  color: inherit;
+  font: inherit;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.nyx-home button {
+  border-radius: 4px;
+}
+.nyx-home :focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 5px;
+}
+.nyx-home svg {
+  display: block;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  width: 1.2em;
+  height: 1.2em;
+}
+.nyx-home img {
+  display: block;
+  max-width: 100%;
+}
+.nyx-home ::selection {
+  background: #adf3cf;
+  color: #05291a;
+}
+.nyx-home [hidden] {
+  display: none !important;
+}
+.nyx-home .wrap {
+  width: min(var(--max), 86%);
+  margin: auto;
+}
+.nyx-home .actions,
+.nyx-home .btn,
+.nyx-home .jump,
+.nyx-home .meta,
+.nyx-home .hrow,
+.nyx-home .pair,
+.nyx-home .window-bar {
+  display: flex;
+  align-items: center;
+}
+.nyx-home .jump {
+  transition: color 0.18s;
+}
+.nyx-home .jump:hover {
+  color: var(--mint);
+}
+.nyx-home .close {
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--soft);
+}
+.nyx-home .close:hover {
+  background: var(--over);
+  color: var(--ink);
+}
+[data-theme="dark"] .nyx-home .moon,
+[data-theme="light"] .nyx-home .sun {
+  display: none;
+}
+.nyx-home .feature {
+  display: grid;
+  grid-template-columns: 0.84fr 1.4fr;
+  gap: 7.5%;
+  align-items: center;
+  padding-block: 120px;
+}
+.nyx-home h2 {
+  font-size: clamp(42px, 4.15vw, 64px);
+  letter-spacing: -0.036em;
+  line-height: 1.12;
+}
+.nyx-home .feature h2,
+.nyx-home .proof h2,
+.nyx-home .finish h2 {
+  margin: 19px 0 22px;
+}
+.nyx-home .copy {
+  color: var(--soft);
+  font-size: 17px;
+  line-height: 1.65;
+  max-width: 40ch;
+  text-wrap: pretty;
+}
+.nyx-home .window {
+  background: var(--pane);
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.nyx-home .window-bar {
+  min-height: 51px;
+  padding: 0 18px;
+  gap: 9px;
+  color: var(--soft);
+  font: 12px var(--mono);
+}
+.nyx-home .window-bar svg {
+  width: 16px;
+  height: 16px;
+}
+.nyx-home .window-bar .grow {
+  flex-grow: 0;
+  margin-left: auto;
+  color: var(--mint);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nyx-home .zoom {
+  display: block;
+  text-align: left;
+  width: 100%;
+}
+.nyx-home .zoom:focus-visible {
+  outline-offset: -4px;
+}
+.nyx-home .viewport {
+  overflow: hidden;
+  aspect-ratio: 1.79;
+  display: block;
+  position: relative;
+  background: #f9f8f4;
+}
+.nyx-home .viewport img {
+  width: 113.2%;
+  max-width: none;
+  position: absolute;
+  top: -6.65%;
+  left: -6.3%;
+}
+.nyx-home dialog {
+  padding: 0;
+  width: min(1300px, 94vw);
+  color: var(--ink);
+  background: var(--pane);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  max-height: 92vh;
+}
+.nyx-home dialog::backdrop {
+  background: #000c;
+  backdrop-filter: blur(5px);
+}
+.nyx-home dialog .window-bar {
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--pane);
+  font-family: var(--sans);
+  font-size: 15px;
+}
+.nyx-home .close {
+  display: flex;
+  width: 36px;
+  height: 36px;
+}
+.nyx-home .expand {
+  overflow: auto;
+}
+.nyx-home .expand .viewport {
+  min-width: 930px;
+}
+.nyx-home .proof {
+  border-top: 1px solid var(--line);
+  padding-block: 95px 100px;
+  display: grid;
+  grid-template-columns: 0.84fr 1.4fr;
+  gap: 7.5%;
+}
+.nyx-home .proof h2 {
+  max-width: 11ch;
+}
+.nyx-home .proof .meta {
+  margin: 24px 0;
+  gap: 10px;
+  color: var(--dim);
+  flex-wrap: wrap;
+  font: 12px/1.6 var(--mono);
+}
+.nyx-home .proof .copy {
+  max-width: 33ch;
+}
+.nyx-home .proof .jump {
+  margin-top: 14px;
+}
+.nyx-home .scores {
+  min-width: 0;
+}
+.nyx-home .hrow {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 17px;
+}
+.nyx-home .hrow h3 {
+  font-size: 18px;
+  letter-spacing: -0.025em;
+  font-weight: 550;
+}
+.nyx-home .pair {
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  padding: 4px;
+  gap: 1px;
+  background: var(--pane);
+}
+.nyx-home .pair button {
+  font-size: 13px;
+  color: var(--dim);
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 5px;
+}
+.nyx-home .pair button[aria-pressed="true"] {
+  background: var(--over);
+  color: var(--mint);
+}
+.nyx-home .row {
+  display: grid;
+  grid-template-columns: minmax(155px, 1.45fr) minmax(0, 1fr) 48px 66px;
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  min-height: 49px;
+  font-size: 14px;
+}
+.nyx-home .row a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.nyx-home .row a small {
+  color: var(--dim);
+  margin-left: 5px;
+  font-size: 11px;
+}
+.nyx-home .meter {
+  height: 5px;
+  background: var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.nyx-home .meter b {
+  height: 100%;
+  display: block;
+  background: var(--mint);
+  border-radius: inherit;
+  transition: width 0.3s;
+}
+.nyx-home .row .number,
+.nyx-home .row .diff {
+  text-align: right;
+  font: 13px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.nyx-home .row .diff.up {
+  color: var(--green);
+}
+.nyx-home .row .diff.down {
+  color: var(--red);
+}
+.nyx-home .row .diff {
+  color: var(--dim);
+}
+.nyx-home .row.legend {
+  font-size: 12px;
+  color: var(--dim);
+  border-top: 0;
+  min-height: 35px;
+  line-height: 1.3;
+}
+.nyx-home .legend span:last-child {
+  text-align: right;
+  grid-column: 3/5;
+}
+.nyx-home .notes {
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 15px;
+}
+.nyx-home .notes a {
+  border-bottom: 1px solid var(--dim);
+}
+.nyx-home .legend span:nth-child(n + 3) {
+  text-align: right;
+  grid-column: auto;
+}
+.nyx-home .row a small {
+  display: block;
+  font: 12px/1.6 var(--sans);
+  margin: 2px 0 0;
+  color: var(--dim);
+}
+.nyx-home .row {
+  min-height: 64px;
+}
+.nyx-home .row a {
+  padding: 7px 0;
+  line-height: 1.27;
+}
+.nyx-home .meter {
+  overflow: visible;
+  position: relative;
+}
+.nyx-home .meter i {
+  position: absolute;
+  top: -4px;
+  height: 13px;
+  border-left: 2px solid var(--ink);
+  box-shadow: 0 0 0 1px var(--pane);
+  border-radius: 2px;
+}
+.nyx-home .proof {
+  align-items: start;
+}
+.nyx-home .proof h2 {
+  max-width: 9ch;
+}
+.nyx-home .proof h2 em {
+  display: block;
+}
+.nyx-home .close {
+  border: none;
+}
+.nyx-home .hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+}
+.nyx-home .art {
+  position: absolute;
+  z-index: -2;
+  bottom: 0;
+  right: min(0px, calc(50% - 740px));
+  width: min(73vw, 1120px);
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent, black 23%);
+}
+.nyx-home .art img {
+  width: 100%;
+  height: auto;
+  mask-image: linear-gradient(0deg, transparent 0%, #000d 6%, black 16%, black 96%, transparent 100%);
+}
+[data-theme="dark"] .nyx-home .day-art,
+[data-theme="light"] .nyx-home .night-art {
+  display: none;
+}
+.nyx-home .orbit {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  color: var(--mint);
+  stroke-width: 1.1;
+}
+.nyx-home .thread {
+  opacity: 0.45;
+}
+.nyx-home .orbit-light {
+  stroke-dasharray: 95 905;
+  stroke-dashoffset: 95;
+  opacity: 0;
+}
+.nyx-home .travelling .orbit-light {
+  animation: draw 1.65s var(--move) both;
+}
+@keyframes draw {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: -1000;
+  }
+  12% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 95;
+  }
+}
+.nyx-home .hero-copy {
+  position: relative;
+  padding: clamp(42px, 4.1vw, 74px) 0 clamp(36px, 4.4vw, 76px);
+}
+.nyx-home h1,
+.nyx-home h2 {
+  font-family: var(--serif);
+  font-weight: 500;
+  text-wrap: balance;
+}
+.nyx-home h1 {
+  font-size: clamp(58px, 5.48vw, 86px);
+  line-height: 1.04;
+  letter-spacing: -0.043em;
+  margin: 0 0 22px -4px;
+}
+.nyx-home .lead {
+  color: var(--soft);
+  font-size: clamp(17px, 1.26vw, 19px);
+  line-height: 1.52;
+  letter-spacing: -0.01em;
+  max-width: min(475px, 41vw);
+  text-wrap: pretty;
+}
+.nyx-home .actions {
+  gap: 25px;
+  flex-wrap: wrap;
+  margin: 26px 0 0;
+}
+.nyx-home .btn {
+  justify-content: center;
+  gap: 15px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 4px;
+  background: var(--mint);
+  color: var(--canvas);
+  font-size: 16px;
+  font-weight: 540;
+  letter-spacing: -0.01em;
+  transition: background 0.18s var(--move);
+}
+.nyx-home .btn:hover {
+  background: color-mix(in srgb, var(--mint) 78%, var(--ink));
+}
+.nyx-home .btn svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.9;
+}
+.nyx-home .action-link,
+.nyx-home .jump {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  width: fit-content;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--dim);
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 480;
+}
+.nyx-home .action-link:hover,
+.nyx-home .jump:hover {
+  color: var(--mint);
+  text-decoration-color: var(--mint);
+}
+.nyx-home .reel {
+  width: min(38.25vw, 524px);
+  margin-top: clamp(32px, 3vw, 50px);
+}
+.nyx-home .rule {
+  width: 100%;
+  height: 1px;
+  background: color-mix(in srgb, var(--mint) 45%, var(--canvas));
+  overflow: hidden;
+}
+.nyx-home .rule span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left;
+  transform: scaleX(0);
+  background: var(--mint);
+}
+.nyx-home .toolbar {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: center;
+  margin: 6px -9px 4px 0;
+}
+.nyx-home .choice {
+  display: flex;
+  align-items: center;
+  position: relative;
+  color: var(--mint);
+  max-width: calc(100% - 125px);
+}
+.nyx-home .choice select {
+  appearance: none;
+  border-radius: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: inherit;
+  min-height: 44px;
+  padding: 0 22px 0 0;
+  font-weight: 500;
+  field-sizing: content;
+  max-width: 100%;
+}
+.nyx-home .choice option {
+  background: var(--pane);
+  color: var(--ink);
+}
+.nyx-home .choice svg {
+  position: absolute;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+}
+.nyx-home .control {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.nyx-home .control button {
+  color: var(--soft);
+  height: 44px;
+  width: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 0;
+}
+.nyx-home .control button:hover,
+.nyx-home .choice:hover {
+  color: var(--mint);
+}
+.nyx-home .control button:hover svg {
+  scale: 1.12;
+}
+.nyx-home .control button svg {
+  width: 17px;
+  height: 17px;
+  transition: scale 0.2s var(--move);
+}
+.nyx-home .control .rotation {
+  order: 1;
+}
+.nyx-home .control .next {
+  order: 2;
+}
+.nyx-home .rotation .play,
+.nyx-home .rotation.stopped .pause {
+  display: none;
+}
+.nyx-home .rotation.stopped .play {
+  display: block;
+}
+.nyx-home .feature h2,
+.nyx-home .proof h2,
+.nyx-home .finish h2 {
+  margin: 0 0 20px;
+  line-height: 1.08;
+  font-size: clamp(36px, 3.6vw, 55px);
+}
+.nyx-home .feature {
+  padding-block: 94px;
+  grid-template-columns: 0.88fr 1.6fr;
+  gap: 6.5%;
+}
+.nyx-home .feature .copy + .copy {
+  margin-top: 14px;
+}
+.nyx-home .feature .jump,
+.nyx-home .proof .jump {
+  margin-top: 17px;
+  color: var(--mint);
+}
+.nyx-home .window {
+  border-radius: 5px;
+}
+.nyx-home .window-bar {
+  min-height: 48px;
+  padding: 0 18px;
+}
+.nyx-home .proof {
+  padding-block: 85px;
+  grid-template-columns: 0.88fr 1.6fr;
+  gap: 6.5%;
+}
+.nyx-home .proof h2 {
+  max-width: 12ch;
+}
+.nyx-home .proof .meta {
+  font: 14px var(--sans);
+  gap: 4px;
+  margin: 15px 0 0;
+}
+.nyx-home .proof .copy {
+  max-width: 38ch;
+}
+.nyx-home .pair {
+  border-radius: 4px;
+  background: none;
+  padding: 0;
+  border: 0;
+  gap: 0;
+}
+.nyx-home .pair button {
+  background: transparent;
+  border-radius: 0;
+  min-height: 40px;
+  border-bottom: 2px solid transparent;
+  color: var(--soft);
+  font-size: 14px;
+}
+.nyx-home .pair button[aria-pressed="true"] {
+  background: none;
+  color: var(--mint);
+  border-bottom-color: var(--mint);
+}
+.nyx-home .pair button:hover {
+  color: var(--mint);
+}
+.nyx-home .finish {
+  padding: 61px 0;
+  border-top: 1px solid var(--line);
+  background: var(--pane);
+}
+.nyx-home .install {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+}
+.nyx-home .finish h2 {
+  font-size: 43px;
+  margin-bottom: 12px;
+}
+.nyx-home .install p {
+  color: var(--soft);
+  font-size: 17px;
+  max-width: 54ch;
+}
+.nyx-home .install p a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.nyx-home .finish .actions {
+  margin: 0;
+  flex: none;
+}
+.nyx-home .finish .action-link {
+  font-size: 16px;
+}
+@media (min-width: 1580px) {
+  .nyx-home .art {
+    right: calc(50% - 790px);
+    width: 1120px;
+    mask-image: linear-gradient(90deg, transparent 0%, black 22%, black 84%, transparent);
+  }
+}
+@media (max-width: 1320px) {
+  .nyx-home .art {
+    width: 77vw;
+    right: -6vw;
+    bottom: 2%;
+  }
+  .nyx-home .lead {
+    max-width: 42vw;
+  }
+  .nyx-home .reel {
+    width: 40vw;
+  }
+  .nyx-home .hero-copy {
+    padding-bottom: 32px;
+  }
+}
+@media (max-width: 1100px) {
+  .nyx-home .wrap {
+    width: 90%;
+  }
+  .nyx-home .hero-copy {
+    padding: 50px 0 34px;
+  }
+  .nyx-home .hero h1 {
+    font-size: 6.1vw;
+  }
+  .nyx-home .art {
+    width: 89vw;
+    right: -14vw;
+    bottom: auto;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .nyx-home .reel {
+    width: 42vw;
+  }
+  .nyx-home .lead {
+    font-size: 17px;
+    max-width: 43vw;
+  }
+  .nyx-home .feature,
+  .nyx-home .proof {
+    gap: 5%;
+    grid-template-columns: 0.82fr 1.18fr;
+    padding-block: 72px;
+  }
+  .nyx-home .copy {
+    font-size: 16px;
+  }
+  .nyx-home .row {
+    gap: 8px;
+  }
+  .nyx-home .install {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 22px;
+  }
+}
+@media (max-width: 920px) {
+  .nyx-home .art {
+    width: 89vw;
+    top: 45%;
+  }
+  .nyx-home .lead {
+    font-size: 16px;
+    max-width: 44vw;
+  }
+  .nyx-home .reel {
+    width: 45vw;
+  }
+  .nyx-home .actions {
+    gap: 19px;
+  }
+  .nyx-home .btn {
+    font-size: 15px;
+    min-height: 46px;
+    padding-inline: 18px;
+  }
+  .nyx-home .hero-copy {
+    padding: 40px 0 28px;
+  }
+  .nyx-home .feature,
+  .nyx-home .proof {
+    grid-template-columns: 1fr;
+    gap: 31px;
+    padding-block: 63px;
+  }
+  .nyx-home .copy,
+  .nyx-home .proof .copy {
+    max-width: 56ch;
+  }
+  .nyx-home .feature h2,
+  .nyx-home .proof h2 {
+    max-width: none;
+  }
+  .nyx-home .feature .jump {
+    display: inline-flex;
+    margin: 17px 20px 0 0;
+  }
+  .nyx-home .row {
+    grid-template-columns: 150px 1fr 50px 68px;
+  }
+  .nyx-home .finish {
+    padding-block: 56px;
+  }
+}
+@media (max-width: 760px) and (min-width: 681px) {
+  .nyx-home .hero-copy {
+    padding-bottom: 38px;
+  }
+  .nyx-home .art {
+    width: 94vw;
+    right: -19vw;
+    top: 42%;
+  }
+  .nyx-home .hero h1 {
+    font-size: 6.5vw;
+  }
+  .nyx-home .lead {
+    max-width: 46vw;
+  }
+  .nyx-home .hero .btn {
+    padding-inline: 13px;
+  }
+  .nyx-home .hero .actions {
+    gap: 15px;
+  }
+  .nyx-home .reel {
+    width: 47vw;
+  }
+  .nyx-home .choice select {
+    font-size: 13px;
+  }
+}
+@media (max-width: 680px) {
+  .nyx-home .wrap {
+    width: calc(100% - 40px);
+  }
+  .nyx-home .orbit {
+    display: none;
+  }
+  .nyx-home .art {
+    right: 0;
+    top: 0;
+    transform: none;
+    position: relative;
+    margin: -1px 0 0 auto;
+    width: min(97%, 456px);
+    mask-image: none;
+  }
+  .nyx-home .art img {
+    mask-image: linear-gradient(0deg, transparent 1%, black 28%, black 96%, transparent 100%);
+  }
+  .nyx-home .hero-copy {
+    padding: 0 0 32px;
+    margin-top: clamp(-71px, -11vw, -36px);
+  }
+  .nyx-home .hero h1 {
+    font-size: clamp(36px, 11.7vw, 67px);
+    line-height: 1.045;
+    margin: 0 0 16px -2px;
+    letter-spacing: -0.038em;
+  }
+  .nyx-home .lead {
+    max-width: 34em;
+    font-size: 16px;
+    line-height: 1.47;
+  }
+  .nyx-home .actions {
+    margin-top: 20px;
+    gap: 21px;
+  }
+  .nyx-home .hero .actions {
+    flex-wrap: nowrap;
+  }
+  .nyx-home .btn {
+    padding: 0 17px;
+    font-size: 15px;
+  }
+  .nyx-home .action-link {
+    font-size: 15px;
+  }
+  .nyx-home .reel {
+    width: 100%;
+    margin-top: 28px;
+  }
+  .nyx-home .toolbar {
+    margin-top: 5px;
+  }
+  .nyx-home .control button {
+    width: 44px;
+  }
+  .nyx-home .choice select {
+    font-size: 14px;
+  }
+  .nyx-home .story h2 {
+    font-size: 21px;
+  }
+
+  .nyx-home .feature,
+  .nyx-home .proof {
+    padding-block: 50px;
+    gap: 27px;
+  }
+  .nyx-home .feature h2,
+  .nyx-home .proof h2,
+  .nyx-home .finish h2 {
+    font-size: clamp(34px, 9vw, 44px);
+    margin-bottom: 18px;
+  }
+  .nyx-home .feature .jump,
+  .nyx-home .jump {
+    font-size: 15px;
+    margin-top: 12px;
+  }
+  .nyx-home .window .window-bar {
+    font-size: 11px;
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+  .nyx-home .window-bar .grow {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .nyx-home .window .viewport {
+    aspect-ratio: 1.47;
+  }
+  .nyx-home .window .viewport img {
+    width: 178%;
+    left: -39%;
+    top: -16%;
+  }
+  .nyx-home .row {
+    grid-template-columns: minmax(128px, 1.3fr) minmax(0, 1fr) 46px 56px;
+    font-size: 13px;
+    gap: 7px;
+    min-height: 54px;
+  }
+  .nyx-home .row a small {
+    font-size: 12px;
+  }
+  .nyx-home .row .number,
+  .nyx-home .row .diff {
+    font-size: 12px;
+  }
+  .nyx-home .hrow {
+    padding-bottom: 10px;
+    gap: 8px;
+  }
+  .nyx-home .hrow h3 {
+    font-size: 16px;
+  }
+  .nyx-home .pair button {
+    padding: 0 9px;
+    font-size: 13px;
+    min-height: 44px;
+  }
+  .nyx-home .finish p {
+    font-size: 16px;
+  }
+  .nyx-home .finish {
+    padding-block: 46px;
+  }
+}
+@media (max-width: 380px) {
+  .nyx-home .wrap {
+    width: calc(100% - 32px);
+  }
+  .nyx-home .btn {
+    gap: 10px;
+    padding-inline: 13px;
+  }
+  .nyx-home .actions {
+    gap: 15px;
+  }
+  .nyx-home .hero .action-link {
+    font-size: 14px;
+  }
+  .nyx-home .choice select {
+    font-size: 13px;
+    padding-right: 17px;
+  }
+  .nyx-home .control button {
+    width: 40px;
+  }
+  .nyx-home .row {
+    grid-template-columns: minmax(115px, 1.3fr) minmax(0, 1fr) 46px 54px;
+    gap: 6px;
+  }
+  .nyx-home .row a {
+    font-size: 12px;
+  }
+  .nyx-home .hrow h3 {
+    font-size: 14px;
+  }
+  .nyx-home .pair button {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  .nyx-home .window .window-bar .grow {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nyx-home *,
+  .nyx-home *:before,
+  .nyx-home *:after {
+    transition: none !important;
+    animation: none !important;
+  }
+  .nyx-home .rule span {
+    display: none;
+  }
+}
+
+.nyx-home .feature {
+  grid-template-columns: 1.66fr 0.9fr;
+  gap: 6%;
+}
+.nyx-home .feature > div:first-child {
+  grid-column: 2;
+  grid-row: 1;
+}
+.nyx-home .window {
+  grid-column: 1;
+  grid-row: 1;
+}
+.nyx-home .feature h2 {
+  font-size: clamp(36px, 3vw, 49px);
+  margin: 0 0 25px;
+}
+.nyx-home .tour {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 21px;
+  border-block: 1px solid var(--line);
+  margin-bottom: 21px;
+}
+.nyx-home .tour button {
+  color: var(--soft);
+  font-size: 14px;
+  min-height: 50px;
+  border-radius: 0;
+  border-block: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.18s var(--move);
+}
+.nyx-home .tour button[aria-pressed="true"] {
+  color: var(--mint);
+  border-bottom-color: var(--mint);
+}
+.nyx-home .tour button:hover {
+  color: var(--mint);
+}
+.nyx-home .view-copy {
+  min-height: 6.6em;
+}
+.nyx-home .window .viewport img {
+  transition:
+    width 0.58s var(--move),
+    left 0.58s var(--move),
+    top 0.58s var(--move);
+}
+.nyx-home .window[data-view="1"] .viewport img {
+  width: 188%;
+  left: -40.5%;
+  top: -48%;
+}
+.nyx-home .window[data-view="2"] .viewport img {
+  width: 215%;
+  left: -46%;
+  top: -102%;
+}
+@media (min-width: 921px) and (max-width: 1250px) {
+  .nyx-home .tour {
+    gap: 0 13px;
+  }
+  .nyx-home .tour button {
+    font-size: 13px;
+    min-height: 40px;
+  }
+  .nyx-home .feature {
+    grid-template-columns: 1.4fr 1fr;
+    gap: 4%;
+  }
+  .nyx-home .view-copy {
+    min-height: 8.25em;
+  }
+}
+@media (max-width: 920px) {
+  .nyx-home .feature {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .nyx-home .feature > div:first-child,
+  .nyx-home .window {
+    grid-area: auto;
+  }
+  .nyx-home .feature h2 {
+    margin-bottom: 19px;
+  }
+  .nyx-home .view-copy {
+    min-height: 4.95em;
+  }
+  .nyx-home .feature .jump {
+    margin: 5px 0 0;
+  }
+  .nyx-home .tour {
+    margin-bottom: 16px;
+  }
+}
+@media (max-width: 680px) {
+  .nyx-home .art img {
+    mask-image: linear-gradient(0deg, transparent 9%, black 30%, black 94%, transparent 100%);
+  }
+  .nyx-home .hero-copy {
+    margin-top: clamp(-54px, -10vw, -30px);
+  }
+  .nyx-home .art {
+    margin-top: 4px;
+  }
+  .nyx-home .tour {
+    gap: 0 14px;
+  }
+  .nyx-home .tour button {
+    font-size: 13px;
+    min-height: 44px;
+  }
+  .nyx-home .view-copy {
+    min-height: 6.6em;
+  }
+  .nyx-home .window[data-view="1"] .viewport img {
+    width: 219%;
+    left: -48%;
+    top: -55%;
+  }
+  .nyx-home .window[data-view="2"] .viewport img {
+    width: 215%;
+    left: -46%;
+    top: -82%;
+  }
+  .nyx-home .feature h2 {
+    font-size: 35px;
+  }
+}
+@media (max-width: 380px) {
+  .nyx-home .view-copy {
+    min-height: 8.25em;
+  }
+  .nyx-home .tour {
+    gap: 0 11px;
+  }
+  .nyx-home .tour button {
+    font-size: 12px;
+  }
+  .nyx-home .hero-copy {
+    padding-bottom: 21px;
+  }
+}
+@media (min-width: 1101px) and (max-width: 1320px) {
+  .nyx-home .art {
+    width: 75vw;
+    right: -5.5vw;
+    bottom: 0;
+  }
+}
+@media (min-width: 1321px) and (max-width: 1579px) {
+  .nyx-home .art {
+    width: min(72vw, 1070px);
+    right: min(0px, calc(50% - 740px));
+  }
+}
+@media (min-width: 681px) and (max-width: 920px) {
+  .nyx-home .art {
+    right: -17vw;
+  }
+  .nyx-home .lead {
+    max-width: 43vw;
+  }
+}
+@media (min-width: 681px) and (max-width: 755px) {
+  .nyx-home .reel {
+    width: 46vw;
+  }
+  .nyx-home .choice select {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nyx-home .window .viewport img {
+    transition: none;
+  }
+}
+
+.nyx-home .story {
+  display: grid;
+  touch-action: pan-y pinch-zoom;
+  container-type: inline-size;
+}
+.nyx-home .story article {
+  grid-area: 1/1;
+  min-width: 0;
+}
+.nyx-home .story article[aria-hidden="true"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+.nyx-home .story h2 {
+  font: 560 clamp(20px, 1.62vw, 25px)/1.22 var(--sans);
+  letter-spacing: -0.027em;
+  margin: 0;
+  text-wrap: pretty;
+}
+.nyx-home .route {
+  list-style: none;
+  position: relative;
+  margin-top: 15px;
+  color: var(--soft);
+  font: 16px/1.36 var(--sans);
+}
+.nyx-home .route li {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  justify-content: space-between;
+  padding-left: 21px;
+}
+.nyx-home .route li:first-child {
+  padding-bottom: 11px;
+}
+.nyx-home .route li:before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 0.42em;
+  border: 1.5px solid var(--mint);
+  background: var(--canvas);
+  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+}
+.nyx-home .route li:first-child:after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  width: 1px;
+  background: var(--mint);
+  opacity: 0.64;
+  top: calc(0.42em + 9px);
+  height: calc(100% - 9px);
+  transform-origin: top;
+}
+.nyx-home .route li:last-child:before {
+  border-radius: 0;
+  transform: rotate(45deg);
+  border: none;
+  background: var(--red);
+  width: 8px;
+  height: 8px;
+  left: 1.5px;
+}
+.nyx-home .route code {
+  background: none;
+  padding: 0;
+  font: 12px/1.45 var(--mono);
+  color: var(--dim);
+  white-space: nowrap;
+}
+.nyx-home .why {
+  margin-top: 13px;
+  font-size: 16px;
+  line-height: 1.43;
+  color: var(--red);
+  text-wrap: pretty;
+  letter-spacing: -0.006em;
+}
+@container (max-width:445px) {
+  .nyx-home .route li {
+    display: grid;
+    gap: 2px;
+  }
+  .nyx-home .route {
+    font-size: 15px;
+    margin-top: 12px;
+  }
+  .nyx-home .route li:first-child {
+    padding-bottom: 9px;
+  }
+  .nyx-home .why {
+    font-size: 15px;
+    margin-top: 11px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nyx-home .story article:not([aria-hidden]) {
+    animation: print 0.38s var(--move) both;
+  }
+  .nyx-home .story article:not([aria-hidden]) li:first-child:after {
+    animation: follow 0.55s 0.14s var(--move) both;
+  }
+  .nyx-home .story article:not([aria-hidden]) li:last-child,
+  .nyx-home .story article:not([aria-hidden]) .why {
+    animation: print 0.45s 0.32s var(--move) both;
+  }
+  @keyframes print {
+    from {
+      transform: translateY(4px);
+      opacity: 0.5;
+    }
+  }
+  @keyframes follow {
+    from {
+      transform: scaleY(0);
+    }
+  }
+}

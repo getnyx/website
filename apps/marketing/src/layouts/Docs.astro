@@ -1,5 +1,6 @@
 ---
 import Page from "./Page.astro";
+import Search from "../pages/docs/_Search.astro";
 import type { Doc, Product } from "../lib/docs";
 import { groups, hrefOf, PRODUCT_TITLE } from "../lib/docs";
 import { NYCTOS } from "@getnyx/config";
@@ -20,121 +21,119 @@ const i = current ? docs.findIndex((d) => d.id === current.id) : -1;
 const prev = i > 0 ? docs[i - 1] : undefined;
 const next = i >= 0 && i < docs.length - 1 ? docs[i + 1] : undefined;
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const productName = PRODUCT_TITLE[product];
+// Synced descriptions can stop mid-word at the 200-character limit.
+const summaryOf = (page: Doc) => page.data.description.match(/^.+?[.!?](?=\s|$)/)?.[0];
 ---
 <Page title={title} description={description} path={path} current="Docs" product="Docs" jsonLd={jsonLd}>
-  <div class="nx-container grid gap-8 py-8 lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)_200px]">
-    <aside class="lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
-      <nav aria-label={`${PRODUCT_TITLE[product]} documentation`}>
-        <div class="mb-4 flex gap-1 rounded-md border border-line p-1 text-sm" role="list">
-          {(["nyx", "nyctos"] as const).map((p) => (
-            <a role="listitem" href={`/docs/${p}`} class:list={["flex-1 rounded px-2 py-1 text-center no-underline", p === product ? "bg-surface-2 text-fg" : "text-muted hover:text-fg"]} aria-current={p === product ? "true" : undefined}>{PRODUCT_TITLE[p]}</a>
-          ))}
-        </div>
-        <div id="docs-search" class="mb-4"></div>
-        <details class="lg:hidden mb-4">
-          <summary class="nx-btn nx-btn-secondary nx-btn-sm w-full">Browse pages</summary>
-          <div class="mt-3">{nav.map((g) => (
-            <div class="mb-5">
-              <ul class="space-y-0.5 text-sm">
-                {g.pages.map((d) => (
+  <div class="nx-container grid grid-cols-1 items-start gap-x-10 pt-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:pt-10">
+    <aside class="min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:px-1">
+      <nav aria-label="Documentation by product" class="mb-4 flex gap-6 border-b border-line text-sm">
+        {(["nyx", "nyctos"] as const).map((p) => (
+          <a href={`/docs/${p}`} aria-current={p === product ? "true" : undefined}
+            class:list={["nx-top-link pb-2", p === product && "is-current font-semibold"]}>
+            {PRODUCT_TITLE[p]}
+          </a>
+        ))}
+      </nav>
+      <Search />
+      <nav aria-label={`${productName} documentation`} class="mt-2 border-b border-line lg:mt-6 lg:border-0">
+        <details class="nx-more" open data-docs-menu="64rem">
+          <summary class="py-3 lg:hidden">Browse pages</summary>
+          {nav.map((group, index) => (
+            <div class="mb-6 text-sm">
+              <p id={`group-${index}`} class="mb-1.5 font-semibold">{group.section}</p>
+              <ul aria-labelledby={`group-${index}`} class="border-l border-line">
+                {group.pages.map((page) => (
                   <li>
-                    <a href={hrefOf(d)} aria-current={current?.id === d.id ? "page" : undefined}
-                      class:list={["block rounded px-2 py-1 no-underline", current?.id === d.id ? "bg-surface-2 text-fg" : "text-fg-2 hover:text-fg"]}>{d.data.title}</a>
+                    <a href={hrefOf(page)} aria-current={current?.id === page.id ? "page" : undefined}
+                      class:list={[
+                        "block -ml-px border-l-2 py-2 pl-3 hover:text-accent hover:underline underline-offset-4 lg:py-1",
+                        current?.id === page.id ? "border-accent font-semibold text-accent" : "border-transparent text-fg-2",
+                      ]}>{page.data.title}</a>
                   </li>
                 ))}
               </ul>
             </div>
-          ))}</div>
+          ))}
         </details>
-        <div class="hidden lg:block">
-          {nav.map((g) => (
-            <div class="mb-5">
-              <ul class="space-y-0.5 text-sm">
-                {g.pages.map((d) => (
-                  <li>
-                    <a href={hrefOf(d)} aria-current={current?.id === d.id ? "page" : undefined}
-                      class:list={["block rounded px-2 py-1 no-underline", current?.id === d.id ? "bg-surface-2 text-fg" : "text-fg-2 hover:text-fg"]}>{d.data.title}</a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
       </nav>
     </aside>
-    <div class="min-w-0">
-      {product === "nyctos" && (
-        <p class="mb-6 text-sm text-muted">Formerly {NYCTOS.formerName}; the binary is still <code>{NYCTOS.binary}</code>.</p>
-      )}
-      <article class="nx-prose" data-pagefind-body>
-        <slot />
-      </article>
-      {current && (
-        <footer class="mt-12 border-t border-line pt-6 text-sm">
-          <p class="text-muted"><a class="nx-link" href={current.data.source}>Edit on GitHub</a></p>
-          <nav aria-label="Previous and next page" class="mt-6 flex justify-between gap-4">
-            {prev ? <a class="nx-link" href={hrefOf(prev)} rel="prev">← {prev.data.title}</a> : <span></span>}
-            {next ? <a class="nx-link text-right" href={hrefOf(next)} rel="next">{next.data.title} →</a> : <span></span>}
+    <div class:list={[
+      "grid min-w-0 grid-cols-1 items-start gap-x-10",
+      toc.length > 1 && "xl:grid-cols-[minmax(0,1fr)_11rem]",
+    ]}>
+      {toc.length > 1 && (
+        <aside class="min-w-0 border-b border-line xl:sticky xl:top-20 xl:col-start-2 xl:row-start-1 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto xl:border-0 xl:px-1">
+          <nav aria-label="On this page" class="text-sm">
+            <details class="nx-more" open data-docs-menu="80rem">
+              <summary class="py-3 xl:hidden">On this page</summary>
+              <p class="mb-2 hidden font-semibold xl:block">On this page</p>
+              <ul class="pb-4 [overflow-wrap:anywhere]">
+                {toc.map((heading) => (
+                  <li class:list={[heading.depth === 3 && "pl-3"]}>
+                    <a class="block py-2 text-fg-2 hover:text-accent hover:underline underline-offset-4 xl:py-1"
+                      href={`#${heading.slug}`}>{heading.text}</a>
+                  </li>
+                ))}
+              </ul>
+            </details>
           </nav>
-        </footer>
+        </aside>
       )}
+      <div class:list={[
+        "min-w-0 pt-7 [overflow-wrap:anywhere]",
+        toc.length > 1 ? "xl:col-start-1 xl:row-start-1 xl:pt-0" : "lg:pt-0",
+      ]}>
+        <article data-pagefind-body data-pagefind-meta={`product:${productName}`}>
+          <h1 class="nx-h1 max-sm:text-[clamp(1.8rem,9.5vw,2.25rem)]" data-pagefind-meta="title">{current?.data.title ?? `${productName} documentation`}</h1>
+          {product === "nyctos" && (
+            <p class="mt-3 text-sm text-muted">Nyctos was formerly {NYCTOS.formerName}. The binary is still <code>{NYCTOS.binary}</code>.</p>
+          )}
+          {current ? (
+            <div class="nx-prose mt-6"><slot /></div>
+          ) : (
+            nav.map((group) => (
+              <section class="mt-10">
+                <h2 class="nx-h2 border-b border-line pb-3">{group.section}</h2>
+                <ul class="divide-y divide-line-soft">
+                  {group.pages.map((page) => {
+                    const summary = summaryOf(page);
+                    return (
+                      <li class="py-4">
+                        <a class="nx-link font-medium" href={hrefOf(page)}>{page.data.title}</a>
+                        {summary && <p class="mt-1 text-[0.9375rem] text-fg-2">{summary}</p>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))
+          )}
+        </article>
+        {current && (
+          <footer class="mt-12 border-t border-line pt-6 text-sm">
+            <nav aria-label="Previous and next page" class="flex justify-between gap-4">
+              {prev && <a class="nx-link" href={hrefOf(prev)} rel="prev">← {prev.data.title}</a>}
+              {next && <a class="nx-link ml-auto text-right" href={hrefOf(next)} rel="next">{next.data.title} →</a>}
+            </nav>
+            <p class="mt-6"><a class="nx-link" href={current.data.source}>Edit on GitHub</a></p>
+          </footer>
+        )}
+      </div>
     </div>
-    {toc.length > 2 && (
-      <aside class="hidden xl:block">
-        <nav aria-label="On this page" class="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-1 text-sm">
-          <ul class="space-y-1">
-            {toc.map((h) => <li class:list={[h.depth === 3 && "pl-3"]}><a class="text-fg-2 no-underline hover:text-fg" href={`#${h.slug}`}>{h.text}</a></li>)}
-          </ul>
-        </nav>
-      </aside>
-    )}
   </div>
   <script>
-    // Search loads only if the Pagefind index exists (it is built after `astro build`).
-    const host = document.getElementById("docs-search");
-    if (host) {
-      const input = document.createElement("input");
-      input.type = "search";
-      input.placeholder = "Search docs";
-      input.className = "nx-input";
-      input.setAttribute("aria-label", "Search documentation");
-      const results = document.createElement("ul");
-      results.className = "mt-2 space-y-2 text-sm";
-      results.setAttribute("aria-live", "polite");
-      host.append(input, results);
-      let pf: any;
-      input.addEventListener("input", async () => {
-        const q = input.value.trim();
-        results.replaceChildren();
-        if (!q) return;
-        try {
-          const url = "/pagefind/pagefind.js";
-          pf ??= await import(/* @vite-ignore */ url);
-          const r = await pf.debouncedSearch(q);
-          if (!r || input.value.trim() !== q) return;
-          for (const hit of r.results.slice(0, 8)) {
-            const d = await hit.data();
-            const li = document.createElement("li");
-            const a = document.createElement("a");
-            a.href = d.url.replace(/\.html$/, "");
-            a.className = "nx-link";
-            a.textContent = d.meta?.title ?? d.url;
-            li.append(a);
-            results.append(li);
-          }
-          if (r.results.length === 0) {
-            const li = document.createElement("li");
-            li.className = "text-muted";
-            li.textContent = "No matches";
-            results.append(li);
-          }
-        } catch {
-          const li = document.createElement("li");
-          li.className = "text-muted";
-          li.textContent = "Search is unavailable in this build.";
-          results.replaceChildren(li);
-        }
-      });
+    for (const input of document.querySelectorAll(".task-list-item > input[type=checkbox]")) {
+      const text = input.parentElement?.textContent?.trim();
+      if (text) input.setAttribute("aria-label", text);
+    }
+    // Keep one set of links for each menu across viewport sizes.
+    for (const menu of document.querySelectorAll<HTMLDetailsElement>("details[data-docs-menu]")) {
+      const desktop = matchMedia(`(min-width: ${menu.dataset.docsMenu})`);
+      const sync = () => { menu.open = desktop.matches; };
+      sync();
+      desktop.addEventListener("change", sync);
     }
   </script>
   <script>

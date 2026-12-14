@@ -25,12 +25,19 @@ export default defineConfig({
   use: { trace: "retain-on-failure" },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: /a11y/ },
+    { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],
-  webServer: Object.values(sites).map((s) => ({
-    command: `pnpm --dir ${s.dir} exec wrangler dev --port ${s.port} --inspector-port ${s.port + 1000} --ip 127.0.0.1`,
-    url: `http://localhost:${s.port}/`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-  })),
+  webServer: [
+    {
+      command: "node e2e/snapshot-fixture.mjs",
+      url: "http://127.0.0.1:8784/",
+    },
+    ...Object.values(sites).map((s) => ({
+      command: `pnpm --dir ${s.dir} exec wrangler dev --port ${s.port} --inspector-port ${s.port + 1000} --ip 127.0.0.1`
+        + (s === sites.demo ? " --var API_URL:http://127.0.0.1:8784" : ""),
+      url: `http://localhost:${s.port}/`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    })),
+  ],
 });

@@ -4,12 +4,15 @@ import { getCollection, render } from "astro:content";
 import { fmtDate } from "@getnyx/ui/react";
 import { siteUrl } from "@getnyx/config";
 export async function getStaticPaths() {
-  const posts = (await getCollection("blog")).sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+  const posts = (await getCollection("blog")).sort((a, b) =>
+    b.data.date.getTime() - a.data.date.getTime() || b.id.localeCompare(a.id, "en", { numeric: true })
+  );
   return posts.map((post, i) => ({ params: { slug: post.id }, props: { post, newer: posts[i - 1], older: posts[i + 1] } }));
 }
 const { post, newer, older } = Astro.props;
 const { Content } = await render(post);
 const iso = post.data.date.toISOString();
+const version = /^nyx-(\d+-\d+-\d+)$/.exec(post.id)?.[1]?.replaceAll("-", ".");
 // Several post teasers are one short line; search snippets need a bit more.
 const metaDescription = post.data.description.length < 50 ? `${post.data.description} What changed, from the GetNyx blog.` : post.data.description;
 const base = siteUrl("marketing", import.meta.env);
@@ -31,13 +34,42 @@ const jsonLd = {
 };
 ---
 <Page title={`${post.data.title} | GetNyx blog`} description={metaDescription} path={`/blog/${post.id}`} type="article" published={iso} image={post.data.image} current="Blog" jsonLd={jsonLd}>
-  <article class="nx-container max-w-3xl py-14">
-    <p class="text-sm text-muted"><a class="nx-link" href="/blog">Blog</a> · <time datetime={iso.slice(0, 10)}>{fmtDate(iso)}</time></p>
-    <h1 class="nx-h1 mt-3">{post.data.title}</h1>
-    <div class="nx-prose mt-10"><Content /></div>
-    <nav aria-label="More posts" class="mt-14 flex justify-between gap-4 border-t border-line pt-6 text-sm">
-      {older ? <a class="nx-link" href={`/blog/${older.id}`} rel="prev">← {older.data.title}</a> : <span></span>}
-      {newer ? <a class="nx-link text-right" href={`/blog/${newer.id}`} rel="next">{newer.data.title} →</a> : <span></span>}
+  <article class="nx-container max-w-3xl py-10 md:py-16">
+    <header class="border-b border-line pb-7">
+      <a class="nx-link text-sm" href="/blog"><span aria-hidden="true">←</span> All posts</a>
+      <h1 class="nx-h1 mt-6">{post.data.title}</h1>
+      <p class="mt-5 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-muted">
+        <span class="font-medium text-fg">{jsonLd.author.name}</span>
+        <time datetime={iso.slice(0, 10)}>{fmtDate(iso)}</time>
+        {version && !post.data.title.includes(version) && <span class="font-mono text-accent">Nyx {version}</span>}
+        {post.data.product === "nyctos" && <span class="font-mono text-accent">Nyctos</span>}
+      </p>
+    </header>
+    <div class="nx-prose mt-8"><Content /></div>
+    <nav aria-label="More posts" class="mt-14 grid gap-6 border-t border-line pt-6 md:grid-cols-2 md:gap-12">
+      {older && (
+        <a href={`/blog/${older.id}`} rel="prev">
+          <span class="mb-1 block text-sm text-muted"><span aria-hidden="true">←</span> Older post</span>
+          <span class="nx-link">{older.data.title}</span>
+        </a>
+      )}
+      {newer && (
+        <a class="md:col-start-2 md:text-right" href={`/blog/${newer.id}`} rel="next">
+          <span class="mb-1 block text-sm text-muted">Newer post <span aria-hidden="true">→</span></span>
+          <span class="nx-link">{newer.data.title}</span>
+        </a>
+      )}
     </nav>
   </article>
 </Page>
+
+<style>
+  .nx-prose { overflow-wrap: anywhere; }
+  .nx-prose > :global(h2:first-child) { margin-top: 0; padding-top: 0; }
+  .nx-prose > :global(p:first-child) { font-size: 1.125rem; color: var(--nx-text); }
+  .nx-prose :global(.article-media) { margin-block: 2rem; }
+  .nx-prose :global(.article-media video) { width: 100%; height: auto; }
+  @media (min-width: 60rem) {
+    .nx-prose :global(.article-media) { margin-inline: -5rem; }
+  }
+</style>

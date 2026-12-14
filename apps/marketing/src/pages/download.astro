@@ -2,6 +2,7 @@
 import Page from "../layouts/Page.astro";
 import CodeSnippet from "../components/CodeSnippet.astro";
 import { NYX, NYCTOS, GITHUB } from "@getnyx/config";
+import { fmtDate } from "@getnyx/ui/react";
 const tag = `v${NYX.version}`;
 const assets = [
   ["Linux x86_64", "x86_64-unknown-linux-gnu"],
@@ -9,37 +10,112 @@ const assets = [
   ["macOS Apple Silicon", "aarch64-apple-darwin"],
   ["macOS Intel", "x86_64-apple-darwin"],
   ["Windows x86_64", "x86_64-pc-windows-msvc"],
-];
+] as const;
 const dl = (t: string) => `${GITHUB.nyx}/releases/download/${tag}/nyx-${t}.zip`;
 ---
-<Page title={`Download Nyx ${NYX.version}: Cargo, release binaries and GitHub Action`} description={`Install Nyx ${NYX.version} with cargo or cargo-binstall, download a signed release binary for Linux, macOS or Windows, or add the GitHub Action.`} path="/download">
-  <div class="nx-container max-w-4xl py-14">
-    <h1 class="nx-h1">Download Nyx {NYX.version}</h1>
-    <p class="mt-3 text-sm text-muted">{NYX.released} · <a class="nx-link" href={`${GITHUB.nyx}/releases/tag/${tag}`}>Release notes</a></p>
+<Page title={`Download Nyx ${NYX.version}: Cargo, release binaries and GitHub Action`} description={`Install Nyx ${NYX.version} with cargo or cargo-binstall, download a signed release binary for Linux, macOS or Windows, or add the GitHub Action.`} path="/download" current="Install">
+  <div class="nx-container py-10 md:py-16">
+    <header class="flex flex-wrap items-center justify-between gap-5">
+      <div>
+        <h1 class="nx-h1">Download Nyx {NYX.version}</h1>
+        <p class="mt-3 flex flex-wrap items-baseline gap-x-4 text-sm text-muted">
+          <time datetime={NYX.released}>{fmtDate(NYX.released)}</time>
+          <a class="nx-link" href={`${GITHUB.nyx}/releases/tag/${tag}`}>Release notes</a>
+        </p>
+      </div>
+      <a class="nx-btn nx-btn-primary" href="/docs/nyx/quickstart">Quick start <span aria-hidden="true">→</span></a>
+    </header>
 
-    <h2 class="nx-h2 mt-10">With Cargo</h2>
-    <div class="mt-4 grid gap-4 md:grid-cols-2">
-      <CodeSnippet title="Prebuilt binary (cargo-binstall)" code={`cargo binstall ${NYX.crate}`} />
-      <CodeSnippet title="Build from source" code={`cargo install --locked ${NYX.crate}`} />
-    </div>
+    <nav aria-label="Installation options" class="mt-8 flex flex-wrap gap-x-6 gap-y-2 pb-4 text-sm">
+      <a class="nx-link" href="#binaries">Release binaries</a>
+      <a class="nx-link" href="#cargo">Cargo</a>
+      <a class="nx-link" href="#github-actions">GitHub Actions</a>
+      <a class="nx-link" href="#nyctos">Nyctos</a>
+    </nav>
 
-    <h2 class="nx-h2 mt-10">Release binaries</h2>
-    <div class="nx-table-wrap mt-4">
-      <table class="nx-table">
-        <caption class="sr-only">Release archives for {tag}</caption>
-        <thead><tr><th scope="col">Platform</th><th scope="col">Archive</th></tr></thead>
-        <tbody>{assets.map(([p, t]) => <tr><th scope="row">{p}</th><td><a class="nx-link" href={dl(t!)}><code>nyx-{t}.zip</code></a></td></tr>)}</tbody>
-      </table>
-    </div>
-    <p class="mt-6 text-sm text-muted">Verify a download:</p>
-    <div class="mt-3"><CodeSnippet code={`gh attestation verify nyx-x86_64-unknown-linux-gnu.zip --repo getnyx/nyx`} /></div>
+    <section id="binaries">
+      <div>
+        <h2 class="nx-h2">Release binaries</h2>
+        <p class="hint">For 64-bit Intel or AMD processors on Linux and Windows, choose x86_64.</p>
+        <p class="hint">On a Mac, check “About This Mac.” Choose Apple Silicon for an M-series chip.</p>
+      </div>
+      <div>
+        <ul class="divide-y divide-line" aria-label={`Release archives for ${tag}`}>
+          {assets.map(([platform, target]) => (
+            <li>
+              <a class="archive" href={dl(target)}>
+                <span class="platform"><span class="sr-only">Download </span>{platform}</span>
+                <code>nyx-{target}.zip</code>
+                <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+                </svg>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <div class="mt-6">
+          <CodeSnippet title="Verify a download · Linux x86_64 example" code={`gh attestation verify nyx-x86_64-unknown-linux-gnu.zip --repo getnyx/nyx`} />
+        </div>
+      </div>
+    </section>
 
-    <h2 id="github-actions" class="nx-h2 mt-10">GitHub Actions</h2>
-    <div class="mt-4"><CodeSnippet title=".github/workflows/nyx.yml" code={`permissions:\n  contents: read\n  security-events: write\njobs:\n  nyx:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: ${NYX.actionRef}\n        id: nyx\n        with:\n          format: sarif\n          args: --no-verify\n      - uses: github/codeql-action/upload-sarif@v3\n        with:\n          sarif_file: \${{ steps.nyx.outputs.sarif-file }}`} /></div>
+    <section id="cargo">
+      <h2 class="nx-h2">Install with Cargo</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <CodeSnippet title="Prebuilt binary (cargo-binstall)" code={`cargo binstall ${NYX.crate}`} />
+        <CodeSnippet title="Build from source" code={`cargo install --locked ${NYX.crate}`} />
+      </div>
+    </section>
 
+    <section id="github-actions">
+      <h2 class="nx-h2">GitHub Actions</h2>
+      <CodeSnippet title=".github/workflows/nyx.yml" code={`permissions:\n  contents: read\n  security-events: write\njobs:\n  nyx:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - uses: ${NYX.actionRef}\n        id: nyx\n        with:\n          format: sarif\n          args: --no-verify\n      - uses: github/codeql-action/upload-sarif@v3\n        with:\n          sarif_file: \${{ steps.nyx.outputs.sarif-file }}`} />
+    </section>
 
-    <h2 class="nx-h2 mt-10">Nyctos</h2>
-    <div class="mt-4"><CodeSnippet code={NYCTOS.install} /></div>
-    <p class="mt-3 text-sm"><a class="nx-link" href="/docs/nyctos/install">Install guide</a></p>
+    <section id="nyctos">
+      <div>
+        <h2 class="nx-h2">Nyctos</h2>
+        <p class="mt-3 text-sm"><a class="nx-link" href="/docs/nyctos/install">Install guide</a></p>
+      </div>
+      <CodeSnippet code={NYCTOS.install} />
+    </section>
   </div>
 </Page>
+
+<style>
+  section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    padding-block: clamp(2rem, 4vw, 3rem);
+    border-top: 1px solid var(--nx-line);
+  }
+  .hint { margin-top: 0.875rem; color: var(--nx-text-2); font-size: 0.9375rem; }
+  .archive {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.125rem 0.875rem;
+    padding-block: 0.875rem;
+    color: var(--nx-accent);
+  }
+  .platform { font-weight: 600; }
+  .archive code {
+    padding: 0;
+    background: none;
+    color: var(--nx-muted);
+    overflow-wrap: anywhere;
+    font-size: 0.8125rem;
+  }
+  .archive svg { grid-area: 1 / 2 / 3 / 3; margin-right: 0.25rem; }
+  .archive:is(:hover, :focus-visible) .platform { text-decoration: underline; text-underline-offset: 4px; }
+  .archive:is(:hover, :focus-visible) code { color: var(--nx-text); }
+  @media (min-width: 40rem) {
+    .archive { grid-template-columns: 1fr auto auto; }
+    .archive svg { grid-area: auto; }
+  }
+  @media (min-width: 60rem) {
+    section { grid-template-columns: 28% minmax(0, 1fr); gap: 6%; }
+    ul { margin-top: -0.75rem; }
+  }
+</style>

@@ -1,3 +1,152 @@
 @import "tailwindcss";
 @import "@getnyx/ui/styles/theme.css";
 @source "../../../../packages/ui/src";
+
+@layer components {
+  .nx-results-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.875rem;
+  }
+  .nx-results-controls select {
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    font-size: 0.875rem;
+  }
+  .nx-results-metrics {
+    display: none;
+  }
+  @media (width < 24rem) {
+    .nx-results-controls {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (width >= 48rem) {
+    .nx-results-controls {
+      grid-template-columns: 1fr 13rem;
+      gap: 1.25rem;
+    }
+    .nx-results-controls select { min-height: 2.5rem; }
+    .nx-results-metrics {
+      display: flex;
+      gap: clamp(0.875rem, 2.2vw, 2rem);
+      font-size: 0.875rem;
+      font-weight: 550;
+      color: var(--nx-muted);
+    }
+    .nx-results-metrics button {
+      cursor: pointer;
+      min-width: 1.75rem;
+      padding-block: 0.625rem;
+      border-bottom: 2px solid transparent;
+    }
+    .nx-results-metrics button:hover { color: var(--nx-text); }
+    .nx-results-metrics [aria-pressed="true"] {
+      color: var(--nx-accent);
+      border-color: currentColor;
+    }
+  }
+
+  .nx-results { table-layout: fixed; }
+  .nx-results th,
+  .nx-results td {
+    vertical-align: middle;
+    line-height: 1.35;
+    padding: 0.65rem 0.25rem;
+  }
+  .nx-results tr > :first-child {
+    position: static;
+    box-shadow: none;
+  }
+  .nx-results tbody th[scope="row"],
+  .nx-results thead th {
+    min-width: 0;
+    max-width: none;
+    overflow-wrap: anywhere;
+  }
+  .nx-results th[scope="row"],
+  .nx-results thead tr:first-child th:first-child {
+    width: 10.5rem;
+    padding-inline: 1rem;
+    text-align: left;
+  }
+  .nx-results th[scope="row"] span + span { margin-top: 0.1rem; }
+  .nx-results:not([data-single]) thead th,
+  .nx-results:not([data-single]) .num {
+    text-align: center;
+  }
+  .nx-results .nx-matrix-group th {
+    padding-block: 0.625rem;
+    border-bottom: 1px solid var(--nx-line);
+    vertical-align: middle;
+    color: var(--nx-text-2);
+  }
+  .nx-results .nx-matrix-group th[scope="colgroup"] {
+    border-left: 1px solid var(--nx-line);
+  }
+  @media (64rem <= width < 70rem) {
+    .nx-results thead tr + tr th {
+      font-size: 0.75rem;
+      padding-inline: 0.125rem;
+    }
+  }
+  .nx-results thead th a {
+    color: var(--nx-accent);
+    text-underline-offset: 0.2em;
+  }
+  .nx-results tbody tr[data-nyx] > * { background: transparent; }
+  .nx-results tbody tr[data-nyx] th span:first-child { color: var(--nx-accent); }
+  .nx-results tbody tr td.nx-best {
+    color: var(--nx-low);
+    font-weight: 700;
+    background: var(--nx-low-soft);
+  }
+  .nx-results[data-single] thead tr:first-child th:first-child { width: min(42%, 15rem); }
+  .nx-results[data-single] .num { padding-right: 1rem; }
+  .nx-results:is([data-metric="time"], [data-metric="memory"]) { --value-width: 5rem; }
+  .nx-matrix-value {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--value-width, 3rem);
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .nx-matrix-value > :last-child { grid-column: 2; }
+  .nx-matrix-value .nx-bar-track {
+    --nx-chart-focus: var(--nx-low);
+    height: 0.375rem;
+  }
+  .nx-results-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 1.25rem;
+    align-items: baseline;
+  }
+  .nx-results-key .nx-best { color: var(--nx-low); }
+  .nx-results-key a { margin-right: auto; }
+
+  /* The server-rendered comparison stays readable without JavaScript. */
+  @media (width < 64rem) {
+    .nx-results:not([data-single]) {
+      display: block;
+      & thead { display: none; }
+      & caption, & tbody, & tr { display: block; }
+      & tbody th[scope="row"] {
+        display: block;
+        width: 100%;
+        background: var(--nx-bg-2);
+      }
+      & tbody td {
+        display: flex;
+        justify-content: space-between;
+        padding-inline: 1rem;
+        border-left: 0;
+      }
+      & td::before { content: attr(data-label); }
+    }
+  }
+  @media (scripting: none) {
+    .nx-results-controls { display: none; }
+  }
+}

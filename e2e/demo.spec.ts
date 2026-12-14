@@ -4,6 +4,10 @@ import { url } from "../playwright.config";
 // The demo's own pages. Opening a scan needs the API and a running nyx serve
 // (or a container), which the static e2e run does not start.
 test.describe("demo.getnyx.io", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route("https://api.getnyx.io/**", (route) => route.abort());
+  });
+
   test("landing page asks for a repository", async ({ page }) => {
     await page.goto(url("demo"));
     await expect(page.locator("h1")).toHaveCount(1);

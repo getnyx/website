@@ -1,0 +1,67 @@
+<search id="docs-search" hidden>
+  <div class="relative">
+    <svg class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+      width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="10" cy="10" r="7" />
+      <path d="m15 15 6 6" />
+    </svg>
+    <input type="search" class="nx-input min-h-11 border-line-strong pl-10 text-base"
+      placeholder="Search docs" aria-label="Search documentation" aria-controls="docs-results" />
+  </div>
+  <p role="status" class="text-sm text-muted empty:hidden mt-2"></p>
+  <ul id="docs-results" class="divide-y divide-line empty:hidden mt-1 text-sm"></ul>
+</search>
+
+<script>
+  type Hit = {
+    data(): Promise<{ url: string; meta: { title?: string; product?: string } }>;
+  };
+
+  const host = document.querySelector<HTMLElement>("#docs-search")!;
+  const input = host.querySelector("input")!;
+  const status = host.querySelector("p")!;
+  const results = host.querySelector("ul")!;
+  host.hidden = false;
+
+  // Pagefind writes the index after Astro builds the site. Fetch it on first use.
+  let request = 0;
+  input.addEventListener("input", async () => {
+    const id = ++request;
+    const query = input.value.trim();
+    results.replaceChildren();
+    status.textContent = "";
+    if (!query) return;
+
+    try {
+      const url = "/pagefind/pagefind.js";
+      const pagefind = await import(/* @vite-ignore */ url);
+      if (id !== request) return;
+      const response = await pagefind.debouncedSearch(query);
+      if (!response || id !== request) return;
+      const hits: Hit[] = response.results.slice(0, 8);
+      const pages = await Promise.all(hits.map((hit) => hit.data()));
+      if (id !== request) return;
+      status.textContent = !pages.length ? "No matches" :
+        pages.length < response.results.length ? `Showing ${pages.length} of ${response.results.length} results` :
+        pages.length === 1 ? "1 result" : `${pages.length} results`;
+      for (const page of pages) {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.className = "flex items-baseline justify-between gap-3 py-2 text-accent hover:underline";
+        link.href = page.url.replace(/\.html$/, "");
+        link.textContent = page.meta.title ?? page.url;
+        if (page.meta.product) {
+          const product = document.createElement("span");
+          product.className = "text-xs text-muted";
+          product.textContent = page.meta.product;
+          link.append(product);
+        }
+        item.append(link);
+        results.append(item);
+      }
+    } catch {
+      if (id === request) status.textContent = "Search is unavailable in this build.";
+    }
+  });
+</script>

@@ -1,0 +1,74 @@
+---
+import { fmtFactor, shortTitle, standing } from "@getnyx/benchmark-client";
+import { NYX, siteUrl } from "@getnyx/config";
+import { benchmarkIndex } from "../lib/data";
+const bench = siteUrl("benchmark", import.meta.env);
+const stats = standing(benchmarkIndex);
+const nightly = stats.datasets.every(d => d.nyx.nyx === "nightly");
+const hasNightly = stats.datasets.some(d => d.nyx.nyx === "nightly");
+const name = nightly ? 'Nyx nightly' : 'Nyx';
+const run = benchmarkIndex.runs.find(r =>
+  stats.datasets.some(d => d.dataset.id === r.dataset.id && d.nyx.nyx === r.channel)
+);
+const date = run && new Date(run.created_at).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
+const method = stats.datasets.filter(d => d.metric === "recall").map(d => shortTitle(d.dataset));
+const format = (v?:number | null) => v == null ? "—" : v.toFixed(4);
+const comparisons = hasNightly ? [false,true] : [false];
+---
+{stats.datasets.length > 0 && (
+<section class="wrap proof" id="benchmarks" aria-labelledby="bench-title">
+  <div>
+    <h2 id="bench-title">{name} led on {stats.first}&nbsp;of&nbsp;{stats.datasets.length} benchmarks.</h2>
+    <p class="copy">
+      {stats.speedup !== null && stats.speedup !== 1 &&
+        <>In matched runs, {name} scanned <strong class={stats.speedup < 1 ? "text-high" : "text-low"}>{fmtFactor(stats.speedup)} {stats.speedup < 1 ? "slower" : "faster"}</strong> than the median of the other scanners.</>}
+      {stats.datasets.filter(d=>d.rank > 1 && d.best).map(d => <> {d.best?.name} led on {shortTitle(d.dataset)}.</>)}
+    </p>
+    <p class="meta">Results through {date}</p>
+    <a class="jump" href={bench}>See all benchmark results</a>
+  </div>
+  <div class="scores">
+    <div class="hrow">
+      <h3 id="score-title">{name} vs.</h3>
+      <div class="pair" role="group" aria-label={"Compare " + name + " with"}>
+        <button aria-pressed="true">Best other tool</button>
+        {hasNightly && <button aria-pressed="false">Nyx {NYX.version}</button>}
+      </div>
+    </div>
+    <div id="score-data" aria-live="polite" aria-labelledby="score-title" role="group">
+      {comparisons.map(stable => (
+        <div data-comparison hidden={stable}>
+          <div class="row legend"><span>Dataset</span><span></span><span>{nightly ? "Nightly" : "Nyx"}</span><span>Diff.</span></div>
+          {stats.datasets.map(d => {
+            const isRelease = d.nyx.nyx === "stable";
+            const peer = stable ? (isRelease ? null : d.entries.find(e => e.nyx === "stable")) : d.best;
+            const label = stable ? NYX.version : peer?.name;
+            const n = d.nyx.value;
+            const ref = peer?.value;
+            const partial = !peer?.full || !d.nyx.full;
+            const delta = ref == null || n == null || partial ? null : Math.round(n*10000)-Math.round(ref*10000);
+            return (
+              <div class="row">
+                <a href={bench+"/datasets/"+d.dataset.id}>
+                  {shortTitle(d.dataset)}
+                  <small>{isRelease && hasNightly ? "Release" : hasNightly && !nightly ? "Nightly" : ""}{hasNightly && !nightly && " · "}{isRelease && stable ? "No nightly score" : <>{label || "No comparison"} · {format(ref)}</>}</small>
+                  {peer && partial && <small>{peer.cases !== peer.total ? peer.cases + " of " + peer.total + " cases" : "Different case set"}</small>}
+                </a>
+                <span class="meter" aria-hidden="true">
+                  {n != null && <b style={{width:(n*100)+"%"}}></b>}
+                  {ref != null && <i style={{left:(ref*100)+"%"}}></i>}
+                </span>
+                <span class="number">{format(n)}</span>
+                <span class:list={["diff", delta != null && delta !== 0 && (delta>0 ? "up" : "down")]}>
+                  {delta == null ? "—" : (delta===0 ? "" : delta>0 ? "+" : "−")+format(Math.abs(delta)/10000)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+    <p class="notes">F1 scores{method.length > 0 && <>, except recall for {method.join(", ")}</>}. <a href={bench+"/methodology"}>Methodology</a></p>
+  </div>
+</section>
+)}

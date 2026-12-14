@@ -28,7 +28,7 @@ export function CompareRows({ groups, title }: { groups: CompareGroup[]; title: 
     <ul className="nx-chart grid gap-x-12 gap-y-6 md:grid-cols-2" aria-label={title}>
       {groups.map((g) => (
         <li key={g.key} aria-label={`${g.text}. ${g.lines.map((l) => `${l.name} ${l.display}`).join("; ")}`}>
-          <div className="mb-2 flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-fg" aria-hidden="true">
+          <div className="mb-2 flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-fg">
             {g.label}
             {g.aside && <span className="text-xs font-normal text-muted">{g.aside}</span>}
           </div>
@@ -59,7 +59,7 @@ export function RankedBars({ rows, max = 1, title, format = fmtDefault }: { rows
         const shown = r.value === null ? "n/a" : (r.display ?? format(r.value));
         return (
           <li key={r.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[minmax(8rem,13rem)_minmax(0,1fr)_4.5rem]" aria-label={`${r.text}: ${shown}`}>
-            <div className="min-w-0 text-sm leading-tight" aria-hidden="true">
+            <div className="min-w-0 text-sm leading-tight">
               {r.label}
               {r.sub && <div className="text-xs text-muted">{r.sub}</div>}
             </div>
@@ -131,7 +131,7 @@ export function LineChart({
   const yPct = (v: number) => (1 - Math.min(v, yMax) / yMax) * 100;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * yMax);
   const color = (si: number) => `var(--nx-series-${(si % 4) + 1})`;
-  const every = Math.max(1, Math.ceil(xs.length / 5));
+  const every = Math.max(1, Math.ceil((xs.length - 1) / 3));
   const id = slug(title);
   return (
     <figure className="nx-chart w-full" aria-label={`${title} (${yLabel}). Values are listed in the table below the chart.`}>
@@ -143,7 +143,7 @@ export function LineChart({
             </span>
           ))}
         </div>
-        <div className="relative h-56" aria-hidden="true">
+        <div className="relative h-56">
           {ticks.map((t) => (
             <span key={t} className="absolute left-0 right-0 border-t border-line-soft" style={{ top: `${yPct(t)}%` }} />
           ))}
@@ -161,7 +161,10 @@ export function LineChart({
                   key={`${s.name}-${p.x}`}
                   className="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2"
                   style={{ left: `${xPct(xs.indexOf(p.x))}%`, top: `${yPct(p.y)}%` }}
+                  data-edge={xs.length === 1 ? undefined : p.x === xs[0] ? "left" : p.x === xs[xs.length - 1] ? "right" : undefined}
                   data-tip={`${s.name}, ${p.x}: ${format(p.y)}`}
+                  role="img"
+                  aria-label={`${s.name}, ${p.x}: ${format(p.y)}`}
                   tabIndex={0}
                 >
                   <i className="absolute inset-1 rounded-full" style={{ background: color(si), boxShadow: "0 0 0 2px var(--nx-surface)" }} />
@@ -173,13 +176,14 @@ export function LineChart({
         <div />
         <div className="relative h-5 text-xs text-muted" aria-hidden="true">
           {xs.map((x, i) =>
-            i % every === 0 || i === xs.length - 1 ? (
+            (i % every === 0 && xs.length - 1 - i >= every) || i === xs.length - 1 ? (
               <span
                 key={x}
-                className="absolute top-1 whitespace-nowrap"
+                className={`absolute top-1 whitespace-nowrap ${i !== 0 && i !== xs.length - 1 ? "hidden md:inline" : ""}`}
                 style={{ left: `${xPct(i)}%`, transform: xs.length <= 1 ? "translateX(-50%)" : i === 0 ? "none" : i === xs.length - 1 ? "translateX(-100%)" : "translateX(-50%)" }}
               >
-                {x}
+                <span className="md:hidden">{x.split(" (")[0]}</span>
+                <span className="hidden md:inline">{x}</span>
               </span>
             ) : null,
           )}

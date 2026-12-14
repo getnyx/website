@@ -1,30 +1,95 @@
 ---
-import { siteUrl, GITHUB, CONTACT } from "@getnyx/config";
+import { CONTACT, GITHUB, siteUrl } from "@getnyx/config";
+import logoSvg from "../assets/logo.svg?raw";
+
 interface Props { env?: Record<string, string | undefined> }
 const { env = import.meta.env } = Astro.props;
-const m = siteUrl("marketing", env);
+const home = siteUrl("marketing", env);
 const links = [
-  { label: "Docs", href: `${m}/docs` },
-  { label: "Install", href: `${m}/download` },
-  { label: "Benchmarks", href: siteUrl("benchmark", env) },
-  { label: "Demo", href: siteUrl("demo", env) },
-  { label: "Blog", href: `${m}/blog` },
-  { label: "Security", href: `${m}/security` },
-  { label: "Privacy", href: `${m}/privacy` },
-  { label: "Terms", href: `${m}/terms` },
-  { label: "GitHub", href: GITHUB.org },
+  { label: "Docs", href: `${home}/docs` },
+  { label: "Nyctos", href: `${home}/nyctos` },
+  { label: "GitHub", href: GITHUB.nyx },
+  { label: "Security", href: `${home}/security` },
+  { label: "Privacy", href: `${home}/privacy` },
+  { label: "Terms", href: `${home}/terms` },
+  { label: "Contact", href: `mailto:${CONTACT.email}` },
 ];
 ---
-<footer class="mt-16 border-t border-line bg-bg-2">
-  <div class="nx-container flex flex-col gap-4 py-6 text-sm text-muted md:flex-row md:items-center md:justify-between md:gap-8">
-    <div class="flex flex-col gap-1">
-      <p><a class="nx-link" href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a></p>
-      <p>© 2026 Eli Peter</p>
-    </div>
+<footer data-site-footer>
+  <div class="footer-inner">
+    <a class="footer-brand" href={home + "/"} aria-label="Nyx home">
+      <span class="nx-logo" set:html={logoSvg} />
+      Nyx
+    </a>
     <nav aria-label="Footer">
-      <ul class="flex flex-wrap gap-x-4 gap-y-1 md:justify-end">
-        {links.map((l) => <li><a class="no-underline hover:text-fg" href={l.href}>{l.label}</a></li>)}
-      </ul>
+      {links.map(({ label, href }) => <a href={href}>{label}</a>)}
     </nav>
+    <small>© {new Date().getUTCFullYear()} Eli Peter</small>
   </div>
 </footer>
+
+<style>
+  footer {
+    border-top: 1px solid var(--nx-line);
+    background: var(--nx-bg);
+    color: var(--nx-text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  }
+  .footer-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    width: min(1220px, 86%);
+    margin-inline: auto;
+    padding-block: 34px 40px;
+  }
+  .footer-brand {
+    display: inline-flex;
+    align-items: center;
+    min-height: 42px;
+    gap: 14px;
+    padding-left: 4px;
+    font-size: 24px;
+    line-height: 1;
+    font-weight: 620;
+    letter-spacing: -0.065em;
+  }
+  .footer-brand .nx-logo { width: 21px; height: 35px; }
+  nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+    color: var(--nx-text-2);
+  }
+  nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+  }
+  a { text-decoration: none; }
+  a:hover { color: var(--nx-accent); }
+  nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  small { color: var(--nx-muted); font-size: 13px; white-space: nowrap; }
+
+  @media (max-width: 1100px) {
+    .footer-inner { width: 90%; }
+    nav { column-gap: 18px; }
+  }
+  @media (max-width: 920px) {
+    .footer-inner { flex-wrap: wrap; gap: 16px; }
+    small { width: 100%; }
+  }
+  @media (max-width: 680px) {
+    .footer-inner {
+      width: calc(100% - 40px);
+      flex-direction: column;
+      align-items: flex-start;
+      padding-block: 28px;
+      gap: 12px;
+    }
+    .footer-brand { padding-left: 0; gap: 10px; }
+    nav { row-gap: 0; }
+  }
+</style>

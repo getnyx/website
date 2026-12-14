@@ -1,7 +1,6 @@
 /**
- * Every scanner against every dataset in one table: rows are scanners, columns
- * are datasets, and a switch above picks the number shown. Server-rendered on
- * F1, so the table is in the HTML; the choice is mirrored in the URL.
+ * The complete F1 table is server-rendered. On narrow screens the default
+ * view shows one dataset. Explicit choices of dataset and metric are linkable.
  *
  * Each column is the newest stable run, with Nyx's newest nightly build as its
  * own row. A scanner that reads only some of a dataset's languages is scored on
@@ -17,7 +16,7 @@ import {
   type Board,
   type BoardRow,
 } from "@getnyx/benchmark-client";
-import { fmtBytes, fmtSeconds } from "@getnyx/ui/react";
+import { fmtBytes, fmtInt, fmtSeconds } from "@getnyx/ui/react";
 
 type ViewKey = "f1" | "precision" | "recall" | "fpr" | "time" | "memory";
 type View = {
@@ -50,7 +49,7 @@ const VIEWS: View[] = [
     key: "fpr",
     label: "False positives",
     better: "lower",
-    note: "Share of safe cases flagged. Lower is better.",
+    note: "Share of safe cases flagged.",
   },
   {
     key: "time",
@@ -62,7 +61,7 @@ const VIEWS: View[] = [
     key: "memory",
     label: "Memory",
     better: "lower",
-    note: "Peak memory of one scan. Lower is better.",
+    note: "Peak memory of one scan.",
   },
 ];
 
@@ -100,34 +99,57 @@ function show(v: number | null, view: ViewKey): string {
   return v.toFixed(2);
 }
 
-function readView(): ViewKey | null {
-  if (typeof window === "undefined") return null;
-  const v = new URLSearchParams(window.location.search).get("metric");
-  return VIEWS.some((x) => x.key === v) ? (v as ViewKey) : null;
+function updateFilter(key: "metric" | "dataset", value: string) {
+  const url = new URL(window.location.href);
+  if (value === (key === "metric" ? "f1" : "all")) url.searchParams.delete(key);
+  else url.searchParams.set(key, value);
+  window.history.replaceState(window.history.state, "", url);
+}
+
+// Keep adjacent editions of a benchmark under one heading, with the language
+// as the link below. A short title without an edition can stand on its own.
+function groupColumns(columns: Board[]) {
+  const groups: { name: string; columns: { board: Board; label: string }[] }[] = [];
+  for (const board of columns) {
+    const title = shortTitle(board.dataset);
+    const split = board.dataset.first_party ? -1 : title.indexOf(" ");
+    const name = board.dataset.first_party
+      ? "First-party"
+      : split === -1 ? "Independent" : title.slice(0, split);
+    if (groups.at(-1)?.name !== name) groups.push({ name, columns: [] });
+    groups.at(-1)!.columns.push({ board, label: title.slice(split + 1) });
+  }
+  return groups;
 }
 
 export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
+  const all = useMemo(() => boards(index), [index]);
   const [view, setView] = useState<ViewKey>("f1");
-  useEffect(() => {
-    const v = readView();
-    if (v) setView(v);
-  }, []);
+  const [dataset, setDataset] = useState("all");
+  const [compact, setCompact] = useState(false);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    if (view === "f1") q.delete("metric");
-    else q.set("metric", view);
-    const s = q.toString();
-    window.history.replaceState(
-      null,
-      "",
-      s ? `?${s}` : window.location.pathname,
-    );
-  }, [view]);
+    const metric = VIEWS.find((v) => v.key === q.get("metric"));
+    if (metric) setView(metric.key);
+    const id = q.get("dataset");
+    if (id && all.some((b) => b.dataset.id === id)) setDataset(id);
 
-  const all = useMemo(() => boards(index), [index]);
+    const media = window.matchMedia("(width < 64rem)");
+    const onResize = () => setCompact(media.matches);
+    onResize();
+    media.addEventListener("change", onResize);
+    return () => media.removeEventListener("change", onResize);
+  }, [all]);
+
+  function chooseMetric(key: ViewKey) {
+    setView(key);
+    updateFilter("metric", key);
+  }
+
+  const selected = all.find((b) => b.dataset.id === dataset) ?? (compact ? all[0] : undefined);
+  const columns = selected ? [selected] : all;
   const independent = all.filter((b) => !b.dataset.first_party);
   const firstParty = all.filter((b) => b.dataset.first_party);
-  const columns = [...independent, ...firstParty];
 
   // Rows: one per scanner, Nyx nightly and release kept apart. Order is fixed
   // (it does not change with the switch): scanners scored on the most
@@ -177,6 +199,27 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
   }, [all]);
 
   const meta = VIEWS.find((v) => v.key === view)!;
+  const groups = groupColumns(columns);
+  const recallOnly = (b: Board) => view === "f1" && b.dataset.safe === 0;
+  const undefinedRate = selected?.dataset.safe === 0 && (view === "precision" || view === "fpr");
+  const selectedRows = selected
+    ? rows.filter((row) =>
+        selected.rows.some((r) => rowKey(r) === row.key) ||
+        (selected.stable ?? selected.nightly)?.excluded_scanners?.some((e) => e.id === row.id),
+      ).sort((a, b) => {
+        const score = (row: Row) => {
+          const result = selected.rows.find(r => rowKey(r) === row.key);
+          const value = result && valueOf(result, selected, view);
+          if (!result || value == null) return [2, 0] as const;
+          return [canHighlight(result, selected, view) ? 0 : 1, meta.better === "higher" ? -value : value] as const;
+        };
+        const x = score(a), y = score(b);
+        return x[0] - y[0] || x[1] - y[1];
+      })
+    : rows;
+  const scale = selected && (view === "time" || view === "memory")
+    ? Math.max(0, ...selected.rows.map((r) => valueOf(r, selected, view) ?? 0))
+    : 1;
 
   // The best full-coverage value in each column, for bold.
   const best = new Map<string, number>();
@@ -202,17 +245,24 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
       return (
         <td
           key={b.dataset.id}
+          data-label={shortTitle(b.dataset)}
           className={`num text-muted${sp}`}
           title={`Not run: ${excluded.reason}`}
         >
-          n/a
+          {selected ? (
+            <details className="whitespace-normal text-left text-sm">
+              <summary className="cursor-pointer">Excluded</summary>
+              {excluded.reason}
+            </details>
+          ) : "n/a"}
         </td>
       );
     if (!r)
       return (
         <td
           key={b.dataset.id}
-          className={`num text-subtle${sp}`}
+          data-label={shortTitle(b.dataset)}
+          className={`num text-muted${sp}`}
           aria-label="not run"
         >
           –
@@ -220,7 +270,7 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
       );
     if (r.status === "failed")
       return (
-        <td key={b.dataset.id} className={`num text-muted${sp}`}>
+        <td key={b.dataset.id} data-label={shortTitle(b.dataset)} className={`num text-muted${sp}`}>
           failed
         </td>
       );
@@ -237,71 +287,132 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
     return (
       <td
         key={b.dataset.id}
-        className={`num${top ? " nx-best" : ""}${partial ? " text-muted" : ""}${v === null ? " text-subtle" : ""}${sp}`}
+        data-label={shortTitle(b.dataset)}
+        className={`num${top ? " nx-best" : ""}${partial || v === null ? " text-muted" : ""}${sp}`}
       >
-        {show(v, view)}
-        {note && <span className="block text-xs text-muted">{note}</span>}
+        <span className={selected ? "nx-matrix-value" : undefined}>
+          {selected && v !== null && scale > 0 && (
+            <span className="nx-bar-track" aria-hidden="true">
+              <span
+                className="nx-bar"
+                data-kind={top ? "focus" : "other"}
+                style={{ width: `${(v / scale) * 100}%` }}
+              />
+            </span>
+          )}
+          <span>{show(v, view)}</span>
+        </span>
+        {note && <span className="block whitespace-normal text-xs text-muted">{note}</span>}
       </td>
     );
   };
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="nx-seg" role="group" aria-label="Number shown">
+      <div className="nx-results-controls">
+        <div className="nx-results-metrics" role="group" aria-label="Metric">
           {VIEWS.map((v) => (
             <button
               key={v.key}
               type="button"
               aria-pressed={view === v.key}
-              onClick={() => setView(v.key)}
+              onClick={() => chooseMetric(v.key)}
               title={v.note}
             >
               {v.label}
             </button>
           ))}
         </div>
+        <select
+          className="nx-select md:hidden"
+          aria-label="Metric"
+          value={view}
+          onChange={(e) => chooseMetric(e.currentTarget.value as ViewKey)}
+        >
+          {VIEWS.map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
+        </select>
+        <select
+          className="nx-select min-w-0"
+          aria-label="Dataset"
+          value={selected?.dataset.id ?? "all"}
+          onChange={(e) => {
+            const id = e.currentTarget.value;
+            setDataset(id);
+            updateFilter("dataset", id);
+          }}
+        >
+          {!compact && <option value="all">All datasets</option>}
+          {[independent, firstParty].map((list, i) => list.length > 0 && (
+            <optgroup key={i} label={i ? "First-party" : "Independent"}>
+              {list.map(({ dataset: d }) => (
+                <option key={d.id} value={d.id}>{shortTitle(d)}</option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
       </div>
 
       <div className="nx-table-wrap">
-        <table className="nx-table nx-matrix">
-          <caption aria-live="polite" className="sr-only">{meta.label} by scanner and dataset</caption>
-          <thead>
-            <tr className="nx-matrix-group">
-              <td />
-              <th scope="colgroup" colSpan={independent.length}>
-                Independent datasets
-              </th>
-              {firstParty.length > 0 && (
-                <th
-                  scope="colgroup"
-                  colSpan={firstParty.length}
-                  className="nx-matrix-split"
-                >
-                  First-party
-                </th>
+        <table
+          className="nx-table nx-matrix nx-results"
+          data-single={selected ? "" : undefined}
+          data-metric={view}
+        >
+          <caption>
+            <span className="sr-only" aria-live="polite">
+              {selected ? shortTitle(selected.dataset) : "All datasets"}, {meta.label}
+            </span>
+            <span className="nx-results-key">
+              {selected && (
+                <a className="nx-link" href={`/datasets/${selected.dataset.id}`}>
+                  {shortTitle(selected.dataset)} · {fmtInt(selected.dataset.case_count)} cases
+                </a>
               )}
-            </tr>
-            <tr>
-              <th scope="col">Scanner</th>
-              {columns.map((b, i) => (
-                <th
-                  key={b.dataset.id}
-                  scope="col"
-                  className={`num${i === independent.length ? " nx-matrix-split" : ""}`}
-                >
-                  <a href={`/datasets/${b.dataset.id}`}>
-                    {shortTitle(b.dataset)}
-                  </a>
-                  {view === "f1" && b.dataset.safe === 0 && (
-                    <span className="nx-matrix-tag">recall</span>
-                  )}
+              {best.size > 0 && <strong className="nx-best">Best comparable result</strong>}
+              {undefinedRate && <span>This dataset has no safe cases.</span>}
+
+              {!selected && <span>– No result</span>}
+              {!selected && columns.some((b) => (b.stable ?? b.nightly)?.excluded_scanners?.length) && <span>n/a Excluded</span>}
+              {!selected && columns.some(recallOnly) && <span>† Recall only</span>}
+            </span>
+          </caption>
+          <thead>
+            {selected ? (
+              <tr>
+                <th scope="col">Scanner</th>
+                <th scope="col" className="num">
+                  {recallOnly(selected) ? "Recall" : meta.label}
                 </th>
-              ))}
-            </tr>
+              </tr>
+            ) : (
+              <>
+                <tr className="nx-matrix-group">
+                  <th scope="col" rowSpan={2}>Scanner</th>
+                  {groups.map((group) => (
+                    <th scope="colgroup" key={group.columns[0]!.board.dataset.id} colSpan={group.columns.length}>
+                      {group.name}
+                    </th>
+                  ))}
+                </tr>
+                <tr>
+                  {groups.flatMap((group) => group.columns.map(({ board, label }, i) => (
+                    <th
+                      key={board.dataset.id}
+                      scope="col"
+                      className={i === 0 ? "nx-matrix-split" : undefined}
+                    >
+                      <a href={`/datasets/${board.dataset.id}`} aria-label={shortTitle(board.dataset)}>
+                        {label}
+                      </a>
+                      {recallOnly(board) && <sup aria-label="recall only">†</sup>}
+                    </th>
+                  )))}
+                </tr>
+              </>
+            )}
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {selectedRows.map((row) => (
               <tr key={row.key} data-nyx={row.nyx ? "" : undefined}>
                 <th scope="row">
                   <span className="block font-semibold">{row.name}</span>
@@ -309,7 +420,7 @@ export default function ResultsMatrix({ index }: { index: BenchmarkIndex }) {
                     {row.sub}
                   </span>
                 </th>
-                {columns.map((b, i) => cell(row, b, i === independent.length))}
+                {groups.flatMap((group) => group.columns.map(({ board }, i) => cell(row, board, !selected && i === 0)))}
               </tr>
             ))}
           </tbody>

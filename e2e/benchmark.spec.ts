@@ -6,8 +6,10 @@ test.describe("benchmark.getnyx.io", () => {
     await page.goto(url("benchmark"));
     await expect(page.locator("h1")).toHaveCount(1);
     const dataset = page.getByLabel("Dataset");
+    await expect(page.locator("astro-island[ssr]").filter({ has: dataset })).toHaveCount(0);
+    const current = await dataset.inputValue();
     const options = await dataset.locator("option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
-    const pick = options.find((v) => v !== "all")!;
+    const pick = options.find((v) => v !== "all" && v !== current)!;
     await dataset.selectOption(pick);
     await expect(page).toHaveURL(new RegExp(`dataset=${pick}`));
     await page.reload();
@@ -27,9 +29,11 @@ test.describe("benchmark.getnyx.io", () => {
   test("case explorer filters by outcome and keeps the filter in the hash", async ({ page }) => {
     await page.goto(url("benchmark", "/runs"));
     await page.locator('a[href^="/runs/"]').first().click();
-    const outcome = page.getByLabel("Outcome");
+    const outcome = page.getByLabel("Outcome", { exact: true });
+    await outcome.scrollIntoViewIfNeeded();
+    await expect(page.locator("astro-island[ssr]").filter({ has: outcome })).toHaveCount(0);
     await outcome.selectOption({ index: 1 });
-    await expect(page).toHaveURL(/#cases\?/);
+    await expect(page).toHaveURL(/#cases\?.*outcome=TP/);
   });
 
   test("run data files are downloadable with CORS", async ({ request }) => {

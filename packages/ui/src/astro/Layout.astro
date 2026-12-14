@@ -16,11 +16,22 @@ const { current, product, bare = false, ...head } = Astro.props;
     <BaseHead {...head} />
     <slot name="head" />
   </head>
-  <body class="bg-bg text-fg">
+  <body class="flex min-h-svh flex-col bg-bg text-fg">
     <SiteHeader current={current} product={product} />
-    <main id="main" tabindex="-1" class:list={[!bare && "pb-16"]}>
+    <main id="main" tabindex="-1" class:list={["grow", !bare && "pb-16"]}>
       <slot />
     </main>
     <SiteFooter />
+    <script>
+      // Give wide Markdown tables and code samples a keyboard stop only when they scroll.
+      const overflow = new ResizeObserver(entries => {
+        for (const { target } of entries) {
+          if (target.scrollWidth > target.clientWidth + 1) target.setAttribute("tabindex", "0");
+          else target.removeAttribute("tabindex");
+        }
+      });
+      document.querySelectorAll("main pre, .nx-prose table, .nx-table-wrap, main .overflow-x-auto")
+        .forEach(element => overflow.observe(element));
+    </script>
   </body>
 </html>

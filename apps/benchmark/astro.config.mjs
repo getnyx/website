@@ -11,5 +11,11 @@ export default defineConfig({
   trailingSlash: "never",
   build: { format: "file" },
   integrations: [react(), sitemap({ filter: (page) => !page.includes("/404") })],
+  markdown: {
+    shikiConfig: {
+      themes: { light: "github-light", dark: "github-dark-dimmed" },
+      defaultColor: "light",
+    },
+  },
   vite: { plugins: [tailwindcss()] },
 });

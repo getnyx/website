@@ -1,6 +1,7 @@
 // Static checks over built sites: every indexable page has a unique title and
 // description, one canonical URL on the right host, one h1, alt text on images,
-// and every internal link and asset resolves to a built file.
+// and every internal link and asset resolves to a built file. All pages across
+// the selected apps must share the same site footer.
 //   node scripts/check-dist.mjs            (all apps)
 //   node scripts/check-dist.mjs marketing  (one app)
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -14,6 +15,7 @@ const APPS = {
 const only = process.argv.slice(2);
 const problems = [];
 const warn = (app, file, msg) => problems.push(`${app}/${file}: ${msg}`);
+let siteFooter;
 
 function walk(dir) {
   return readdirSync(dir).flatMap((f) => {
@@ -71,6 +73,10 @@ for (const [app, origin] of Object.entries(APPS)) {
     if (!/<html lang="/.test(s)) warn(app, rel, "missing lang");
     const h1 = (s.match(/<h1[\s>]/g) ?? []).length;
     if (h1 !== 1) warn(app, rel, `${h1} h1 elements`);
+    const footers = s.match(/<footer\b[^>]*\sdata-site-footer(?=[\s=>])[^>]*>[\s\S]*?<\/footer>/g) ?? [];
+    if (footers.length !== 1) warn(app, rel, `${footers.length} site footers`);
+    else if (!siteFooter) siteFooter = { html: footers[0], page: `${app}/${rel}` };
+    else if (footers[0] !== siteFooter.html) warn(app, rel, `site footer differs from ${siteFooter.page}`);
     for (const img of s.match(/<img\b[^>]*>/g) ?? []) if (!/\salt(=|\s|>|\/)/i.test(img)) warn(app, rel, `image without alt: ${img.slice(0, 80)}`);
     for (const m of s.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
       const url = decode(m[1]);

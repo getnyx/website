@@ -1,13 +1,9 @@
 ---
 import Page from "../layouts/Page.astro";
-import { CopyButton } from "@getnyx/ui/react";
-import Screen from "../components/Screen.astro";
-import Trace from "../components/Trace.astro";
-import Standing from "../components/Standing";
-import { benchmarkIndex } from "../lib/data";
+import Results from "../components/HomeResults.astro";
+import "../styles/home.css";
 import { NYX, siteUrl } from "@getnyx/config";
 
-const bench = siteUrl("benchmark", import.meta.env);
 const demo = siteUrl("demo", import.meta.env);
 
 const jsonLd = [
@@ -58,219 +54,295 @@ const jsonLd = [
     },
   },
   { "@context": "https://schema.org", "@type": "WebSite", name: "GetNyx", url: "https://getnyx.io/" },
-];---
+];
+---
 <Page
   title="Nyx: a local-first security scanner"
   description={`Nyx is a local-first security scanner that follows untrusted input across files to find injection, SSRF and path traversal. ${NYX.license}, no account.`}
   path="/"
   jsonLd={jsonLd}
 >
-  <section class="night">
-    <div class="nx-container hero-grid">
-      <div>
-        <h1 class="hero-title">Follow the input.<br />Find the bug.</h1>
-        <p class="hero-lead">Nyx traces untrusted input across files to the line where it does damage. It runs on your machine.</p>
-        <div class="mt-8 flex flex-wrap gap-2">
-          <a class="hero-btn hero-btn-primary" href="/download">Install Nyx</a>
-          <a class="hero-btn" href={demo}>Try it on a GitHub repo</a>
-        </div>
-      </div>
-      <Trace />
+  <div class="nyx-home">
+    <noscript><style is:global>.nyx-home .control,.nyx-home .choice select,.nyx-home .choice svg,.nyx-home .pair,.nyx-home .tour,.nyx-home .zoom .grow{display:none}.nyx-home .choice:after{content:"Java example"}.nyx-home .zoom{pointer-events:none}</style></noscript>
+    <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20m-13 0v11"/></symbol>
+    </svg>
+
+    <section class="hero" aria-labelledby="message">
+    <div class="art" aria-hidden="true"><img class="day-art" src="/illustrations/day.webp" alt="" width="1536" height="1024"><img class="night-art" src="/illustrations/night.webp" width="1536" height="1024" alt="" fetchpriority="high"></div>
+    <svg class="orbit" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path class="thread"/><path class="orbit-light" pathLength="1000"/></svg>
+    <div class="wrap hero-copy">
+    <h1 id="message">Follow the input.<br>Find the bug.</h1>
+    <p class="lead">Nyx is an open-source security scanner that traces bugs across files. It runs on your machine, so your code stays with you.</p>
+    <div class="actions"><a class="btn" href="/download">Install Nyx <svg aria-hidden="true"><use href="#down"/></svg></a><a class="action-link" href={demo}>Try the public demo</a></div>
+    <section class="reel" aria-label="Example findings" aria-roledescription="carousel">
+    <div class="rule" aria-hidden="true"><span></span></div>
+    <div class="toolbar">
+    <div class="control">
+    <button class="rotation" aria-label="Pause examples" title="Pause examples"><svg viewBox="0 0 20 20" class="pause" aria-hidden="true"><path d="M7 4v12m6-12v12" stroke-width="2.5"/></svg><svg viewBox="0 0 20 20" class="play" aria-hidden="true"><path d="M6 4 16 10 6 16Z" fill="currentColor"/></svg></button>
+    <button class="prev" aria-label="Previous example" title="Previous example"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4 7 10l6 6"/></svg></button>
+    <button class="next" aria-label="Next example" title="Next example"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6"/></svg></button>
     </div>
-
-    <div class="nx-container scan-grid">
-      <div>
-        <h2 class="cmd-h2">nyx scan .</h2>
-        <p class="night-text">One binary for Linux, macOS and Windows. No account.</p>
-        <div class="install">
-          <code>cargo binstall {NYX.crate}</code>
-          <CopyButton client:visible text={`cargo binstall ${NYX.crate}`} />
-        </div>
-        <p class="night-links">
-          <a href="/download">Downloads</a>
-          <a href="/download#github-actions">GitHub Action</a>
-          <a href="/docs/nyx/quickstart">Docs</a>
-        </p>
-      </div>
-      <figure class="term" aria-label="Output of nyx scan on a sample service: seven issues in four files.">
-        <pre><span class="p">$</span> nyx scan . --no-verify
-
-<span class="f">file_events.go</span>
-  <span class="h">✖ [HIGH]</span> Variable `f` used after close
-      <span class="m">15:2  state-use-after-close  ·  Score 78</span>
-  <span class="md">⚠ [MEDIUM]</span> Variable `f` closed twice
-      <span class="m">8:2  state-double-close  ·  Score 45</span>
-
-<span class="f">file_reader.c</span>
-  <span class="l">● [LOW]</span> Resource `f` may not be closed on all paths
-      <span class="m">5:5  state-resource-leak-possible  ·  Score 15</span>
-
-<span class="f">network/httpClient.ts</span>
-  <span class="h">✖ [HIGH]</span> Unsanitised user input flows from req.query.url → fetch(url)
-      <span class="m">4:28  taint-unsanitised-flow (source 7:5)  ·  Score 89</span>
-
-<span class="f">storage.ts</span>
-  <span class="h">✖ [HIGH]</span> Unsanitised user input flows from req.body.path → readFile
-      <span class="m">7:24  taint-unsanitised-flow (source 6:5)  ·  Score 81</span>
-  <span class="h">✖ [HIGH]</span> Unsanitised user input flows from req.body.path → res.send
-      <span class="m">8:5  taint-unsanitised-flow (source 6:5)  ·  Score 81</span>
-  <span class="h">✖ [HIGH]</span> Sensitive operation `readFile` reached without authentication
-      <span class="m">7:5  state-unauthed-access  ·  Score 78</span>
-
-ledger-service: 7 issues  ·  <span class="h">5 high</span>  ·  <span class="md">1 medium</span>  ·  <span class="l">1 low</span></pre>
-      </figure>
+    <label class="choice"><select aria-label="Choose an example"><option value="0">Java example</option><option value="1">Python example</option><option value="2">Go example</option><option value="3">TypeScript example</option></select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></label>
     </div>
-  </section>
-
-  <section class="nx-container py-20">
-    <div class="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3">
-      <h2 class="cmd-h2 cmd-h2-light">nyx serve</h2>
-      <a class="nx-link" href={demo}>Open it on a public repo →</a>
+    <div class="story" aria-live="off" aria-atomic="true">
+    <article role="group" aria-roledescription="slide" aria-label="1 of 4, Java">
+    <h2>A download could expose private files.</h2>
+    <ol class="route">
+    <li><span>A visitor requests a file by name.</span><code>FileController.java:7</code></li>
+    <li><span>The server opens the file.</span><code>Storage.java:7</code></li>
+    </ol>
+    <p class="why">Nyx found no check that the file stays in the downloads folder.</p>
+    </article>
+    <article role="group" aria-roledescription="slide" aria-label="2 of 4, Python" aria-hidden="true" inert>
+    <h2>A user lookup could return the wrong records.</h2>
+    <ol class="route">
+    <li><span>The app receives a user ID.</span><code>views.py:8</code></li>
+    <li><span>The database runs the lookup.</span><code>db.py:6</code></li>
+    </ol>
+    <p class="why">Nyx found that the database can mistake the ID for an instruction.</p>
+    </article>
+    <article role="group" aria-roledescription="slide" aria-label="3 of 4, Go" aria-hidden="true" inert>
+    <h2>A link preview could reach a private server.</h2>
+    <ol class="route">
+    <li><span>A visitor shares a link.</span><code>handler.go:6</code></li>
+    <li><span>The preview service opens the link.</span><code>fetch.go:6</code></li>
+    </ol>
+    <p class="why">Nyx found no check for private network addresses.</p>
+    </article>
+    <article role="group" aria-roledescription="slide" aria-label="4 of 4, TypeScript" aria-hidden="true" inert>
+    <h2>A customer could edit someone else’s order.</h2>
+    <ol class="route">
+    <li><span>A customer enters a new address.</span><code>orders.ts:18</code></li>
+    <li><span>The store saves the new address.</span><code>store.ts:42</code></li>
+    </ol>
+    <p class="why">Nyx found no check that the order belongs to this customer.</p>
+    </article>
     </div>
-    <a href={demo} class="mt-8 block" aria-label="Open the nyx serve demo">
-      <Screen
-        name="serve-finding-detail"
-        alt="A high-severity finding in nyx serve: a path from the request body reaches readFile, with triage status and the recorded flow."
-        widths={[800, 1200, 1600]}
-        sizes="(min-width: 1152px) 1088px, 100vw"
-        class="shot"
-        loading="lazy"
-      />
-    </a>
-  </section>
+    </section>
+    </div></section>
+    <section id="report" class="wrap feature" aria-labelledby="ui-heading">
+    <div><h2 id="ui-heading">Inside a Nyx report</h2>
+    <div class="tour" role="group" aria-label="Report views"><button aria-pressed="true">Finding summary</button><button aria-pressed="false">Code path</button><button aria-pressed="false">Review history</button></div><p class="copy view-copy" aria-live="polite">In this sample report, Nyx flags a file download in storage.ts. The filename comes from a web request, and the app opens the file on the next line.</p>
+    <a class="jump" href="/docs/nyx/serve">Read the browser UI guide</a>
+    </div>
+    <div class="window" data-view="0"><button class="zoom" aria-haspopup="dialog">
+    <span class="window-bar"><svg aria-hidden="true"><use href="#screen"/></svg>nyx serve / ledger-service<span class="grow">Enlarge<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-7 7M4 14v6h6m-6 0 7-7"/></svg></span></span>
+    <span class="viewport"><img src="/illustrations/report.png" width="1800" alt="Nyx finding detail with a recorded flow, triage status and notes." loading="lazy"></span>
+    </button></div>
+    </section>
+    <Results />
+    <section class="finish" aria-labelledby="end-title">
+    <div class="wrap install"><div><h2 id="end-title">Nyx {NYX.version}</h2><p>Free for macOS, Linux and Windows. No account required.</p><p><a href="/docs/nyx/language-maturity">{NYX.stableLanguages.length} supported languages and {NYX.previewLanguages.length} in preview</a></p></div><div class="actions"><a class="btn" href="/download">Install Nyx <svg aria-hidden="true"><use href="#down"/></svg></a><a class="action-link" href="/docs/nyx/quickstart">Quick start</a></div>
+    </div></section>
 
-  <section class="nx-container border-t border-line py-20">
-    <Standing index={benchmarkIndex} bench={bench} />
-  </section>
-
-  <section class="nx-container border-t border-line py-10">
-    <p class="text-fg-2">
-      <a class="nx-link" href="/nyctos">Nyctos</a> runs Nyx, then proves each finding against a dev copy of your app.
-    </p>
-  </section>
+    <dialog aria-label="Nyx browser UI"><div class="window-bar">Finding detail · ledger-service<button autofocus class="close" aria-label="Close screenshot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div><div class="expand" tabindex="0" role="region" aria-label="Full screenshot"><div class="viewport"></div></div></dialog>
+  </div>
 </Page>
-
-<style>
-  .night {
-    background: #0f0e0b;
-    color: #f4f2eb;
-    border-bottom: 1px solid #2c2820;
+<script is:inline>
+(function(){
+  const $ = (s) => document.querySelector(s),
+    all = (s) => Array.from(document.querySelectorAll(s));
+  const dialog = $("dialog");
+  $(".zoom").onclick = () => {
+    const shot = $(".window img").cloneNode();
+    shot.loading = "eager";
+    $(".expand .viewport").replaceChildren(shot);
+    dialog.showModal();
+    $(".expand").scrollLeft = window.innerWidth < 750 ? 165 : 0;
+  };
+  $(".close").onclick = () => dialog.close();
+  dialog.onclick = (e) => {
+    if (e.target === dialog) dialog.close();
+  };
+  const scenes = all(".story article");
+  const reel = $(".reel"),
+    story = $(".story"),
+    rotate = $(".rotation"),
+    picker = $(".choice select"),
+    bar = $(".rule span"),
+    hero = $(".hero"),
+    illustration = $(".art");
+  const limited = matchMedia("(prefers-reduced-motion: reduce)");
+  let scene = 0,
+    enabled = !limited.matches,
+    hovering = false,
+    visible = true,
+    pointerWasPlaying = null,
+    elapsed = 0,
+    previous = 0,
+    timer = 0;
+  const duration = 8800;
+  function placeThread() {
+    const parent = hero.getBoundingClientRect(),
+      art = illustration.getBoundingClientRect(),
+      line = $(".rule").getBoundingClientRect();
+    const x = art.left - parent.left + (art.width * 492) / 1536,
+      y = art.top - parent.top + (art.height * 618) / 1024;
+    const end = line.right - parent.left,
+      z = line.top - parent.top + 0.5;
+    const reach = Math.max(20, x - end);
+    const d =
+      "M" +
+      end +
+      "," +
+      z +
+      " C" +
+      (end + reach * 0.49) +
+      "," +
+      z +
+      " " +
+      (x - reach * 0.3) +
+      "," +
+      (y + reach * 0.2) +
+      " " +
+      x +
+      "," +
+      y;
+    for (const p of all(".orbit path")) p.setAttribute("d", d);
   }
-  .hero-grid {
-    display: grid;
-    gap: 3rem;
-    padding-block: 3.5rem 4rem;
+  function sync() {
+    cancelAnimationFrame(timer);
+    const run = enabled && !hovering && visible && !document.hidden && !dialog.open;
+    const label = enabled ? "Pause examples" : "Play examples";
+    rotate.title = label;
+    rotate.setAttribute("aria-label", label);
+    rotate.classList.toggle("stopped", !enabled);
+    story.setAttribute("aria-live", run ? "off" : "polite");
+    hero.classList.toggle("resting", !run);
+    previous = performance.now();
+    if (run) timer = requestAnimationFrame(tick);
   }
-  @media (min-width: 1024px) {
-    .hero-grid {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
-      align-items: center;
-      gap: 4rem;
-      padding-block: 5.5rem 6rem;
+  function tick(time) {
+    elapsed += Math.max(0, time - previous);
+    previous = time;
+    if (elapsed >= duration) {
+      show(scene + 1);
+      return;
     }
+    if (!limited.matches) bar.style.transform = "scaleX(" + elapsed / duration + ")";
+    timer = requestAnimationFrame(tick);
   }
-  .hero-title {
-    font-size: clamp(2.4rem, 4.6vw, 3.25rem);
-    line-height: 1.02;
-    font-weight: 750;
-    letter-spacing: -0.035em;
-    color: #f4f2eb;
-  }
-  .hero-lead {
-    margin-top: 1.5rem;
-    font-size: 1.125rem;
-    line-height: 1.6;
-    color: #c9c2b5;
-    max-width: 30rem;
-  }
-  .hero-btn {
-    display: inline-flex;
-    align-items: center;
-    height: 2.75rem;
-    padding-inline: 1.15rem;
-    border-radius: 8px;
-    border: 1px solid #3b352a;
-    color: #f4f2eb;
-    font-weight: 600;
-    text-decoration: none;
-    transition: background-color 0.15s, border-color 0.15s;
-  }
-  .hero-btn:hover { background: #1b1813; border-color: #5a5042; }
-  .hero-btn-primary { background: #98b8a3; border-color: #98b8a3; color: #0d0c0a; }
-  .hero-btn-primary:hover { background: #b4cdbb; border-color: #b4cdbb; }
-  .hero-btn:focus-visible { outline: 2px solid #b4cdbb; outline-offset: 2px; }
-
-  .scan-grid {
-    display: grid;
-    gap: 2.5rem;
-    padding-block: 1rem 5rem;
-  }
-  @media (min-width: 1024px) {
-    .scan-grid {
-      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr);
-      gap: 4rem;
-      align-items: start;
-      padding-block: 2rem 6.5rem;
+  function show(i) {
+    scene = (i + scenes.length) % scenes.length;
+    picker.value = String(scene);
+    scenes.forEach((article, n) => {
+      article.inert = n !== scene;
+      if (n !== scene) article.setAttribute("aria-hidden", "true");
+      else article.removeAttribute("aria-hidden");
+    });
+    elapsed = 0;
+    bar.style.transform = "scaleX(0)";
+    if (!limited.matches) {
+      hero.classList.remove("travelling");
+      void hero.offsetWidth;
+      hero.classList.add("travelling");
     }
+    sync();
   }
-  .cmd-h2 {
-    font-family: var(--font-mono);
-    font-size: clamp(1.75rem, 3.4vw, 2.5rem);
-    font-weight: 600;
-    letter-spacing: -0.03em;
-    line-height: 1.1;
-    color: #f4f2eb;
+  function choose(i) {
+    enabled = false;
+    show(i);
   }
-  .cmd-h2::before { content: "$ "; color: #98b8a3; }
-  .cmd-h2-light { color: var(--nx-text); }
-  .cmd-h2-light::before { color: var(--nx-accent); }
-  .night-text { margin-top: 1rem; color: #c9c2b5; }
-  .install {
-    margin-top: 1.5rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.55rem 0.55rem 0.55rem 0.9rem;
-    border: 1px solid #2c2820;
-    border-radius: 8px;
-    background: #16140f;
-    font-family: var(--font-mono);
-    font-size: 0.875rem;
-    color: #e7e2d6;
+  rotate.addEventListener("pointerdown", () => (pointerWasPlaying = enabled));
+  rotate.onclick = (e) => {
+    enabled = !(e.detail && pointerWasPlaying !== null ? pointerWasPlaying : enabled);
+    pointerWasPlaying = null;
+    if (enabled) hovering = false;
+    sync();
+  };
+  $(".prev").onclick = () => choose(scene - 1);
+  $(".next").onclick = () => choose(scene + 1);
+  picker.onchange = () => choose(Number(picker.value));
+  reel.addEventListener("keydown", (e) => {
+    if (e.target === picker) return;
+    if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+      e.preventDefault();
+      choose(scene + (e.key === "ArrowLeft" ? -1 : 1));
+    }
+  });
+  reel.addEventListener("focusin", (e) => {
+    if (e.target.matches(":focus-visible")) {
+      enabled = false;
+      sync();
+    }
+  });
+  reel.addEventListener("pointerenter", (e) => {
+    if (e.pointerType === "mouse") {
+      hovering = true;
+      sync();
+    }
+  });
+  reel.addEventListener("pointerleave", () => {
+    hovering = false;
+    sync();
+  });
+  let finger = null;
+  story.addEventListener(
+    "touchstart",
+    (e) => {
+      finger = [e.touches[0].clientX, e.touches[0].clientY];
+    },
+    { passive: true },
+  );
+  story.addEventListener(
+    "touchend",
+    (e) => {
+      if (!finger) return;
+      const x = e.changedTouches[0].clientX - finger[0],
+        y = e.changedTouches[0].clientY - finger[1];
+      if (Math.abs(x) > 42 && Math.abs(x) > Math.abs(y) * 1.6) choose(scene + (x > 0 ? -1 : 1));
+      finger = null;
+    },
+    { passive: true },
+  );
+  limited.addEventListener("change", () => {
+    if (limited.matches) {
+      enabled = false;
+      bar.style.transform = "scaleX(0)";
+    }
+    sync();
+  });
+  document.addEventListener("visibilitychange", sync);
+  dialog.addEventListener("close", sync);
+  new MutationObserver(sync).observe(dialog, { attributes: true, attributeFilter: ["open"] });
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync();
+  }).observe(reel);
+  const observer = new ResizeObserver(placeThread);
+  [illustration, hero, reel].forEach((el) => observer.observe(el));
+  document.fonts.ready.then(placeThread);
+  placeThread();
+  const selected = ["#java", "#python", "#go", "#typescript"].indexOf(location.hash);
+  if (selected >= 0) choose(selected);
+  else show(0);
+  function press(nodes, i) {
+    nodes.forEach((node, j) => node.setAttribute("aria-pressed", j === i ? "true" : "false"));
   }
-  .install code { overflow-x: auto; white-space: nowrap; background: none; border: 0; padding: 0; color: inherit; font-size: inherit; }
-  .install :global(button) { color: #a49b8c; }
-  .install :global(button:hover) { color: #f4f2eb; }
-  .night-links { margin-top: 1.25rem; display: flex; flex-wrap: wrap; gap: 1.25rem; font-size: 0.9375rem; }
-  .night-links a { color: #98b8a3; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #3f5a49; }
-  .night-links a:hover { color: #b4cdbb; text-decoration-color: currentColor; }
+  const switches = all(".pair button");
+  const charts = all("[data-comparison]");
+  switches.forEach((button, index) => {
+    button.onclick = () => {
+      press(switches, index);
+      charts.forEach((chart, i) => (chart.hidden = i !== index));
+    };
+  });
+  const views = all(".tour button"),
+    blurbs = [
+      $(".view-copy").textContent,
+      "Line 6 reads the filename. Line 7 opens it. Nyx links the two and puts the suggested fix below them.",
+      "This issue appeared two scans ago, disappeared, then came back. Nyx keeps that history with your notes so you can spot a recurring bug.",
+    ];
+  views.forEach(
+    (button, i) =>
+      (button.onclick = () => {
+        press(views, i);
+        $(".window").dataset.view = i;
+        $(".view-copy").textContent = blurbs[i];
+      }),
+  );
 
-  .term {
-    border: 1px solid #2c2820;
-    border-radius: 10px;
-    background: #16140f;
-    overflow-x: auto;
-  }
-  .term pre {
-    padding: 1.25rem 1.4rem;
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
-    line-height: 1.65;
-    color: #e7e2d6;
-    white-space: pre;
-  }
-  .term .p { color: #98b8a3; }
-  .term .f { color: #98b8a3; }
-  .term .h { color: #e08a7f; }
-  .term .md { color: #d9b26f; }
-  .term .l { color: #8fb3d9; }
-  .term .m { color: #7c7468; }
-
-  .shot {
-    width: 100%;
-    border-radius: 12px;
-    border: 1px solid var(--nx-line);
-    box-shadow: var(--nx-shadow-lg);
-  }
-</style>
+})();
+</script>
