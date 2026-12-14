@@ -1,0 +1,23 @@
+/* Only the saved report is available. Keep the native viewer's four report
+   views and omit destinations and editing actions that need a local project. */
+.sidebar .nav-section-header,
+.sidebar .nav-section-header ~ li,
+.sidebar .nav-list li:has(a[href="/rules"]),
+.sidebar-footer,
+.header-right,
+.target-caret,
+.baseline-action,
+.scan-actions-cell .btn-danger,
+.scan-detail-tab:nth-child(n+3),
+.finding-row-kebab,
+.triage-sync-controls,
+.triage-tabs .empty,
+.bulk-actions .dropdown,
+.status-caret,
+.status-note-toggle {
+  display: none !important;
+}
+.target-trigger:disabled, .status-trigger:disabled, .flow-step:disabled {
+  opacity: 1;
+  cursor: default;
+}

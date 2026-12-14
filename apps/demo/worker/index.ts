@@ -6,6 +6,7 @@
  *   repository. The API has GitHub Actions scan it (getnyx/benchmarks
  *   demo-scan.yml): `nyx serve` runs a deep scan there, and everything its UI
  *   can ask about that scan is saved as a snapshot, which the API stores.
+ * - /ledger-service: select the bundled sample and open the same Nyx viewer.
  * - /s/<job>: picks that scan (a cookie) and shows a page that waits until its
  *   snapshot is there, then opens it.
  * - Everything else, once a scan is picked, is Nyx's UI: the same files
@@ -20,6 +21,7 @@
  * dispatches real scans to GitHub Actions (see docs/DEVELOPMENT.md).
  */
 import { JOB_ID_RE, scanJob, type ScanJob } from "@getnyx/schemas";
+import { SAMPLE, sampleEntries, sampleMeta } from "./ledger-service";
 
 export interface Env {
   ASSETS: Fetcher;
@@ -34,7 +36,7 @@ type Answer = { status: number; type: string; body: Uint8Array };
 type Finding = Record<string, unknown>;
 
 const COOKIE = "nyx_demo_scan";
-const OWNED = /^\/(?:new|ledger-service(?:\/|\.html)?|s\/[^/]+|_astro\/.*|_demo\/.*|robots\.txt|sitemap(?:-index)?\.xml|llms\.txt|favicon\.ico|favicon-(?:16|48|96|192|512)\.png|site\.webmanifest|og\/default\.png|404)$/;
+const OWNED = /^\/(?:new|s\/[^/]+|_astro\/.*|_demo\/.*|robots\.txt|sitemap(?:-index)?\.xml|llms\.txt|favicon\.ico|favicon-(?:16|48|96|192|512)\.png|site\.webmanifest|og\/default\.png|404)$/;
 const READ_ONLY = new Set(["GET", "HEAD"]);
 
 /** Versions of Nyx's UI in public/nyx-ui/. A scan opens in its own Nyx version's UI, or the newest one here. */
@@ -68,6 +70,7 @@ function remember<V>(map: Map<string, V>, key: string, value: V, max: number): V
 }
 
 async function snapshotMeta(env: Env, job: string): Promise<Meta | null> {
+  if (job === SAMPLE) return sampleMeta;
   const known = metas.get(job);
   if (known) return known;
   const res = await apiFetch(env, `/api/scans/${job}/snapshot`);
@@ -85,6 +88,11 @@ async function bytesOf(res: Response): Promise<Uint8Array> {
 
 /** One of Nyx's answers from the snapshot, or null if it was not kept. */
 async function entry(env: Env, job: string, key: string): Promise<Answer | null> {
+  if (job === SAMPLE) {
+    const data = sampleEntries.get(key);
+    if (data === undefined) return null;
+    return { status: 200, type: "application/json", body: new TextEncoder().encode(JSON.stringify(data)) };
+  }
   const res = await apiFetch(env, `/api/scans/${job}/snapshot/entry?key=${encodeURIComponent(key)}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`snapshot entry answered HTTP ${res.status}`);
@@ -258,21 +266,26 @@ async function answerUi(env: Env, req: Request, jobId: string, meta: Meta): Prom
   res.headers.set("x-content-type-options", "nosniff");
   res.headers.set("referrer-policy", "same-origin");
   if (file !== "/index.html") return res;
-  return demoBar(res, await fetchJob(env, jobId), meta, version);
+  return demoBar(res, jobId === SAMPLE ? SAMPLE : await fetchJob(env, jobId), meta, version);
 }
 
 /** A small strip on Nyx's own pages saying what this is and how to get out. */
-function demoBar(res: Response, job: ScanJob | null, meta: Meta, ui: string): Response {
+function demoBar(res: Response, job: ScanJob | typeof SAMPLE | null, meta: Meta, ui: string): Response {
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const kept = Object.keys(meta.omitted ?? {}).length ? " Some files and details were left out to keep the demo small." : "";
   const older = ui !== meta.nyx_version ? ` Shown in Nyx ${esc(ui)}'s UI.` : "";
-  const what = job
+  const what = job === SAMPLE ? "ledger-service · Read-only sample" : job
     ? `${esc(job.repository)} at <code>${job.commit.slice(0, 7)}</code>, deep scan by Nyx ${esc(meta.nyx_version)}. Read-only.${older}${kept}`
     : "Read-only demo.";
-  const html = `<div id="nyx-demo-bar" role="note"><span>${what}</span><a href="/new"><span class="nyx-demo-long">Scan another repository</span><span class="nyx-demo-short">New scan</span></a></div>`;
+  const exit = job === SAMPLE ? '<a href="/_demo/leave">Exit sample</a>'
+    : '<a href="/new"><span class="nyx-demo-long">Scan another repository</span><span class="nyx-demo-short">New scan</span></a>';
+  const html = `<div id="nyx-demo-bar" role="note"><span>${what}</span>${exit}</div>`;
   const css = `<style>#nyx-demo-bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:2147483000;display:flex;gap:14px;align-items:center;width:max-content;max-width:min(760px,calc(100vw - 24px));padding:7px 8px 7px 14px;border:1px solid #e5e1d7;border-radius:8px;background:#fff;color:#3c3830;font:13px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 2px 10px rgba(13,12,10,.08)}#nyx-demo-bar>span{min-width:0}#nyx-demo-bar code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace}#nyx-demo-bar a{flex:none;padding:3px 10px;border-radius:4px;background:#0b3d2a;color:#fff;text-decoration:none;white-space:nowrap}.nyx-demo-short{display:none}body{padding-bottom:64px}@media (prefers-color-scheme:dark){#nyx-demo-bar{background:#201d18;border-color:#3b352a;color:#d4cec3}#nyx-demo-bar a{background:#98b8a3;color:#0d0c0a}}@media (width<=720px){#nyx-demo-bar{left:0;right:0;bottom:0;transform:none;width:auto;max-width:none;gap:10px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-width:1px 0 0;border-radius:0;box-shadow:none}#nyx-demo-bar>span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nyx-demo-long{display:none}.nyx-demo-short{display:inline}body{padding-bottom:calc(52px + env(safe-area-inset-bottom))}.palette-trigger{display:none!important}.overview-runs{min-width:0;overflow-x:auto}}</style>`;
+  const sample = job === SAMPLE
+    ? '<link rel="stylesheet" href="/_demo/sample.css"><script defer src="/_demo/sample.js"></script>'
+    : "";
   const out = new HTMLRewriter()
-    .on("head", { element: (e) => void e.append(css, { html: true }) })
+    .on("head", { element: (e) => void e.append(css + sample, { html: true }) })
     .on("body", { element: (e) => void e.append(html, { html: true }) })
     .transform(res);
   const headers = new Headers(out.headers);
@@ -283,8 +296,8 @@ function demoBar(res: Response, job: ScanJob | null, meta: Meta, ui: string): Re
 // ── The demo's own pages ──
 
 function cookieJob(req: Request): string | null {
-  const m = (req.headers.get("cookie") ?? "").match(new RegExp(`(?:^|;\\s*)${COOKIE}=([0-9a-f-]{36})`));
-  return m && JOB_ID_RE.test(m[1]!) ? m[1]! : null;
+  const value = (req.headers.get("cookie") ?? "").match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`))?.[1];
+  return value && (value === SAMPLE || JOB_ID_RE.test(value)) ? value : null;
 }
 
 function setCookie(req: Request, value: string, maxAge: number): string {
@@ -333,6 +346,14 @@ export default {
     const url = new URL(req.url);
     const path = url.pathname;
 
+    // This snapshot ships with the viewer. No job, polling or interstitial.
+    if (/^\/ledger-service(?:\/|\.html)?$/.test(path)) {
+      if (!READ_ONLY.has(req.method)) return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
+      return new Response(null, { status: 303, headers: {
+        location: "/", "set-cookie": setCookie(req, SAMPLE, 6 * 3600), "cache-control": "no-store",
+      } });
+    }
+
     const pick = path.match(/^\/s\/([^/]+)$/);
     if (pick) {
       const id = pick[1]!;
@@ -349,6 +370,7 @@ export default {
     if (path === "/_demo/ready") {
       const id = cookieJob(req);
       if (!id) return json({ ready: false, error: "No scan picked." }, 400);
+      if (id === SAMPLE) return json({ ready: true });
       const job = await fetchJob(env, id);
       if (!job) return json({ ready: false, error: "That scan does not exist." }, 404);
       const about = { repository: job.repository, commit: job.commit, summary: job.summary, status: job.status };
@@ -364,7 +386,7 @@ export default {
     }
 
     if (path === "/_demo/leave") {
-      return new Response(null, { status: 303, headers: { location: "/new", "set-cookie": setCookie(req, "", 0) } });
+      return new Response(null, { status: 303, headers: { location: "/new", "set-cookie": setCookie(req, "", 0), "cache-control": "no-store" } });
     }
 
     const job = cookieJob(req);

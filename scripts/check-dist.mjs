@@ -56,7 +56,7 @@ for (const [app, origin] of Object.entries(APPS)) {
   const titles = new Map();
   const descs = new Map();
   // Paths answered by the demo's worker rather than a file (apps/demo/worker/index.ts).
-  const routed = app === "demo" ? new Set(["/new"]) : new Set();
+  const routed = app === "demo" ? new Set(["/new", "/ledger-service"]) : new Set();
   const resolves = (path) => {
     const clean = decodeURIComponent(path.split(/[?#]/)[0]);
     if (routed.has(clean)) return true;

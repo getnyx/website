@@ -79,6 +79,13 @@ const marketing = siteUrl("marketing", import.meta.env);
   const events = $("[data-events]");
   const run = $("[data-run]");
 
+  // Once a report is selected, / serves the viewer. Back should still reach the form.
+  $("[data-sample]").addEventListener("click", event => {
+    if (location.pathname === "/" && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+      history.replaceState(history.state, "", "/new" + location.search + location.hash);
+    }
+  });
+
   const LABEL: Record<string, string> = {
     queued: "Queued",
     dispatched: "Sent to GitHub Actions",
