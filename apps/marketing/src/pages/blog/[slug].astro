@@ -74,4 +74,75 @@ const jsonLd = {
   @media (min-width: 60rem) {
     .nx-prose :global(.article-media) { margin-inline: -5rem; }
   }
+  .nx-h1 { text-wrap: balance; }
+  .nx-prose :global(.case-split) { margin-block: 2rem; }
+  .nx-prose :global(.case-split figcaption),
+  .nx-prose :global(.run-comparison caption) {
+    font-weight: 600;
+    color: var(--nx-text);
+    text-align: left;
+    margin-bottom: .8rem;
+    font-size: 1rem;
+  }
+  .nx-prose :global(.case-split figcaption span) {
+    display: block;
+    font-weight: 400;
+    font-size: .875rem;
+    color: var(--nx-muted);
+  }
+  .nx-prose :global(.case-split div) {
+    display: grid;
+    grid-template-columns: 6.25rem 1fr 2.25rem;
+    gap: .75rem;
+    align-items: center;
+    padding-block: .3rem;
+    font-size: .9375rem;
+  }
+  .nx-prose :global(.case-split i) { height: .875rem; width: calc(var(--count) / var(--max) * 100%); background: var(--nx-accent); }
+  .nx-prose :global(.case-split div:last-child i) { background: var(--nx-chart-other); }
+  .nx-prose :global(.case-split b) { text-align: right; font-variant-numeric: tabular-nums; }
+  .nx-prose :global(.run-comparison) { display: table; font-variant-numeric: tabular-nums; margin-top: 2rem; }
+  .nx-prose :global(.run-comparison :is(th,td)) { text-align: right; padding: .65rem .4rem; white-space: nowrap; }
+  .nx-prose :global(.run-comparison th:first-child) { padding-left: 0; text-align: left; }
+  .nx-prose :global(.run-comparison small),
+  .nx-prose :global(.run-key) { display: block; color: var(--nx-muted); font-weight: 400; font-size: .8125rem; }
+  .nx-prose :global(.run-comparison .gain) { color: var(--nx-low); }
+  .nx-prose :global(.run-comparison .loss) { color: var(--nx-high); }
+  .nx-prose :global(.run-comparison td span) { display: none; }
+  @media (max-width: 45rem) {
+    .nx-prose :global(.run-comparison),
+    .nx-prose :global(.run-comparison :is(caption, tbody)) { display: block; }
+    .nx-prose :global(.run-comparison thead) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .nx-prose :global(.run-comparison tbody tr) {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding-block: .85rem;
+      border-top: 1px solid var(--nx-line);
+    }
+    .nx-prose :global(.run-comparison :is(th,td)) {
+      padding: 0;
+      border: 0;
+      font-size: clamp(.8125rem, 3.6vw, .9375rem);
+      text-align: left;
+    }
+    .nx-prose :global(.run-comparison th) { grid-column: 1 / 4; }
+    .nx-prose :global(.run-comparison tr td:last-child) {
+      grid-area: 1 / 4;
+      text-align: right;
+    }
+    .nx-prose :global(.run-comparison td span) {
+      display: block;
+      color: var(--nx-muted);
+      font-size: clamp(.6875rem, 3.1vw, .8125rem);
+      font-weight: 500;
+    }
+    .nx-prose :global(.run-comparison td:not(:last-child)) { margin-top: .65rem; }
+    .nx-prose :global(.run-comparison small) { font-size: .75rem; }
+  }
 </style>

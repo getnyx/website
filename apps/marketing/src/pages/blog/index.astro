@@ -15,8 +15,8 @@ const jsonLd = {
     url: `${base}/blog/${post.id}`, headline: post.data.title, datePublished: post.data.date.toISOString(),
   })),
 };
-const featured = posts.find((post) => /^nyx-\d+-\d+-\d+$/.test(post.id));
-const archive = posts.filter((post) => post !== featured);
+const [featured, ...archive] = posts;
+const isRelease = featured && /^nyx-\d+-\d+-\d+$/.test(featured.id);
 const productLabel = (post: (typeof posts)[number]) => {
   if (post.data.product === "nyctos") return "Nyctos";
   if (post.data.product === "general") return "Engineering";
@@ -25,7 +25,7 @@ const productLabel = (post: (typeof posts)[number]) => {
   return version ? `Nyx ${version.replaceAll("-", ".")}` : "Nyx";
 };
 ---
-<Page title="Releases and engineering notes | Nyx" description="Release notes and engineering write-ups from the Nyx project: what changed in each version and why." path="/blog" current="Blog" jsonLd={jsonLd}>
+<Page title="Releases and engineering notes | Nyx" description="Compare Nyx with other SAST tools, explore benchmark results and read the release notes for each version of Nyx." path="/blog" current="Blog" jsonLd={jsonLd}>
   <div class="nx-container py-10 md:py-16">
     <header class="flex items-baseline justify-between gap-4 border-b border-line pb-6">
       <h1 class="nx-h1">Releases &amp; engineering notes</h1>
@@ -49,7 +49,7 @@ const productLabel = (post: (typeof posts)[number]) => {
             <p class="mt-4 max-w-lg text-fg-2">Nyx now analyzes independent files in parallel. After an edit, it reuses results for files whose inputs stayed the same.</p>
           ) : featured.data.description !== featured.data.title && <p class="mt-4 text-fg-2">{featured.data.description}</p>}
           <div class="mt-4 flex flex-wrap items-center gap-x-6">
-            <a class="nx-link inline-flex min-h-11 items-center font-medium" href={`/blog/${featured.id}`}>Read the release notes</a>
+            <a class="nx-link inline-flex min-h-11 items-center font-medium" href={`/blog/${featured.id}`}>{isRelease ? "Read the release notes" : "Read the article"}</a>
             {featured.id === "nyx-0-9-0" && (
               <a class="nx-link inline-flex min-h-11 items-center gap-2" href="/blog/nyx-0-9-0#walkthrough">
                 <svg width="13" height="14" viewBox="0 0 13 14" fill="none" aria-hidden="true"><path d="M1.5 1.2 11.6 7 1.5 12.8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
@@ -58,6 +58,9 @@ const productLabel = (post: (typeof posts)[number]) => {
             )}
           </div>
         </div>
+        {!isRelease && featured.data.image && (
+          <img class="feature-art" src={featured.data.image} width="1200" height="630" alt="" />
+        )}
         {featured.id === "nyx-0-9-0" && (
           <figure class="comparison">
             <figcaption>Full scan of Keycloak <span class="text-muted">on an M2 Max</span></figcaption>
@@ -102,11 +105,13 @@ const productLabel = (post: (typeof posts)[number]) => {
   }
   .feature-title {
     max-width: 26ch;
+    text-wrap: balance;
     font: 400 clamp(2rem, 3.8vw, 3rem) / 1.08 var(--nx-display);
     letter-spacing: -0.03em;
     text-underline-offset: 0.12em;
     text-decoration-thickness: 1px;
   }
+  .feature-art { width: 100%; height: auto; border-radius: 8px; }
   .comparison {
     font-size: 0.9375rem;
     font-weight: 500;
@@ -135,7 +140,7 @@ const productLabel = (post: (typeof posts)[number]) => {
   .arrow { grid-area: 2 / 3; color: var(--nx-accent); }
   .entry:is(:hover, :focus-visible) h3 { color: var(--nx-accent); text-decoration: underline; text-underline-offset: 4px; }
   @media (min-width: 48rem) {
-    .feature:has(.comparison) { grid-template-columns: 1.2fr 1fr; gap: 7%; }
+    .feature:has(.comparison, .feature-art) { grid-template-columns: 1.2fr 1fr; gap: 7%; }
     .entry { grid-template-columns: 8rem 7rem 1fr auto; }
     .summary, .arrow { grid-area: auto; }
   }
