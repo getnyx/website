@@ -5,8 +5,8 @@ export const fmtSeconds = (v: number | null | undefined) =>
   v === null || v === undefined ? "n/a" : v < 10 ? `${v.toFixed(2)} s` : v < 120 ? `${v.toFixed(1)} s` : `${(v / 60).toFixed(1)} min`;
 export const fmtBytes = (v: number | null | undefined) => {
   if (v === null || v === undefined) return "n/a";
-  const mb = v / (1024 * 1024);
-  return mb < 1024 ? `${mb.toFixed(0)} MB` : `${(mb / 1024).toFixed(2)} GB`;
+  const mib = v / (1024 * 1024);
+  return mib < 1024 ? `${mib.toFixed(0)} MiB` : `${(mib / 1024).toFixed(2)} GiB`;
 };
 export const fmtInt = (v: number | null | undefined) => (v === null || v === undefined ? "n/a" : v.toLocaleString("en-US"));
 export const fmtDate = (iso: string) =>
