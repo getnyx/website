@@ -1,107 +1,165 @@
 ---
-title: "Nyx vs. CodeQL, Semgrep CE and Opengrep"
-description: "Nyx 0.9.0 caught 11 more JS/TS bugs than CodeQL. They disagreed on 429. We compared both tools with Semgrep CE and Opengrep across six SAST benchmarks."
+title: "Nyx nightly vs. CodeQL, Semgrep CE and Opengrep"
+description: "Nyx nightly caught 333 of 600 Rust bugs, including 302 that CodeQL, Semgrep CE and Opengrep all missed. We matched reports across six SAST benchmarks."
 date: "2026-12-15"
 product: "nyx"
 image: "/blog/nyx-vs-codeql-semgrep-opengrep.png"
 ---
 
-BenchProctor labels 1,440 of its JavaScript and TypeScript cases as vulnerable. Nyx 0.9.0 caught 458 and CodeQL 2.27.6 caught 447. Their totals differ by 11, yet they disagreed on 429 of those cases.
+Nyx nightly caught 333 of the 600 bugs in [BenchProctor Rust](https://benchmark.getnyx.io/runs/20261214-223507-nightly-benchproctor-rust-160fb9f3). We checked the case IDs against the [CodeQL, Semgrep CE and Opengrep reports](https://benchmark.getnyx.io/runs/20261214-011717-nightly-benchproctor-rust-65ffe41f). Nyx alone caught 302 of those bugs.
 
-We matched the [reports by case ID](https://benchmark.getnyx.io/runs/20261214-181130-stable-benchproctor-js-ts-3e3c3e3b) and counted 667 distinct cases where at least one scanner got it right. Only 238 appeared in both reports.
+All 31 bugs CodeQL caught on Rust also appeared in the Nyx report. Semgrep CE and Opengrep caught the same 26 bugs, and Nyx missed all 26.
 
-<figure class="case-split" style="--max:773">
-<figcaption>JavaScript and TypeScript <span>BenchProctor · 1,440 positive cases</span></figcaption>
-<div><span>Nyx only</span> <i style="--count:220"></i><b>220</b></div>
-<div><span>Both</span> <i style="--count:238"></i><b>238</b></div>
-<div><span>CodeQL only</span> <i style="--count:209"></i><b>209</b></div>
-<div><span>Neither</span> <i style="--count:773"></i><b>773</b></div>
-</figure>
+Nyx also flagged 175 of the 600 safe Rust cases. The other three tools flagged none.
 
-The other 1,440 cases are safe. Nyx flagged 226 of them and CodeQL flagged 194. If you’d already reviewed the CodeQL report, 111 false alarms in the Nyx report would look familiar. You’d have 115 new ones to review, and 83 you’d seen before would be gone.
+## F1 scores across six SAST benchmarks
 
-Once someone on your team has reviewed a false alarm in [Nyx](/download), they can leave a note in the [local browser view](/docs/nyx/serve#triage) explaining why they dismissed it. If they commit `.nyx/triage.json` with the code, you’ll see that note in your checkout.
-
-## Results across all six suites
-
-Semgrep Community Edition and Opengrep tied at 0.4324 F1 on [BenchProctor Go](https://benchmark.getnyx.io/runs/20261214-011759-stable-benchproctor-go-683f5f2b). They gave the same verdict on all 1,200 cases. Opengrep finished in 8.88 seconds and Semgrep CE took 24.40.
-
-Compared with either tool, Nyx caught 37 more bugs at the cost of 57 more false alarms. The extra recall was enough to lift Nyx above both on F1, which gives precision and recall equal weight.
+In our December 14 runs, Nyx nightly had the highest F1 of these four scanners on all six suites. F1 gives precision and recall equal weight. On [OWASP Java](https://benchmark.getnyx.io/runs/20261214-012404-nightly-owasp-java-5bd4b5d2), CodeQL caught every bug Nyx found plus 221 more. Nyx’s advantage came from fewer false alarms. It flagged 107 safe cases and CodeQL flagged 531.
 
 <table class="run-comparison">
-<caption>F1 score and cold scan time by suite</caption>
+<caption>F1 score and false positives (FP) by suite</caption>
 <thead><tr>
 <th scope="col">Suite</th>
-<th scope="col">Nyx</th>
+<th scope="col">Nyx nightly</th>
 <th scope="col">CodeQL</th>
 <th scope="col">Semgrep CE</th>
 <th scope="col">Opengrep</th>
-<th scope="col">Nyx F1 gap</th>
+<th scope="col">F1 gap</th>
 </tr></thead>
 <tbody>
 <tr>
-<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-181130-stable-benchproctor-js-ts-3e3c3e3b">BenchProctor JS/TS</a> <small>2,880 cases</small></th>
-<td><span aria-hidden="true">Nyx</span> <strong>0.4313</strong> <small><strong>11.55s</strong></small></td>
-<td><span aria-hidden="true">CodeQL</span> 0.4296 <small>328.18s</small></td>
-<td><span aria-hidden="true">Semgrep CE</span> 0.3020 <small>113.01s</small></td>
-<td><span aria-hidden="true">Opengrep</span> 0.3164 <small>56.15s</small></td>
-<td class="gain"><span aria-hidden="true">F1 gap</span> +0.0017</td>
+<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-223507-nightly-benchproctor-rust-160fb9f3">BenchProctor Rust</a> <small>1,200 cases · <a href="https://benchmark.getnyx.io/runs/20261214-011717-nightly-benchproctor-rust-65ffe41f" aria-label="Other tools on BenchProctor Rust">Other tools</a></small></th>
+<td><span aria-hidden="true">Nyx nightly</span> <strong>0.6011</strong> <small>175 FP</small></td>
+<td><span aria-hidden="true">CodeQL</span> 0.0983 <small>0 FP</small></td>
+<td><span aria-hidden="true">Semgrep CE</span> 0.0831 <small>0 FP</small></td>
+<td><span aria-hidden="true">Opengrep</span> 0.0831 <small>0 FP</small></td>
+<td class="gain"><span aria-hidden="true">F1 gap</span> +0.5028</td>
 </tr>
 <tr>
-<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-181138-stable-benchproctor-python-16ab82df">BenchProctor Python</a> <small>2,160 cases</small></th>
-<td><span aria-hidden="true">Nyx</span> <strong>0.4930</strong> <small><strong>7.47s</strong></small></td>
-<td><span aria-hidden="true">CodeQL</span> 0.3852 <small>200.76s</small></td>
-<td><span aria-hidden="true">Semgrep CE</span> 0.3843 <small>137.03s</small></td>
-<td><span aria-hidden="true">Opengrep</span> 0.3870 <small>82.71s</small></td>
-<td class="gain"><span aria-hidden="true">F1 gap</span> +0.1060</td>
+<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-191424-nightly-benchproctor-js-ts-2a2df1dc">BenchProctor JS/TS</a> <small>2,880 cases · <a href="https://benchmark.getnyx.io/runs/20261214-011837-nightly-benchproctor-js-ts-db52a406" aria-label="Other tools on BenchProctor JS/TS">Other tools</a></small></th>
+<td><span aria-hidden="true">Nyx nightly</span> <strong>0.4705</strong> <small>179 FP</small></td>
+<td><span aria-hidden="true">CodeQL</span> 0.4296 <small>194 FP</small></td>
+<td><span aria-hidden="true">Semgrep CE</span> 0.3020 <small>196 FP</small></td>
+<td><span aria-hidden="true">Opengrep</span> 0.3164 <small>204 FP</small></td>
+<td class="gain"><span aria-hidden="true">F1 gap</span> +0.0409</td>
 </tr>
 <tr>
-<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-011759-stable-benchproctor-go-683f5f2b">BenchProctor Go</a> <small>1,200 cases</small></th>
-<td><span aria-hidden="true">Nyx</span> <strong>0.4692</strong> <small><strong>4.08s</strong></small></td>
-<td><span aria-hidden="true">CodeQL</span> 0.3193 <small>131.42s</small></td>
-<td><span aria-hidden="true">Semgrep CE</span> 0.4324 <small>24.40s</small></td>
-<td><span aria-hidden="true">Opengrep</span> 0.4324 <small>8.88s</small></td>
-<td class="gain"><span aria-hidden="true">F1 gap</span> +0.0368</td>
+<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-191422-nightly-benchproctor-python-afc96bed">BenchProctor Python</a> <small>2,160 cases · <a href="https://benchmark.getnyx.io/runs/20261214-011830-nightly-benchproctor-python-6a5a351b" aria-label="Other tools on BenchProctor Python">Other tools</a></small></th>
+<td><span aria-hidden="true">Nyx nightly</span> <strong>0.5918</strong> <small>274 FP</small></td>
+<td><span aria-hidden="true">CodeQL</span> 0.3852 <small>123 FP</small></td>
+<td><span aria-hidden="true">Semgrep CE</span> 0.3843 <small>215 FP</small></td>
+<td><span aria-hidden="true">Opengrep</span> 0.3870 <small>212 FP</small></td>
+<td class="gain"><span aria-hidden="true">F1 gap</span> +0.2048</td>
 </tr>
 <tr>
-<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-011714-stable-benchproctor-rust-3362d2cd">BenchProctor Rust</a> <small>1,200 cases</small></th>
-<td><span aria-hidden="true">Nyx</span> <strong>0.2385</strong> <small>3.40s</small></td>
-<td><span aria-hidden="true">CodeQL</span> 0.0983 <small>1905.67s</small></td>
-<td><span aria-hidden="true">Semgrep CE</span> 0.0831 <small>7.81s</small></td>
-<td><span aria-hidden="true">Opengrep</span> 0.0831 <small><strong>1.84s</strong></small></td>
-<td class="gain"><span aria-hidden="true">F1 gap</span> +0.1402</td>
+<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-191411-nightly-benchproctor-go-40ba2310">BenchProctor Go</a> <small>1,200 cases · <a href="https://benchmark.getnyx.io/runs/20261214-011829-nightly-benchproctor-go-0367cfdc" aria-label="Other tools on BenchProctor Go">Other tools</a></small></th>
+<td><span aria-hidden="true">Nyx nightly</span> <strong>0.6347</strong> <small>127 FP</small></td>
+<td><span aria-hidden="true">CodeQL</span> 0.3193 <small>37 FP</small></td>
+<td><span aria-hidden="true">Semgrep CE</span> 0.4324 <small>38 FP</small></td>
+<td><span aria-hidden="true">Opengrep</span> 0.4324 <small>38 FP</small></td>
+<td class="gain"><span aria-hidden="true">F1 gap</span> +0.2023</td>
 </tr>
 <tr>
-<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-181113-stable-owasp-python-46e3f0fa">OWASP Python</a> <small>1,230 cases</small></th>
-<td><span aria-hidden="true">Nyx</span> <strong>0.3815</strong> <small><strong>4.47s</strong></small></td>
-<td><span aria-hidden="true">CodeQL</span> 0.3184 <small>72.01s</small></td>
-<td><span aria-hidden="true">Semgrep CE</span> 0.2804 <small>29.56s</small></td>
-<td><span aria-hidden="true">Opengrep</span> 0.2804 <small>19.46s</small></td>
-<td class="gain"><span aria-hidden="true">F1 gap</span> +0.0631</td>
+<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-191417-nightly-owasp-python-3bf517f9">OWASP Python</a> <small>1,230 cases · <a href="https://benchmark.getnyx.io/runs/20261214-011814-nightly-owasp-python-83a899de" aria-label="Other tools on OWASP Python">Other tools</a></small></th>
+<td><span aria-hidden="true">Nyx nightly</span> <strong>0.8525</strong> <small>77 FP</small></td>
+<td><span aria-hidden="true">CodeQL</span> 0.3184 <small>150 FP</small></td>
+<td><span aria-hidden="true">Semgrep CE</span> 0.2804 <small>106 FP</small></td>
+<td><span aria-hidden="true">Opengrep</span> 0.2804 <small>106 FP</small></td>
+<td class="gain"><span aria-hidden="true">F1 gap</span> +0.5341</td>
 </tr>
 <tr>
-<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-184213-stable-owasp-java-033214bf">OWASP Java</a> <small>2,740 cases</small></th>
-<td><span aria-hidden="true">Nyx</span> 0.6723 <small><strong>16.75s</strong></small></td>
-<td><span aria-hidden="true">CodeQL</span> <strong>0.8281</strong> <small>101.50s</small></td>
-<td><span aria-hidden="true">Semgrep CE</span> 0.7248 <small>50.60s</small></td>
-<td><span aria-hidden="true">Opengrep</span> 0.8199 <small>44.35s</small></td>
-<td class="loss"><span aria-hidden="true">F1 gap</span> −0.1558</td>
+<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-191626-nightly-owasp-java-db315bac">OWASP Java</a> <small>2,740 cases · <a href="https://benchmark.getnyx.io/runs/20261214-012404-nightly-owasp-java-5bd4b5d2" aria-label="Other tools on OWASP Java">Other tools</a></small></th>
+<td><span aria-hidden="true">Nyx nightly</span> <strong>0.8625</strong> <small>107 FP</small></td>
+<td><span aria-hidden="true">CodeQL</span> 0.8281 <small>531 FP</small></td>
+<td><span aria-hidden="true">Semgrep CE</span> 0.7248 <small>552 FP</small></td>
+<td><span aria-hidden="true">Opengrep</span> 0.8199 <small>308 FP</small></td>
+<td class="gain"><span aria-hidden="true">F1 gap</span> +0.0344</td>
 </tr>
 </tbody>
 </table>
 
-<small class="run-key">The gap compares Nyx with the highest F1 among the other three tools. Times are medians of three runs, except for the single Java run.</small>
+<small class="run-key">The gap compares Nyx nightly with the highest F1 among the other three tools.</small>
 
-Nyx 0.9.0 had the highest F1 of these four scanners on five suites. The exception was [OWASP Java](https://benchmark.getnyx.io/runs/20261214-184213-stable-owasp-java-033214bf), where CodeQL caught all 838 bugs Nyx found and another 537. If you already had the CodeQL report, Nyx added 220 correct matches on JavaScript and TypeScript and none on Java.
+## What a second scanner adds
 
-Our widest lead was on [BenchProctor Rust](https://benchmark.getnyx.io/runs/20261214-011714-stable-benchproctor-rust-3362d2cd). Even there, Nyx 0.9.0 caught only 91 of 600 bugs and flagged 72 of the 600 safe cases.
+On [BenchProctor JavaScript and TypeScript](https://benchmark.getnyx.io/runs/20261214-191424-nightly-benchproctor-js-ts-2a2df1dc), Nyx nightly caught 498 bugs and [CodeQL](https://benchmark.getnyx.io/runs/20261214-011837-nightly-benchproctor-js-ts-db52a406) caught 447. Their totals differ by 51, yet adding Nyx to a CodeQL review would turn up 255 more bugs. CodeQL found 204 that Nyx missed.
 
-## How we scored 11,410 cases
+<figure class="case-split" style="--max:738">
+<figcaption>Nyx nightly and CodeQL <span>BenchProctor JS/TS · 1,440 vulnerable cases</span></figcaption>
+<div><span>Nyx only</span> <i style="--count:255"></i><b>255</b></div>
+<div><span>Both</span> <i style="--count:243"></i><b>243</b></div>
+<div><span>CodeQL only</span> <i style="--count:204"></i><b>204</b></div>
+<div><span>Neither</span> <i style="--count:738"></i><b>738</b></div>
+</figure>
 
-The Nyx team maintains the [benchmark harness](https://benchmark.getnyx.io/methodology). We used the last complete stable run on December 14, 2026, for each independent suite with full coverage and an F1 score for all four scanners. We excluded our own test sets. Juliet C/C++ had no CodeQL run, and Snyk VulnBench has no safe cases.
+Of the 1,440 safe cases, Nyx flagged 179. CodeQL flagged 88 of those same cases. A team that had already reviewed the CodeQL report would have 91 new false alarms to check alongside those 255 bugs.
 
-A scanner got credit once per vulnerable case if it reported the expected issue category in the right file. Two scanners could agree on a case even if their reports pointed to different lines.
+In [Nyx’s local report](/docs/nyx/serve#triage), you can leave a note explaining why you dismissed a finding. Commit `.nyx/triage.json` with your code and the next reviewer can read that note in their own checkout.
 
-For each suite we ran Nyx 0.9.0, CodeQL 2.27.6, Semgrep CE 1.189.0 and Opengrep 2.1.0 one at a time on the same machine. Times include CodeQL database creation and exclude installation and dataset preparation.
+On [BenchProctor Go](https://benchmark.getnyx.io/runs/20261214-011829-nightly-benchproctor-go-0367cfdc), Semgrep CE and Opengrep agreed on all 1,200 cases. Each caught 176 bugs and flagged 38 safe cases. Adding Nyx nightly to either report brought in another 167 bugs and 115 false alarms.
 
-[Nyx 0.9.0 and the 51-second walkthrough](/blog/nyx-0-9-0#walkthrough)
+## How we compared 11,410 cases
+
+The Nyx team maintains the [benchmark harness](https://benchmark.getnyx.io/methodology). We used the December 14, 2026 nightly results for six independent suites where all four tools covered every case and had an F1 score. We excluded our own test sets. Juliet C/C++ had no CodeQL result, and Snyk VulnBench has no safe cases.
+
+We matched reports by case ID and checked that the labels agreed. A scanner got credit once per vulnerable case if it reported the expected issue category in the right file. The line numbers could differ.
+
+We built Nyx from `master` and used the published releases of CodeQL 2.27.6, Semgrep CE 1.189.0 and Opengrep 2.1.0. The F1 table uses Nyx nightly `aba5bd7` for Rust and `4a80deb` for the other five suites. On those five, every Nyx verdict matched the earlier four-tool runs with `3ccb763`.
+
+## Cold scan times
+
+We timed the four tools on the same Ubuntu runner for each of those five suites. Nyx nightly finished first on all five. On Go, Nyx took 2.81 seconds, Opengrep 6.62, Semgrep CE 17.08 and CodeQL 95.62.
+
+<details class="nx-more">
+<summary>Scan times for all five suites</summary>
+<table class="nx-table nx-table-stack">
+<caption>Cold scans on Ubuntu with Nyx nightly <code>3ccb763</code></caption>
+<thead><tr>
+<th scope="col">Suite</th>
+<th scope="col" class="num">Nyx nightly</th>
+<th scope="col" class="num">CodeQL</th>
+<th scope="col" class="num">Semgrep CE</th>
+<th scope="col" class="num">Opengrep</th>
+</tr></thead>
+<tbody>
+<tr>
+<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-011837-nightly-benchproctor-js-ts-db52a406">BenchProctor JS/TS</a></th>
+<td class="num" data-label="Nyx nightly"><strong>8.23s</strong></td>
+<td class="num" data-label="CodeQL">232.12s</td>
+<td class="num" data-label="Semgrep CE">82.55s</td>
+<td class="num" data-label="Opengrep">36.10s</td>
+</tr>
+<tr>
+<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-011830-nightly-benchproctor-python-6a5a351b">BenchProctor Python</a></th>
+<td class="num" data-label="Nyx nightly"><strong>5.42s</strong></td>
+<td class="num" data-label="CodeQL">127.70s</td>
+<td class="num" data-label="Semgrep CE">90.43s</td>
+<td class="num" data-label="Opengrep">41.58s</td>
+</tr>
+<tr>
+<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-011829-nightly-benchproctor-go-0367cfdc">BenchProctor Go</a></th>
+<td class="num" data-label="Nyx nightly"><strong>2.81s</strong></td>
+<td class="num" data-label="CodeQL">95.62s</td>
+<td class="num" data-label="Semgrep CE">17.08s</td>
+<td class="num" data-label="Opengrep">6.62s</td>
+</tr>
+<tr>
+<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-011814-nightly-owasp-python-83a899de">OWASP Python</a></th>
+<td class="num" data-label="Nyx nightly"><strong>5.49s</strong></td>
+<td class="num" data-label="CodeQL">70.40s</td>
+<td class="num" data-label="Semgrep CE">27.51s</td>
+<td class="num" data-label="Opengrep">18.30s</td>
+</tr>
+<tr>
+<th scope="row"><a href="https://benchmark.getnyx.io/runs/20261214-012404-nightly-owasp-java-5bd4b5d2">OWASP Java</a></th>
+<td class="num" data-label="Nyx nightly"><strong>16.41s</strong></td>
+<td class="num" data-label="CodeQL">103.49s</td>
+<td class="num" data-label="Semgrep CE">52.19s</td>
+<td class="num" data-label="Opengrep">46.06s</td>
+</tr>
+</tbody>
+</table>
+<small class="run-key">Times are medians of three scans, except for the single Java scan. CodeQL times include database creation.</small>
+</details>
+
+The [Rust rerun](https://benchmark.getnyx.io/runs/20261214-223507-nightly-benchproctor-rust-160fb9f3) took 13.39 seconds on macOS (arm64). We ran the other three tools on Ubuntu, so we can’t compare their times with that result.
