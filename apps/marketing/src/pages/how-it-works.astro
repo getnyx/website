@@ -1,0 +1,281 @@
+---
+/**
+ * How Nyx works: one living terminal.
+ *
+ * First you attack the route yourself: type a URL and watch the request run
+ * through app.py and /bin/sh (simulated in the browser, see how-sim.ts).
+ * Then the same characters of app.py rearrange themselves, pass by pass, into
+ * what Nyx builds from them: the tree-sitter tree, the control-flow graph,
+ * SSA, the function summary, the 24 taint capability bits, the symbolic
+ * value at the sink, the route's exposure, the rank, the sandboxed proof and
+ * the report. Last, you fix the code and Nyx rescans.
+ *
+ * Every tree, graph, instruction, bit, score and verdict is read here at
+ * build time from src/data/how-it-works.json, the captured output of a real
+ * Nyx run on two versions of the file: `vuln` escapes with html.escape,
+ * `fixed` with shlex.quote (see src/lib/how.ts).
+ */
+import Page from "../layouts/Page.astro";
+import { GITHUB } from "@getnyx/config";
+import { v, CAPS, type VariantKey } from "../lib/how";
+import type { HowData } from "../scripts/how-term";
+
+const srcUrl = (p: string) => `${GITHUB.nyx}/tree/master/${p}`;
+const bits = (names: string[]) => names.reduce((a, n) => a | (1 << CAPS.indexOf(n)), 0);
+const SAN = { vuln: "html.escape", fixed: "shlex.quote" } as const;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any;
+const ins = (i: Any) => ({ v: i.value as number, op: i.op as string, ops: i.operands as string[], name: (i.var_name ?? null) as string | null });
+const strip = (n: Any): Any => ({ k: n.k, f: n.f ?? null, b: n.b, c: (n.c ?? []).map(strip) });
+
+function variant(k: VariantKey) {
+  const V: Any = v(k);
+  const fns = ["thumb", "build_cmd"] as const;
+  const findings = ([...V.scan.findings] as Any[]).sort((a, b) => b.rank_score - a.rank_score);
+  const exit3 = (V.taint.thumb.exit as Any[]).find((b) => b.block_id === 3);
+  const ev = (V.taint.thumb.events as Any[])[0];
+  const thumbSum = (V.summaries as Any[]).find((s) => s.name === "thumb");
+  const sinkCap: string = ev?.sink_caps?.[0] ?? thumbSum.sink_caps[0];
+  const sum = (V.summaries as Any[]).find((s) => s.name === "build_cmd").ssa_summary.param_to_return[0];
+  const taintF = findings.find((f) => f.id.startsWith("taint-"));
+  const sym = taintF?.evidence?.symbolic;
+  const symM = sym ? /subprocess\.run\("(.*)"\)$/.exec(sym.witness) : null;
+  const vf = taintF ?? findings.find((f) => f.id.startsWith("py.cmdi"));
+  const dv = vf.evidence.dynamic_verdict;
+  const route = V.auth.routes[0];
+  const unit = (V.auth.units as Any[]).find((u) => u.kind === "RouteHandler");
+  return {
+    code: V.code as string,
+    san: SAN[k],
+    ast: strip(V.ast),
+    cfg: Object.fromEntries(fns.map((fn) => [fn, {
+      nodes: (V.debug.cfg[fn].nodes as Any[]).map((n) => ({ id: n.id, kind: n.kind, span: n.span, labels: n.labels, cond: n.condition_text ?? null })),
+      edges: (V.debug.cfg[fn].edges as Any[]).map((e) => ({ s: e.source, t: e.target, k: e.kind })),
+    }])),
+    ssa: Object.fromEntries(fns.map((fn) => [fn, (V.debug.ssa[fn].blocks as Any[]).map((b) => ({ id: b.id, phis: b.phis.map(ins), body: b.body.map(ins), term: b.terminator }))])),
+    taint: {
+      rows: (exit3.values as Any[]).map((x) => ({ v: x.ssa_value, name: x.var_name, bits: bits(x.caps) })),
+      sink: bits([sinkCap]),
+      sinkCap,
+      event: !!ev,
+    },
+    sum: { p: sum.param_index, transform: sum.transform },
+    symex: sym && symM ? { expr: symM[1]!, paths: sym.paths_explored, verdict: sym.verdict } : null,
+    route: { method: route.method, path: route.path, framework: route.framework, line: route.line, mw: route.middleware.length, checks: unit.auth_checks.length },
+    findings: findings.map((f) => ({
+      rule: String(f.id).replace(/ \(source.*\)$/, ""),
+      sev: f.severity,
+      conf: f.confidence,
+      score: f.rank_score,
+      parts: (f.rank_reason as [string, string][]).map(([key, val]) => ({ k: key, n: parseFloat(val), note: /\((.*)\)/.exec(val)?.[1] ?? "" })),
+    })),
+    verify: {
+      status: dv.status,
+      backend: dv.hardening_outcome?.backend ?? "linux-process",
+      level: dv.hardening_outcome?.level ?? "baseline",
+      prims: ((dv.hardening_outcome?.primitives ?? []) as Any[]).map((p) => ({ n: p.name, on: p.status === "applied" })),
+      differential: !!dv.differential,
+      exit: dv.attempts?.[0]?.exit_code ?? null,
+      triggered: !!dv.attempts?.[0]?.triggered,
+    },
+    console: V.console as string,
+  };
+}
+
+const STAGES = [
+  { id: "play", name: "break it", src: "" },
+  { id: "parse", name: "parse", src: "src/ast" },
+  { id: "flow", name: "flow", src: "src/cfg" },
+  { id: "ssa", name: "ssa", src: "src/ssa" },
+  { id: "summary", name: "summarise", src: "src/summary" },
+  { id: "taint", name: "taint", src: "src/taint" },
+  { id: "solve", name: "solve", src: "src/symex" },
+  { id: "exposure", name: "exposure", src: "src/auth_analysis" },
+  { id: "rank", name: "rank", src: "src/rank.rs" },
+  { id: "prove", name: "prove", src: "src/dynamic" },
+  { id: "report", name: "report", src: "src/output" },
+  { id: "fix", name: "fix it", src: "" },
+];
+
+// The verification payloads Nyx sends for Python command injection
+// (src/dynamic/corpus/cmdi/python.rs in getnyx/nyx).
+const DATA = {
+  caps: CAPS,
+  version: "0.9.0",
+  payload: ":; echo NYX_PWN_$((113*7))_CMDI",
+  marker: "NYX_PWN_791_CMDI",
+  benign: "benign_safe_cmdi_NYX_BENIGN",
+  stages: STAGES.map((s) => ({ ...s, href: s.src ? srcUrl(s.src) : "" })),
+  v: { vuln: variant("vuln"), fixed: variant("fixed") },
+} as HowData;
+
+const VV = DATA.v.vuln, VF = DATA.v.fixed;
+const top = VV.findings[0]!;
+const hex = (n: number) => "0x" + n.toString(16).toUpperCase().padStart(6, "0");
+const after13 = (x: typeof VV) => x.taint.rows.find((r) => r.v === 13)!.bits;
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  headline: "How Nyx works",
+  description: "Break a Flask route yourself, then watch every pass of a Nyx scan find the same bug, with Nyx's real output at each step.",
+  author: { "@type": "Person", "@id": "https://getnyx.io/#founder", name: "Eli Peter" },
+  publisher: { "@id": "https://getnyx.io/#org" },
+  about: { "@type": "SoftwareApplication", name: "Nyx" },
+};
+---
+<Page
+  title="How Nyx works"
+  description="Break a Flask route yourself, then watch the code rearrange into every view a Nyx scan builds: syntax tree, flow graph, SSA, taint bits, solver, rank and a sandboxed exploit."
+  path="/how-it-works"
+  jsonLd={jsonLd}
+>
+<section class="nx-how" aria-labelledby="how-title" data-stage="play" data-variant="vuln" data-pwned="false">
+  <h1 id="how-title" class="sr-only">How Nyx works</h1>
+  <div class="screen" data-screen>
+    <canvas aria-hidden="true"></canvas>
+
+    <header class="cap" data-top>
+      <span class="cap-n" data-n>00/11</span>
+      <span class="cap-name" data-name>break it</span>
+      <a class="cap-src" data-src href={GITHUB.nyx} hidden>source</a>
+      <span class="cap-stat" data-stat></span>
+    </header>
+
+    <div class="req" data-req data-top="side">
+      <label class="bar">
+        <span class="verb">GET</span><span class="path">/thumb/</span><input data-in type="text" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="60" aria-label="The name part of the URL" />
+      </label>
+      <p class="sent" aria-hidden="true">sent as /thumb/<span data-url></span></p>
+      <div class="row only-play">
+        <button type="button" class="chip" data-pre="cat">cat</button>
+        <button type="button" class="chip" data-pre="x; id">x; id</button>
+        <button type="button" class="chip ghost" data-pre="x; id #">hint</button>
+        <button type="button" class="go" data-watch>watch Nyx <span aria-hidden="true">→</span></button>
+      </div>
+      <div class="row only-fix">
+        <button type="button" class="chip san on" data-san="vuln" aria-pressed="true">html.escape</button>
+        <button type="button" class="chip san" data-san="fixed" aria-pressed="false">shlex.quote</button>
+        <button type="button" class="go" data-rescan>rescan <span aria-hidden="true">→</span></button>
+      </div>
+      <p class="goal" data-goal aria-live="polite">Make the server's shell run a command of yours.</p>
+    </div>
+
+    <button type="button" class="next-hint" data-next-hint hidden>next <span aria-hidden="true">→</span></button>
+
+    <nav class="rail" data-rail aria-label="Scan stages">
+      <button type="button" class="ctl" data-prev aria-label="Previous stage">←</button>
+      <ol class="stops">
+        {DATA.stages.map((s, i) => (
+          <li><button type="button" class="stop" data-stop={i} aria-label={`${String(i).padStart(2, "0")} ${s.name}`}><span class="dot"></span><span class="lbl">{s.name}</span></button></li>
+        ))}
+      </ol>
+      <button type="button" class="ctl" data-next aria-label="Next stage">→</button>
+      <button type="button" class="ctl play" data-play aria-label="Play" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-play" d="M4 2.5v11l9-5.5z" /><path class="i-pause" d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" /></svg></button>
+    </nav>
+  </div>
+
+  <div class="sr-only">
+    <h2>What the scan does, pass by pass</h2>
+    <ol>
+      <li>Break it: app.py passes the URL's name through html.escape into subprocess.run(cmd, shell=True), so a name like "x; id #" runs id on the server.</li>
+      <li>Parse: tree-sitter turns app.py into a syntax tree.</li>
+      <li>Flow: Nyx builds a control-flow graph per function and labels subprocess.run as a sink for SHELL_ESCAPE and html.escape as a sanitizer for HTML_ESCAPE.</li>
+      <li>SSA: every value gets one name, with a φ where the two branches of the if meet.</li>
+      <li>Summarise: build_cmd becomes {VV.sum.transform}.</li>
+      <li>Taint: the route parameter carries {hex(VV.taint.rows.find((r) => r.v === 1)!.bits)}. After build_cmd it is {hex(after13(VV))}. The sink needs {hex(VV.taint.sink)}. They overlap, so Nyx raises a taint event.</li>
+      <li>Solve: symbolic execution explores both paths and confirms the flow.</li>
+      <li>Exposure: {VV.route.method.toUpperCase()} {VV.route.path} has no auth checks.</li>
+      <li>Rank: {top.rule} scores {top.score}.</li>
+      <li>Prove: in a sandbox, Nyx's payload prints its marker and the benign control does not: {VV.verify.status}.</li>
+      <li>Report: {VV.findings.length} findings.</li>
+      <li>Fix it: with shlex.quote the value is {hex(after13(VF))}, the overlap with the sink is zero, and the taint finding is gone.</li>
+    </ol>
+  </div>
+
+  <p class="foot">
+    Every tree, instruction, bit, score and verdict above is Nyx {DATA.version}'s own output for this file. The request and shell on the first screen are simulated in your browser.
+    <a href={GITHUB.nyx}>Source</a> · <a href="/download">Install</a>
+  </p>
+  <script type="application/json" id="how-data" is:inline set:html={JSON.stringify(DATA)}></script>
+</section>
+</Page>
+
+<style is:global>
+  .nx-how { --ink: #0a0b0e; --fg: #e7e2d6; --dim: #8d929b; --faint: #555b64; --hot: #ff8656; --bad: #ff4d3d; --ok: #5fe0a5; --san: #ffd166; position: relative; }
+  .nx-how .screen { position: relative; height: max(600px, min(calc(100svh - 57px), 1040px)); background: var(--ink); color: var(--fg); overflow: hidden; isolation: isolate; font-family: var(--font-mono); }
+  .nx-how canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .nx-how .cap { position: absolute; z-index: 2; top: 18px; left: clamp(14px, 3vw, 40px); right: clamp(14px, 3vw, 40px); display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; line-height: 1.3; letter-spacing: .04em; pointer-events: none; }
+  .nx-how .cap a { pointer-events: auto; }
+  .nx-how .cap-n { color: var(--hot); }
+  .nx-how .cap-name { color: var(--fg); font-weight: 700; text-transform: uppercase; letter-spacing: .16em; }
+  .nx-how .cap-src { color: var(--dim); text-decoration: none; border-bottom: 1px dotted var(--faint); }
+  .nx-how .cap-src:hover { color: var(--fg); }
+  .nx-how .cap-stat { color: var(--dim); margin-left: auto; }
+
+  .nx-how .req { position: absolute; z-index: 2; top: 48px; left: 50%; transform: translateX(-50%); width: min(94vw, 640px); text-align: center; }
+  .nx-how .bar { display: flex; align-items: center; gap: 0; height: 46px; padding: 0 14px; border-radius: 10px; background: #12141a; border: 1px solid #262a33; box-shadow: 0 0 0 0 rgba(255,77,61,0); transition: border-color .3s, box-shadow .4s; font-size: 15px; text-align: left; cursor: text; }
+  .nx-how .bar:focus-within { border-color: #4a515d; }
+  .nx-how[data-pwned="true"][data-stage="play"] .bar { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad), 0 0 40px -6px rgba(255,77,61,.6); }
+  .nx-how[data-stage="fix"][data-variant="fixed"] .bar { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok); }
+  .nx-how .verb { color: var(--hot); font-weight: 700; margin-right: 10px; }
+  .nx-how .path { color: var(--dim); }
+  .nx-how .bar input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--fg); font: inherit; caret-color: var(--hot); padding: 0; }
+  .nx-how .sent { margin: 6px 0 0; font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nx-how .row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .nx-how[data-stage="play"] .only-fix, .nx-how[data-stage="fix"] .only-play { display: none; }
+  .nx-how .chip, .nx-how .go { font: 13px/1 var(--font-mono); height: 32px; padding: 0 13px; border-radius: 7px; cursor: pointer; border: 1px solid #2b3039; background: #12141a; color: var(--fg); transition: border-color .2s, background .2s, color .2s, box-shadow .3s; }
+  .nx-how .chip:hover { border-color: #4a515d; }
+  .nx-how .chip.ghost { color: var(--dim); border-style: dashed; }
+  .nx-how .chip.san.on[data-san="vuln"] { border-color: var(--san); color: var(--san); }
+  .nx-how .chip.san.on[data-san="fixed"] { border-color: var(--ok); color: var(--ok); }
+  .nx-how .go { background: transparent; border-color: #3a404a; color: var(--dim); }
+  .nx-how .go:hover { color: var(--fg); border-color: var(--fg); }
+  .nx-how[data-pwned="true"][data-stage="play"] .go, .nx-how[data-stage="fix"][data-variant="fixed"] .go { background: var(--hot); border-color: var(--hot); color: #1a0904; font-weight: 700; animation: how-glow 1.6s ease-in-out infinite; }
+  @keyframes how-glow { 50% { box-shadow: 0 0 26px -2px rgba(255,134,86,.75); } }
+  .nx-how .goal { margin: 10px 0 0; font-size: 12px; color: var(--dim); min-height: 1.3em; }
+  .nx-how[data-pwned="true"][data-stage="play"] .goal { color: var(--bad); }
+  .nx-how[data-stage="fix"][data-variant="fixed"] .goal { color: var(--ok); }
+  .nx-how .chip:focus-visible, .nx-how .go:focus-visible, .nx-how .ctl:focus-visible, .nx-how .stop:focus-visible, .nx-how .next-hint:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+
+  .nx-how .next-hint { position: absolute; z-index: 2; right: clamp(14px, 3vw, 40px); bottom: 76px; font: 12px/1 var(--font-mono); letter-spacing: .12em; color: var(--fg); background: none; border: 1px solid #2b3039; border-radius: 999px; padding: 9px 14px; cursor: pointer; animation: how-nudge 1.4s ease-in-out infinite; }
+  @keyframes how-nudge { 50% { transform: translateX(4px); } }
+
+  .nx-how .rail { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 62px; display: flex; align-items: center; gap: 8px; padding: 0 clamp(10px, 3vw, 40px); border-top: 1px solid #191c22; background: rgba(10,11,14,.92); }
+  .nx-how .ctl { flex: none; width: 36px; height: 36px; border-radius: 8px; border: 1px solid #262a33; background: none; color: var(--fg); font: 15px/1 var(--font-mono); cursor: pointer; display: grid; place-items: center; }
+  .nx-how .ctl:hover { border-color: #4a515d; }
+  .nx-how .ctl svg { width: 13px; height: 13px; fill: currentColor; }
+  .nx-how .ctl .i-pause, .nx-how .ctl[aria-pressed="true"] .i-play { display: none; }
+  .nx-how .ctl[aria-pressed="true"] .i-pause { display: block; }
+  .nx-how .stops { flex: 1; min-width: 0; display: flex; list-style: none; margin: 0; padding: 0; gap: 2px; justify-content: space-between; }
+  .nx-how .stops li { flex: 1; min-width: 0; }
+  .nx-how .stop { width: 100%; height: 40px; border: 0; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--faint); font: 10px/1 var(--font-mono); letter-spacing: .06em; padding: 0; }
+  .nx-how .stop .dot { width: 100%; max-width: 64px; height: 2px; border-radius: 2px; background: #262a33; transition: background .3s, height .3s; }
+  .nx-how .stop .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .nx-how .stop:hover { color: var(--dim); }
+  .nx-how .stop.done .dot { background: rgba(255,134,86,.5); }
+  .nx-how .stop.on { color: var(--fg); }
+  .nx-how .stop.on .dot { background: var(--hot); height: 4px; }
+  @media (min-width: 1180px) {
+    .nx-how .req { --side: 1; left: clamp(14px, 3vw, 40px); top: 50%; transform: translateY(-58%); width: 340px; text-align: left; }
+    .nx-how .row { justify-content: flex-start; }
+  }
+  @media (max-width: 760px) {
+    .nx-how .stop .lbl { display: none; }
+    .nx-how .cap-stat { display: none; }
+    .nx-how .req { top: 44px; }
+    .nx-how .bar { height: 42px; font-size: 14px; }
+    .nx-how .next-hint { bottom: 72px; }
+  }
+
+  .nx-how .foot { margin: 0 auto; max-width: 72ch; padding: 22px clamp(18px, 4vw, 56px) 40px; font: 12px/1.6 var(--font-mono); color: var(--color-muted, #8b8577); text-align: center; }
+  .nx-how .foot a { color: inherit; }
+</style>
+
+<script>
+  import { mount } from "../scripts/how-term";
+  const root = document.querySelector<HTMLElement>(".nx-how");
+  if (root) mount(root);
+</script>
